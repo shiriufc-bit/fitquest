@@ -594,7 +594,23 @@ textarea.fi{resize:vertical;min-height:80px;}
 .co.sel .cb{background:var(--r);border-color:var(--r);color:#fff;}
 .an-nav{position:fixed;bottom:0;left:0;right:0;background:rgba(8,8,8,.98);border-top:1px solid var(--b);padding:12px 20px 28px;padding-bottom:max(28px,env(safe-area-inset-bottom));display:flex;gap:10px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:50;}
 .btn-bk{flex:1;padding:13px;background:rgba(255,255,255,.08);border:1px solid var(--b);border-radius:6px;color:var(--t2);font-size:14px;font-weight:700;cursor:pointer;}
+.btn-sk{flex:1;padding:13px;background:transparent;border:1px solid var(--b);border-radius:6px;color:var(--mu);font-size:13px;font-weight:700;cursor:pointer;}
 .btn-nx{flex:2;padding:13px;background:var(--r);border:none;border-radius:6px;color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px var(--rg);}
+/* Kicker: indica em qual seção (Dados pessoais, Saúde...) a pergunta atual
+   está, já que agora só uma pergunta aparece por vez — sem isso o aluno
+   perde esse contexto que antes vinha do cabeçalho de cada bloco. */
+.an-kicker{margin:14px 14px 0;font-size:10px;font-weight:800;color:var(--r);text-transform:uppercase;letter-spacing:2px;min-height:14px;}
+/* Centraliza a pergunta verticalmente na tela, em vez de grudada no topo
+   com um vazio enorme embaixo. Cabeçalho/barra de progresso/kicker ficam
+   fixos no topo (tamanho normal); o .anam-step visível vira flex:1 e
+   centraliza seu conteúdo (a pergunta da vez) no espaço que sobra; o
+   botão de navegação continua fixo embaixo, fora desse fluxo. */
+#sc-anam-geral.active,#sc-anam-musc.active,#sc-anam-corrida.active{display:flex;flex-direction:column;}
+#sc-anam-geral .anam-step,#sc-anam-musc .anam-step,#sc-anam-corrida .anam-step{display:flex;flex-direction:column;justify-content:center;flex:1;}
+/* Cada pergunta (.fg) aparece com um fade+slide suave, pra dar a sensação
+   de quiz avançando — sem isso a troca seria um corte seco. */
+#sc-anam-geral .fg,#sc-anam-musc .fg,#sc-anam-corrida .fg{animation:anamFgIn .28s ease both;}
+@keyframes anamFgIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 
 /* ══ SUCCESS ══ */
 #sc-ok{display:none;min-height:100vh;align-items:center;justify-content:center;flex-direction:column;padding:40px 24px;text-align:center;background:radial-gradient(ellipse at 50% 30%,rgba(225,6,0,.1),transparent 60%),var(--bg);}
@@ -1400,7 +1416,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v305</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v306</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -1455,20 +1471,21 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
     <div class="an-sl"><span id="step-label-geral" data-i18n="ui.2915a0d9a6">Etapa 1 de 3</span><span id="step-pct-geral">33%</span></div>
     <div class="pbb"><div class="pbf" id="anam-progress-geral" style="width:33%"></div></div>
   </div>
+  <div class="an-kicker" id="anam-kicker-geral"></div>
 
   <div id="anam-geral-step-1" class="anam-step">
     <div class="an-sec"><div class="an-stt" data-i18n="anam.sec.1">👤 Dados Pessoais</div>
     <div class="an-sec"><div class="an-stt" data-i18n="anam.sec.1">👤 Dados Pessoais</div>
       <div class="fr">
-        <div class="fg"><label class="fl" data-i18n="anam.71ef84890d">Data de nascimento *</label><input class="fi" type="date" id="a-nasc"/></div>
-        <div class="fg"><label class="fl" data-i18n="anam.5c7d7a110a">Sexo biológico *</label><select class="fi" id="a-sexo"><option value="" data-i18n="anam.sel.placeholder">Selecionar</option><option data-i18n="anam.sel.male">Masculino</option><option data-i18n="anam.sel.female">Feminino</option></select></div>
+        <div class="fg" data-required="1"><label class="fl" data-i18n="anam.71ef84890d">Data de nascimento *</label><input class="fi" type="date" id="a-nasc"/></div>
+        <div class="fg" data-required="1"><label class="fl" data-i18n="anam.5c7d7a110a">Sexo biológico *</label><select class="fi" id="a-sexo"><option value="" data-i18n="anam.sel.placeholder">Selecionar</option><option data-i18n="anam.sel.male">Masculino</option><option data-i18n="anam.sel.female">Feminino</option></select></div>
       </div>
       <div class="fr">
-        <div class="fg"><label class="fl" data-i18n="anam.f7feaa2728">Peso atual (kg) *</label><input class="fi" type="number" id="a-peso" placeholder="75"/></div>
-        <div class="fg"><label class="fl" data-i18n="anam.80ee53f0ef">Altura (cm) *</label><input class="fi" type="number" id="a-altura" placeholder="175"/></div>
+        <div class="fg" data-required="1"><label class="fl" data-i18n="anam.f7feaa2728">Peso atual (kg) *</label><input class="fi" type="number" id="a-peso" placeholder="75"/></div>
+        <div class="fg" data-required="1"><label class="fl" data-i18n="anam.80ee53f0ef">Altura (cm) *</label><input class="fi" type="number" id="a-altura" placeholder="175"/></div>
       </div>
       <div class="fg"><label class="fl" data-i18n="anam.4651e8843c">Profissão / Ocupação</label><input class="fi" type="text" id="a-prof" placeholder="Ex: Professor, Escritório, Operário..."/></div>
-      <div class="fg"><label class="fl" data-i18n="anam.f6b32d6786">WhatsApp para contato *</label><input class="fi" type="tel" id="a-fone" placeholder="(11) 99999-9999"/></div>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.f6b32d6786">WhatsApp para contato *</label><input class="fi" type="tel" id="a-fone" placeholder="(11) 99999-9999"/></div>
       <div class="fg"><label class="fl" data-i18n="anam.8040f51044">Nível de atividade no trabalho</label>
         <div class="rg" id="rg-atv-trab">
           <label class="ro"><input type="radio" name="atvtrab" value="Sedentário (sentado o dia todo)"><span data-i18n="anam.7e3fe3c227">🪑 Sentado o dia todo</span></label>
@@ -1569,6 +1586,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
   <div style="height:80px"></div>
   <div class="an-nav">
     <button class="btn-bk" id="btn-back-geral" onclick="anamPrev('geral')" style="display:none" data-i18n="anam.btn.back">← Voltar</button>
+    <button class="btn-sk" id="anam-skip-geral" onclick="anamNext('geral')" style="display:none">Pular →</button>
     <button class="btn-nx" id="btn-nxt-geral" onclick="anamNext('geral')" data-i18n="anam.btn.next">Próxima etapa →</button>
   </div>
 </div>
@@ -1579,10 +1597,11 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
     <div class="an-sl"><span id="step-label-musc" data-i18n="ui.2915a0d9a6">Etapa 1 de 3</span><span id="step-pct-musc">33%</span></div>
     <div class="pbb"><div class="pbf" id="anam-progress-musc" style="width:33%"></div></div>
   </div>
+  <div class="an-kicker" id="anam-kicker-musc"></div>
 
   <div id="anam-musc-step-1" class="anam-step">
     <div class="an-sec"><div class="an-stt" data-i18n="anam.m.sec1">🏋️ Experiência e Estrutura</div>
-      <div class="fg"><label class="fl" data-i18n="anam.450040215f">Tempo de experiência com exercícios</label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.450040215f">Tempo de experiência com exercícios</label>
         <div class="rg" id="rg-tempo">
           <label class="ro"><input type="radio" name="tempo" value="Nunca treinei"><span data-i18n="anam.1f571c8163">🌱 Nunca treinei</span></label>
           <label class="ro"><input type="radio" name="tempo" value="Iniciante (0-6 meses)">Iniciante<br><small>0–6 meses</small></label>
@@ -1598,7 +1617,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       </div>
 
       
-      <div class="fg"><label class="fl" data-i18n="anam.de94aee5ba">Dias disponíveis por semana</label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.de94aee5ba">Dias disponíveis por semana</label>
         <div class="rg" id="rg-dias">
           <label class="ro"><input type="radio" name="dias" value="2x"><span data-i18n="anam.2204c2b4d6">2x</span></label>
           <label class="ro"><input type="radio" name="dias" value="3x"><span data-i18n="anam.c68ebab7a1">3x</span></label>
@@ -1607,7 +1626,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           <label class="ro"><input type="radio" name="dias" value="6x"><span data-i18n="anam.c3caf6ae11">6x</span></label>
         </div>
       </div>
-      <div class="fg"><label class="fl" data-i18n="anam.e3894e0d38">Duração disponível por sessão</label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.e3894e0d38">Duração disponível por sessão</label>
         <div class="rg" id="rg-dur">
           <label class="ro"><input type="radio" name="dur" value="30-45 min"><span data-i18n="anam.c726fae3da">30–45 min</span></label>
           <label class="ro"><input type="radio" name="dur" value="45-60 min"><span data-i18n="anam.54d5f4f21e">45–60 min</span></label>
@@ -1615,7 +1634,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           <label class="ro"><input type="radio" name="dur" value="90-120 min"><span data-i18n="anam.f6d1b4ee84">90–120 min</span></label>
         </div>
       </div>
-      <div class="fg"><label class="fl" data-i18n="anam.620f13d953">Local de treino</label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.620f13d953">Local de treino</label>
         <div class="rg" id="rg-local">
           <label class="ro"><input type="radio" name="local" value="Academia completa"><span data-i18n="anam.66ea76c409">🏢 Academia completa</span></label>
           <label class="ro"><input type="radio" name="local" value="Academia básica"><span data-i18n="anam.aa87c3d75b">🏋️ Academia básica</span></label>
@@ -1630,7 +1649,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
   <div id="anam-musc-step-2" class="anam-step" style="display:none">
     <div class="an-sec"><div class="an-stt" data-i18n="anam.m.sec2">🎯 Objetivos</div>
-      <div class="fg"><label class="fl" data-i18n="anam.59ad7c9279">Objetivos <span style="font-weight:400;color:var(--mu)" data-i18n="ui.f777bd4ce5">(selecione todos que se aplicam)</span></label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.59ad7c9279">Objetivos <span style="font-weight:400;color:var(--mu)" data-i18n="ui.f777bd4ce5">(selecione todos que se aplicam)</span></label>
         <div class="cg" id="cg-obj">
           <label class="co"><input type="checkbox" value="Hipertrofia (ganho de massa muscular)"><span class="cb"></span><span data-i18n="anam.34541cccb0">💪 Hipertrofia — ganho de massa muscular</span></label>
           <label class="co"><input type="checkbox" value="Emagrecimento (perda de gordura)"><span class="cb"></span><span data-i18n="anam.06f6407fb8">🔥 Emagrecimento — perda de gordura</span></label>
@@ -1650,7 +1669,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
   <div id="anam-musc-step-3" class="anam-step" style="display:none">
     <div class="an-sec"><div class="an-stt" data-i18n="anam.m.sec3">🩺 Lesões e Composição</div>
-      <div class="fg"><label class="fl" data-i18n="anam.f1c0c67470">Possui dor ou lesão em alguma região?</label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.f1c0c67470">Possui dor ou lesão em alguma região?</label>
         <div class="cg" id="cg-lesoes">
           <label class="co"><input type="checkbox" value="Joelho (dor anterior - possível condromalácia)"><span class="cb"></span><span data-i18n="anam.02aad486d7">🦵 Joelho — Dor na frente (possível condromalácia)</span></label>
           <label class="co"><input type="checkbox" value="Joelho (dor lateral ou posterior)"><span class="cb"></span><span data-i18n="anam.b594103d4d">🦵 Joelho — Dor lateral ou posterior</span></label>
@@ -1737,6 +1756,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
   <div style="height:80px"></div>
   <div class="an-nav">
     <button class="btn-bk" id="btn-back-musc" onclick="anamPrev('musc')" style="display:none" data-i18n="anam.btn.back">← Voltar</button>
+    <button class="btn-sk" id="anam-skip-musc" onclick="anamNext('musc')" style="display:none">Pular →</button>
     <button class="btn-nx" id="btn-nxt-musc" onclick="anamNext('musc')" data-i18n="anam.btn.next">Próxima etapa →</button>
   </div>
 </div>
@@ -1747,11 +1767,12 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
     <div class="an-sl"><span id="step-label-corrida" data-i18n="ui.ee2d972768">Etapa 1 de 2</span><span id="step-pct-corrida">50%</span></div>
     <div class="pbb"><div class="pbf" id="anam-progress-corrida" style="width:50%"></div></div>
   </div>
+  <div class="an-kicker" id="anam-kicker-corrida"></div>
 
   <div id="anam-corrida-step-1" class="anam-step">
     <div class="an-sec"><div class="an-stt" data-i18n="anam.c.sec1">🏃 Sua Corrida</div>
       
-      <div class="fg"><label class="fl" data-i18n="anam.7d81e97b0e">Meta de corrida <span style="font-weight:400;color:var(--mu)" data-i18n="ui.0b3d30be97">(pode marcar mais de uma)</span></label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.7d81e97b0e">Meta de corrida <span style="font-weight:400;color:var(--mu)" data-i18n="ui.0b3d30be97">(pode marcar mais de uma)</span></label>
         <div class="cg" id="cg-mc">
           <label class="co"><input type="checkbox" value="Não pratico corrida"><span class="cb"></span><span data-i18n="anam.993fb364e2">🚫 Não pratico corrida</span></label>
           <label class="co"><input type="checkbox" value="Completar 5km"><span class="cb"></span><span data-i18n="anam.19d87865d0">🏃 Completar 5 km</span></label>
@@ -1762,7 +1783,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           <label class="co"><input type="checkbox" value="Correr sem dor ou lesão"><span class="cb"></span><span data-i18n="anam.fe6ce781a9">🩺 Correr sem dor ou lesão</span></label>
         </div>
       </div>
-      <div class="fg"><label class="fl" data-i18n="anam.b3d352b070">Se você pratica corrida, qual seu nível nela? <span style="font-weight:400;color:var(--mu)" data-i18n="ui.26500ad6be">(pode ser diferente do nível na musculação)</span></label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.b3d352b070">Se você pratica corrida, qual seu nível nela? <span style="font-weight:400;color:var(--mu)" data-i18n="ui.26500ad6be">(pode ser diferente do nível na musculação)</span></label>
         <div class="rg" id="rg-nivelcorrida">
           <label class="ro"><input type="radio" name="nivelcorrida" value="Não corro"><span data-i18n="anam.4c5b4e39ce">Não corro</span></label>
           <label class="ro"><input type="radio" name="nivelcorrida" value="Iniciante (0-6 meses)">Iniciante<br><small>0–6 meses</small></label>
@@ -1773,7 +1794,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="fg"><label class="fl" data-i18n="anam.176129adf1">Qual seu ritmo confortável atual de corrida? <span style="font-weight:400;color:var(--mu)" data-i18n="ui.1f329f6dd2">(opcional — deixe em branco se não sabe)</span></label>
         <input class="fi" type="text" id="a-ritmoatual" placeholder="Ex: 6:30 (min por km)"/>
       </div>
-      <div class="fg"><label class="fl">Quantos dias por semana você consegue correr?</label>
+      <div class="fg" data-required="1"><label class="fl">Quantos dias por semana você consegue correr?</label>
         <div class="rg" id="rg-diascorrida">
           <label class="ro"><input type="radio" name="diascorrida" value="2x">2x</label>
           <label class="ro"><input type="radio" name="diascorrida" value="3x">3x</label>
@@ -1790,7 +1811,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
   <div id="anam-corrida-step-2" class="anam-step" style="display:none">
     <div class="an-sec"><div class="an-stt" data-i18n="anam.c.sec2">🩺 Lesões</div>
-      <div class="fg"><label class="fl" data-i18n="anam.f1c0c67470">Possui dor ou lesão em alguma região?</label>
+      <div class="fg" data-required="1"><label class="fl" data-i18n="anam.f1c0c67470">Possui dor ou lesão em alguma região?</label>
         <div class="cg" id="cg-lesoes-corrida">
           <label class="co"><input type="checkbox" value="Joelho (dor anterior - possível condromalácia)"><span class="cb"></span><span data-i18n="anam.02aad486d7">🦵 Joelho — Dor na frente (possível condromalácia)</span></label>
           <label class="co"><input type="checkbox" value="Joelho (dor lateral ou posterior)"><span class="cb"></span><span data-i18n="anam.b594103d4d">🦵 Joelho — Dor lateral ou posterior</span></label>
@@ -1831,6 +1852,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
   <div style="height:80px"></div>
   <div class="an-nav">
     <button class="btn-bk" id="btn-back-corrida" onclick="anamPrev('corrida')" style="display:none" data-i18n="anam.btn.back">← Voltar</button>
+    <button class="btn-sk" id="anam-skip-corrida" onclick="anamNext('corrida')" style="display:none">Pular →</button>
     <button class="btn-nx" id="btn-nxt-corrida" onclick="anamNext('corrida')" data-i18n="anam.btn.next">Próxima etapa →</button>
   </div>
 </div>
@@ -2695,7 +2717,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v305</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v306</span></div>
       </div>
     </div>
 
@@ -7038,122 +7060,136 @@ async function doExcluirConta(){
   }
 }
 
-// ══ ANAMNESE ══
-// (anamStep antigo removido — substituído por anamStepState, parametrizado por tipo)
-// ══ ASSISTENTE DE ANAMNESE — parametrizado por tipo (geral/musc/corrida) ══
-// Os 3 fluxos (geral, musculação, corrida) compartilham a mesma lógica de
-// navegação por etapas, só mudam o número de etapas e os campos coletados.
-const ANAM_TOTAL={geral:3,musc:3,corrida:2};
-const anamStepState={geral:1,musc:1,corrida:1};
+// ══ ANAMNESE — ASSISTENTE EM FORMATO DE QUIZ ══
+// Antes, cada "etapa" juntava várias perguntas na mesma tela (ex: data de
+// nascimento + sexo + peso + altura + profissão + whatsapp, tudo junto —
+// o aluno tinha que rolar e clicar várias vezes antes de poder avançar).
+// Agora cada pergunta (cada .fg que já existia no HTML, sem mudar nenhum
+// id/name usado pelos submitAnam*) vira uma tela só sua: uma pergunta de
+// cada vez, como um quiz. Perguntas de escolha única (rádio/seleção)
+// avançam sozinhas ao escolher uma opção — sem precisar clicar em
+// "Avançar" depois. Perguntas que NÃO são usadas pra montar o treino
+// (estilo de vida, composição corporal, preferências) ganham um botão
+// "Pular"; as que o motor realmente precisa (objetivo, dias, nível,
+// lesões etc.) continuam obrigatórias, só que perguntadas uma de cada vez.
+const anamQuiz={}; // tipo -> {fgs:[elementos .fg, em ordem], kickers:[texto da seção de cada um], idx:0}
 
-function initAnam(tipo){
-  tipo=tipo||'geral';
-  anamStepState[tipo]=1;
-  updAnam(tipo);
-  const raiz=document.getElementById('sc-anam-'+tipo);
-  if(!raiz) return;
-  raiz.querySelectorAll('.rg').forEach(g=>{g.querySelectorAll('.ro').forEach(o=>o.addEventListener('click',()=>{g.querySelectorAll('.ro').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');o.querySelector('input').checked=true;}));});
-  // Opções premium (meia/maratona): só quem já é ASSINANTE PAGO pode marcar — mesmo
-  // dentro do teste grátis, esses dois planos ficam bloqueados até o pagamento real.
-  const uAtual=getU();
-  const ehPago=statusAssinatura(uAtual)==='ativa';
-  raiz.querySelectorAll('.cg').forEach(g=>{g.querySelectorAll('.co').forEach(o=>{
-    const premium=o.hasAttribute('data-premium');
-    if(premium && ehPago) o.classList.add('fq-desbloqueado');
-    o.addEventListener('click',(ev)=>{
-      if(premium && !ehPago){
-        ev.preventDefault(); // impede o toggle nativo do checkbox (senão marca mesmo bloqueado)
-        fqToast(t('msg.af0e197ffc'),'warn');
-        abrirAssinatura();
-        return;
-      }
-      o.classList.toggle('sel');const cb=o.querySelector('input');cb.checked=!cb.checked;o.querySelector('.cb').textContent=cb.checked?'✓':'';
-    });
-  });});
-  try{ aplicarIdioma(); }catch(e){}
+function anamFgObrigatorio(fg){ return fg.hasAttribute('data-required'); }
+function anamFgRespondido(fg){
+  if(fg.querySelector('.rg')) return !!fg.querySelector('.rg input:checked');
+  if(fg.querySelector('.cg')) return !!fg.querySelector('.cg input:checked');
+  const campo=fg.querySelector('input,textarea,select');
+  return !!(campo && String(campo.value||'').trim());
 }
-function updAnam(tipo){
-  tipo=tipo||'geral';
-  const TOTAL=ANAM_TOTAL[tipo];
-  const step=anamStepState[tipo];
-  const pct=Math.round((step/TOTAL)*100);
+function anamFgLabelTexto(fg){
+  const fl=fg.querySelector('.fl');
+  const txt=fl?fl.textContent.trim():'esta pergunta';
+  return txt.replace(/\s*\*\s*$/,''); // tira o "*" de obrigatório, já avisamos de outro jeito
+}
+
+// Monta a lista de perguntas (uma por .fg) a partir do HTML que já existe —
+// não recria nada, só lê a ordem real dos campos na tela.
+function anamMontarQuiz(tipo){
+  const root=document.getElementById('sc-anam-'+tipo);
+  if(!root) return;
+  const fgs=Array.from(root.querySelectorAll('.fg'));
+  const kickers=fgs.map(fg=>{
+    const sec=fg.closest('.an-sec');
+    const stt=sec?sec.querySelector('.an-stt'):null;
+    return stt?stt.textContent.trim():'';
+  });
+  // Cada .fr juntava 2 perguntas lado a lado (ex: nascimento + sexo) — como
+  // agora só uma aparece por vez, vira 1 coluna só (senão a visível ficaria
+  // espremida na metade do espaço).
+  root.querySelectorAll('.fr').forEach(fr=>{ fr.style.gridTemplateColumns='1fr'; });
+  // .an-sec/.an-stt eram o cabeçalho da SEÇÃO (ex: "Dados pessoais") quando
+  // várias perguntas apareciam juntas. Agora o kicker acima já mostra esse
+  // mesmo texto a cada pergunta — então a caixa com o cabeçalho repetido
+  // dentro fica só no caminho: tira o visual de "cartão" e esconde o texto
+  // duplicado, sobrando só a pergunta em si.
+  root.querySelectorAll('.an-sec').forEach(sec=>{ sec.style.background='transparent'; sec.style.border='none'; sec.style.padding='0'; sec.style.margin='0'; });
+  root.querySelectorAll('.an-stt').forEach(stt=>{ stt.style.display='none'; });
+  anamQuiz[tipo]={fgs,kickers,idx:0};
+}
+
+// Mostra só a pergunta da vez; esconde o resto. Some também com qualquer
+// seção/etapa/linha que tenha ficado sem nenhuma pergunta visível dentro
+// (senão sobrariam caixas vazias na tela).
+function anamQuizRenderizar(tipo){
+  const st=anamQuiz[tipo]; if(!st||!st.fgs.length) return;
+  st.fgs.forEach((fg,i)=>{ fg.style.display=(i===st.idx)?'':'none'; });
+  const root=document.getElementById('sc-anam-'+tipo);
+  root.querySelectorAll('.fr,.an-sec,.anam-step').forEach(wrap=>{
+    const temVisivel=Array.from(wrap.querySelectorAll('.fg')).some(fg=>fg.style.display!=='none');
+    wrap.style.display=temVisivel?'':'none';
+  });
+  const total=st.fgs.length, passo=st.idx+1, pct=Math.round((passo/total)*100);
   const prog=document.getElementById('anam-progress-'+tipo); if(prog) prog.style.width=pct+'%';
-  const lbl=document.getElementById('step-label-'+tipo); if(lbl) lbl.textContent=t('anam.stepcount',{n:step,total:TOTAL});
+  const lbl=document.getElementById('step-label-'+tipo); if(lbl) lbl.textContent=`Pergunta ${passo} de ${total}`;
   const pctEl=document.getElementById('step-pct-'+tipo); if(pctEl) pctEl.textContent=pct+'%';
-  document.querySelectorAll('#sc-anam-'+tipo+' .anam-step').forEach((s,i)=>s.style.display=(i+1===step)?'block':'none');
-  const back=document.getElementById('btn-back-'+tipo); if(back) back.style.display='block';
-  const nxt=document.getElementById('btn-nxt-'+tipo); if(nxt) nxt.textContent=step===TOTAL?t('anam.btn.submit'):t('anam.btn.next');
+  const kickerEl=document.getElementById('anam-kicker-'+tipo); if(kickerEl) kickerEl.textContent=st.kickers[st.idx]||'';
+  const fgAtual=st.fgs[st.idx];
+  const skipBtn=document.getElementById('anam-skip-'+tipo); if(skipBtn) skipBtn.style.display=anamFgObrigatorio(fgAtual)?'none':'';
+  const back=document.getElementById('btn-back-'+tipo); if(back) back.style.display='';
+  const nxt=document.getElementById('btn-nxt-'+tipo); if(nxt) nxt.textContent=(passo===total)?t('anam.btn.submit'):t('anam.btn.next');
+  // Foca o campo de texto/número/data da pergunta atual (ajuda principalmente
+  // no desktop, onde não existe teclado virtual abrindo sozinho).
+  const campoFoco=fgAtual.querySelector('input:not([type=radio]):not([type=checkbox]),textarea,select');
+  if(campoFoco) setTimeout(()=>{ try{campoFoco.focus({preventScroll:true});}catch(e){} },50);
 }
-// ══ VALIDAÇÃO DE CAMPOS OBRIGATÓRIOS DA ANAMNESE ══
-// Só trava o que o motor (RD_perfil/RD_gerarGym/RD_gerarRun) realmente precisa
-// pra gerar o treino, mais o WhatsApp (contato do aluno). Estilo de vida,
-// composição corporal e preferências continuam opcionais.
-function anamRadioMarcado(nome){ return !!document.querySelector(`input[name="${nome}"]:checked`); }
-function anamCheckboxTemAlgum(id){ const el=document.getElementById(id); return !!(el && el.querySelector('input:checked')); }
-function anamCampoPreenchido(id){ const el=document.getElementById(id); return !!(el && el.value && el.value.trim()); }
 
-function anamMostrarErro(fgSelector, msg){
-  const fg=document.querySelector(fgSelector);
-  if(fg){
-    fg.classList.add('anam-err');
-    fg.scrollIntoView({behavior:'smooth',block:'center'});
-    setTimeout(()=>fg.classList.remove('anam-err'),1200);
-  }
+function anamIrPara(tipo, idx){
+  const st=anamQuiz[tipo]; if(!st) return;
+  st.idx=Math.max(0,Math.min(idx,st.fgs.length-1));
+  anamQuizRenderizar(tipo);
+  window.scrollTo(0,0);
+}
+
+function anamPiscarErro(fg, msg){
+  fg.classList.add('anam-err');
+  setTimeout(()=>fg.classList.remove('anam-err'),1200);
   fqToast(msg,'warn');
 }
 
-// Retorna true se o passo está OK pra avançar; senão mostra o erro e retorna false.
-function anamValidarStep(tipo, step){
-  if(tipo==='geral' && step===1){
-    if(!anamCampoPreenchido('a-nasc'))  return anamMostrarErro('#anam-geral-step-1 .fg:has(#a-nasc)', 'Preencha sua data de nascimento.'), false;
-    if(!anamCampoPreenchido('a-sexo'))  return anamMostrarErro('#anam-geral-step-1 .fg:has(#a-sexo)', 'Selecione seu sexo biológico.'), false;
-    if(!anamCampoPreenchido('a-peso'))  return anamMostrarErro('#anam-geral-step-1 .fg:has(#a-peso)', 'Preencha seu peso atual.'), false;
-    if(!anamCampoPreenchido('a-altura'))return anamMostrarErro('#anam-geral-step-1 .fg:has(#a-altura)', 'Preencha sua altura.'), false;
-    if(!anamCampoPreenchido('a-fone'))  return anamMostrarErro('#anam-geral-step-1 .fg:has(#a-fone)', 'Preencha seu WhatsApp para contato.'), false;
-    return true;
+function anamValidarFgAtual(tipo){
+  const st=anamQuiz[tipo]; if(!st) return true;
+  const fg=st.fgs[st.idx];
+  if(!anamFgObrigatorio(fg) || anamFgRespondido(fg)) return true;
+  anamPiscarErro(fg, `Responda "${anamFgLabelTexto(fg)}" pra continuar.`);
+  return false;
+}
+
+// Confere TODAS as perguntas obrigatórias desse tipo de uma vez — usado
+// como trava final antes de realmente enviar a anamnese (equivalente ao
+// antigo anamValidarStep, só que pergunta a pergunta em vez de etapa a
+// etapa). Se achar uma sem resposta, volta pra ela e avisa.
+function anamValidarTudo(tipo){
+  const st=anamQuiz[tipo]; if(!st) return true;
+  for(let i=0;i<st.fgs.length;i++){
+    const fg=st.fgs[i];
+    if(anamFgObrigatorio(fg) && !anamFgRespondido(fg)){
+      anamIrPara(tipo,i);
+      anamPiscarErro(fg, `Responda "${anamFgLabelTexto(fg)}" pra continuar.`);
+      return false;
+    }
   }
-  if(tipo==='musc' && step===1){
-    if(!anamRadioMarcado('tempo')) return anamMostrarErro('#anam-musc-step-1 .fg:has([name="tempo"])','Selecione seu nível de treino.'), false;
-    if(!anamRadioMarcado('dias'))  return anamMostrarErro('#anam-musc-step-1 .fg:has([name="dias"])','Selecione quantos dias por semana você pode treinar.'), false;
-    if(!anamRadioMarcado('dur'))   return anamMostrarErro('#anam-musc-step-1 .fg:has([name="dur"])','Selecione a duração disponível por treino.'), false;
-    if(!anamRadioMarcado('local')) return anamMostrarErro('#anam-musc-step-1 .fg:has([name="local"])','Selecione onde você vai treinar.'), false;
-    return true;
-  }
-  if(tipo==='musc' && step===2){
-    if(!anamCheckboxTemAlgum('cg-obj')) return anamMostrarErro('#anam-musc-step-2 .fg:has(#cg-obj)','Selecione pelo menos um objetivo.'), false;
-    return true;
-  }
-  if(tipo==='musc' && step===3){
-    if(!anamCheckboxTemAlgum('cg-lesoes')) return anamMostrarErro('#anam-musc-step-3 .fg:has(#cg-lesoes)','Marque suas dores/lesões, ou "Nenhuma dor ou lesão" se não tiver.'), false;
-    return true;
-  }
-  if(tipo==='corrida' && step===1){
-    if(!anamCheckboxTemAlgum('cg-mc')) return anamMostrarErro('#anam-corrida-step-1 .fg:has(#cg-mc)','Selecione pelo menos uma meta de corrida.'), false;
-    if(!anamRadioMarcado('nivelcorrida')) return anamMostrarErro('#anam-corrida-step-1 .fg:has([name="nivelcorrida"])','Selecione seu nível na corrida.'), false;
-    if(!anamRadioMarcado('diascorrida')) return anamMostrarErro('#anam-corrida-step-1 .fg:has([name="diascorrida"])','Selecione quantos dias por semana você consegue correr.'), false;
-    return true;
-  }
-  if(tipo==='corrida' && step===2){
-    if(!anamCheckboxTemAlgum('cg-lesoes-corrida')) return anamMostrarErro('#anam-corrida-step-2 .fg:has(#cg-lesoes-corrida)','Marque suas dores/lesões, ou "Nenhuma dor ou lesão" se não tiver.'), false;
-    return true;
-  }
-  return true; // demais passos (estilo de vida, composição, preferências) são opcionais
+  return true;
 }
 
 function anamNext(tipo){
   tipo=tipo||'geral';
-  if(!anamValidarStep(tipo, anamStepState[tipo])) return;
-  if(anamStepState[tipo]<ANAM_TOTAL[tipo]){ anamStepState[tipo]++; updAnam(tipo); window.scrollTo(0,0); }
-  else{
-    if(tipo==='geral') submitAnamGeral();
-    else if(tipo==='musc') submitAnamMusc();
-    else if(tipo==='corrida') submitAnamCorrida();
-  }
+  const st=anamQuiz[tipo]; if(!st) return;
+  if(!anamValidarFgAtual(tipo)) return;
+  if(st.idx<st.fgs.length-1){ anamIrPara(tipo, st.idx+1); return; }
+  if(tipo==='geral') submitAnamGeral();
+  else if(tipo==='musc') submitAnamMusc();
+  else if(tipo==='corrida') submitAnamCorrida();
 }
 function anamPrev(tipo){
   tipo=tipo||'geral';
-  if(anamStepState[tipo]>1){ anamStepState[tipo]--; updAnam(tipo); window.scrollTo(0,0); }
-  else if(tipo==='geral'){ show('sc-auth'); } // anamnese geral é a primeira coisa após o cadastro — "Voltar" leva pro login
+  const st=anamQuiz[tipo];
+  if(st && st.idx>0){ anamIrPara(tipo, st.idx-1); return; }
+  if(tipo==='geral'){ show('sc-auth'); } // anamnese geral é a primeira coisa após o cadastro — "Voltar" leva pro login
   else{
     // Se estiver no meio de uma troca de objetivo, sair aqui DEVOLVE a troca —
     // ninguém perde uma das 3 (ou da única) por ter desistido no caminho.
@@ -7169,10 +7205,68 @@ function anamPrev(tipo){
     show('sc-app');
   } // anamnese de musc/corrida é iniciada de DENTRO do app — "Voltar" deve levar pra tela inicial logada, não pro login
 }
+
+// Avança sozinho ~380ms depois de escolher uma opção de rádio/seleção —
+// dá tempo de ver a seleção destacar antes de trocar de pergunta. Só
+// avança se essa ainda for a pergunta exibida (evita avanço "fantasma" se
+// o aluno já tiver saído dela rápido demais).
+function anamAutoAvancar(tipo, fg){
+  const st=anamQuiz[tipo]; if(!st) return;
+  if(st.fgs[st.idx]!==fg) return;
+  setTimeout(()=>{ if(anamQuiz[tipo] && anamQuiz[tipo].fgs[anamQuiz[tipo].idx]===fg) anamNext(tipo); }, 380);
+}
+
+function initAnam(tipo){
+  tipo=tipo||'geral';
+  const raiz=document.getElementById('sc-anam-'+tipo);
+  if(!raiz) return;
+  anamMontarQuiz(tipo);
+  // Os listeners só são presos uma vez por tela (guarda no próprio elemento) —
+  // initAnam pode ser chamado de novo (ex: trocar de objetivo), e sem essa
+  // guarda os cliques/Enter acabariam disparando mais de uma vez por causa
+  // de listeners acumulados.
+  if(!raiz.dataset.anamBound){
+    raiz.querySelectorAll('.rg').forEach(g=>{
+      const fg=g.closest('.fg');
+      g.querySelectorAll('.ro').forEach(o=>o.addEventListener('click',()=>{
+        g.querySelectorAll('.ro').forEach(x=>x.classList.remove('sel'));
+        o.classList.add('sel');o.querySelector('input').checked=true;
+        if(fg) anamAutoAvancar(tipo, fg);
+      }));
+    });
+    raiz.querySelectorAll('select').forEach(sel=>{
+      const fg=sel.closest('.fg');
+      sel.addEventListener('change',()=>{ if(sel.value && fg) anamAutoAvancar(tipo, fg); });
+    });
+    raiz.querySelectorAll('input[type="text"],input[type="number"],input[type="tel"],input[type="date"]').forEach(inp=>{
+      inp.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'){ ev.preventDefault(); anamNext(tipo); } });
+    });
+    // Opções premium (meia/maratona): só quem já é ASSINANTE PAGO pode marcar — mesmo
+    // dentro do teste grátis, esses dois planos ficam bloqueados até o pagamento real.
+    const uAtual=getU();
+    const ehPago=statusAssinatura(uAtual)==='ativa';
+    raiz.querySelectorAll('.cg').forEach(g=>{g.querySelectorAll('.co').forEach(o=>{
+      const premium=o.hasAttribute('data-premium');
+      if(premium && ehPago) o.classList.add('fq-desbloqueado');
+      o.addEventListener('click',(ev)=>{
+        if(premium && !ehPago){
+          ev.preventDefault(); // impede o toggle nativo do checkbox (senão marca mesmo bloqueado)
+          fqToast(t('msg.af0e197ffc'),'warn');
+          abrirAssinatura();
+          return;
+        }
+        o.classList.toggle('sel');const cb=o.querySelector('input');cb.checked=!cb.checked;o.querySelector('.cb').textContent=cb.checked?'✓':'';
+      });
+    });});
+    raiz.dataset.anamBound='1';
+  }
+  try{ aplicarIdioma(); }catch(e){}
+  anamQuizRenderizar(tipo);
+}
 // ── ANAMNESE GERAL — obrigatória logo após cadastro, vai direto pra Home (sem gerar plano) ──
 async function submitAnamGeral(){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};if(!users[email])return;
-  if(!anamValidarStep('geral',1))return;
+  if(!anamValidarTudo('geral'))return;
   const gr=n=>{const e=document.querySelector(`input[name="${n}"]:checked`);return e?e.value:'';};
   const gc=id=>Array.from(document.querySelectorAll(`#${id} input:checked`)).map(e=>e.value);
   const gv=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -7201,7 +7295,7 @@ function mesclarAnamnese(u, especifica){
 // ── ANAMNESE MUSCULAÇÃO — ao clicar "Quero treino de musculação" na Home ──
 async function submitAnamMusc(){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};if(!users[email])return;
-  if(!anamValidarStep('musc',1)||!anamValidarStep('musc',2)||!anamValidarStep('musc',3))return;
+  if(!anamValidarTudo('musc'))return;
   const gr=n=>{const e=document.querySelector(`input[name="${n}"]:checked`);return e?e.value:'';};
   const gc=id=>Array.from(document.querySelectorAll(`#${id} input:checked`)).map(e=>e.value);
   const gv=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -7245,7 +7339,7 @@ async function submitAnamMusc(){
 // ── ANAMNESE CORRIDA — ao clicar "Quero treino de corrida" na Home ──
 async function submitAnamCorrida(){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};if(!users[email])return;
-  if(!anamValidarStep('corrida',1)||!anamValidarStep('corrida',2))return;
+  if(!anamValidarTudo('corrida'))return;
   const gr=n=>{const e=document.querySelector(`input[name="${n}"]:checked`);return e?e.value:'';};
   const gc=id=>Array.from(document.querySelectorAll(`#${id} input:checked`)).map(e=>e.value);
   const gv=id=>{const el=document.getElementById(id);return el?el.value:'';};
