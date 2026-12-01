@@ -1,6 +1,6 @@
 // ══ FitQuest Service Worker v101 ══
 // Gerado em: 09/08/2026 
-const CACHE_NAME = 'fitquest-v307';
+const CACHE_NAME = 'fitquest-v308';
 
 const ASSETS = [
   '/fitquest/',

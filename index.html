@@ -1416,7 +1416,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v307</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v308</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2616,6 +2616,10 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <button onclick="copiarLinkIndicacao()" style="flex:1;background:var(--s2);border:1px solid var(--b2);color:#fff;border-radius:8px;padding:10px;font-size:12px;font-weight:700;cursor:pointer">🔗 Copiar meu link</button>
             <button onclick="compartilharIndicacaoWpp()" style="flex:1;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.35);color:#25D366;border-radius:8px;padding:10px;font-size:12px;font-weight:700;cursor:pointer">📲 WhatsApp</button>
           </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input class="fi" type="email" id="indic-email-amigo" placeholder="E-mail do seu amigo" style="padding:10px 12px;font-size:12.5px;border-radius:8px"/>
+            <button onclick="convidarAmigoPorEmail()" style="flex-shrink:0;background:rgba(46,142,255,.12);border:1px solid rgba(46,142,255,.35);color:#2E8EFF;border-radius:8px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">📧 Convidar</button>
+          </div>
         </div>
       </div>
 
@@ -2732,7 +2736,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v307</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v308</span></div>
       </div>
     </div>
 
@@ -11896,6 +11900,25 @@ function compartilharIndicacaoWpp(){
   // por bloqueadores de pop-up; no celular, o link wa.me abre o WhatsApp
   // normalmente mesmo navegando na mesma aba.
   location.href=`https://wa.me/?text=${texto}`;
+}
+// Indicação por e-mail: abre o app de e-mail já instalado no aparelho do
+// aluno (Gmail, Outlook, Mail...) com o destinatário, assunto e corpo já
+// preenchidos, incluindo o link de indicação dele. Não depende de nenhum
+// serviço externo configurado (diferente do EmailJS usado em outras partes
+// do app) — por isso funciona imediatamente pra qualquer aluno.
+function convidarAmigoPorEmail(){
+  const u=getU(); if(!u) return;
+  const input=document.getElementById('indic-email-amigo');
+  const emailAmigo=((input&&input.value)||'').trim();
+  if(!emailAmigo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAmigo)){
+    fqToast('Digite um e-mail válido do seu amigo.','warn');
+    return;
+  }
+  const link=linkIndicacaoDe(u);
+  const assunto=encodeURIComponent('Vem treinar comigo no FitQuest! 💪');
+  const corpo=encodeURIComponent(`Oi!\n\nComecei a treinar com o FitQuest e queria te chamar pra treinar junto — treino personalizado com IA e acompanhamento.\n\nEntra por esse link: ${link}\n\nTe espero lá!`);
+  location.href=`mailto:${emailAmigo}?subject=${assunto}&body=${corpo}`;
+  input.value='';
 }
 
 // ══ EXERCISE IMAGES BY MUSCLE GROUP ══
