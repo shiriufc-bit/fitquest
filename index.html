@@ -1416,7 +1416,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v306</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v307</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2604,6 +2604,21 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none" id="perfil-badges-row"></div>
       </div>
 
+      <!-- Indique e ganhe -->
+      <div style="padding:0 20px;margin-bottom:20px">
+        <div style="background:var(--s);border:1px solid var(--b);border-radius:14px;padding:16px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <span style="font-size:18px">🎁</span><b style="font-size:13px">Indique e ganhe</b>
+          </div>
+          <div style="font-size:11.5px;color:var(--mu);margin-bottom:12px;line-height:1.5">A cada <b style="color:var(--t2)">5 amigos</b> que você indicar e que assinarem o FitQuest, você ganha <b style="color:var(--t2)">1 mês de consultoria de musculação</b> de graça!</div>
+          <div id="indic-progresso"><div style="font-size:11.5px;color:var(--mu)">Carregando...</div></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button onclick="copiarLinkIndicacao()" style="flex:1;background:var(--s2);border:1px solid var(--b2);color:#fff;border-radius:8px;padding:10px;font-size:12px;font-weight:700;cursor:pointer">🔗 Copiar meu link</button>
+            <button onclick="compartilharIndicacaoWpp()" style="flex:1;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.35);color:#25D366;border-radius:8px;padding:10px;font-size:12px;font-weight:700;cursor:pointer">📲 WhatsApp</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Menu de configurações -->
       <div style="padding:0 20px;margin-bottom:100px">
         <div style="font-size:10px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px" data-i18n="ui.2571dd516a">Configurações</div>
@@ -2717,7 +2732,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v306</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v307</span></div>
       </div>
     </div>
 
@@ -3646,6 +3661,54 @@ try{
 }catch(e){console.warn('Supabase init failed, running offline:',e.message);}
 
 const DB={get(k){try{return JSON.parse(localStorage.getItem(k));}catch{return null;}},set(k,v){localStorage.setItem(k,JSON.stringify(v));},del(k){localStorage.removeItem(k);}};
+
+// ══ SISTEMA DE INDICAÇÃO ("indique e ganhe") ══
+// Cada aluno tem um código de indicação próprio, derivado do id dele (sem
+// precisar guardar nada novo pra isso — é só uma "impressão digital" curta
+// e determinística do id, que já é único). Quando alguém se cadastra pelo
+// link de outro aluno (ex: .../?ref=ABC1234), guardamos esse código na
+// conta NOVA (indicado_por_codigo). A contagem de quantas indicações já
+// viraram assinantes pagantes é sempre calculada na hora — nunca um
+// contador que possa dessincronizar.
+//
+// cyrb53: hash curto e rápido (não-criptográfico, não precisa ser) — dá um
+// número de ~53 bits a partir de uma string, bom o bastante pra não
+// colidir entre os alunos de um personal trainer (não é usado pra nada
+// que exija segurança, só pra gerar um código curto e compartilhável).
+function cyrb53(str, seed){
+  seed = seed || 0;
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for(let i=0, ch; i<str.length; i++){
+    ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1>>>16), 2246822507) ^ Math.imul(h2 ^ (h2>>>13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2>>>16), 2246822507) ^ Math.imul(h1 ^ (h1>>>13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1>>>0);
+}
+function codigoIndicacaoDe(u){
+  if(!u || !u.id) return '';
+  return cyrb53(String(u.id)).toString(36).toUpperCase().slice(0,7);
+}
+function linkIndicacaoDe(u){
+  return `https://shiriufc-bit.github.io/fitquest/?ref=${codigoIndicacaoDe(u)}`;
+}
+// Captura o ?ref=CODIGO da URL (se a pessoa chegou por um link de indicação)
+// e guarda no localStorage até o cadastro ser concluído — assim sobrevive
+// até a pessoa de fato criar a conta, mesmo passando por outras telas antes.
+(function fqCapturarRefIndicacao(){
+  try{
+    const params = new URLSearchParams(location.search);
+    const ref = params.get('ref');
+    if(ref){
+      DB.set('fq_ref_pendente', ref.trim().toUpperCase());
+      const url = new URL(location.href);
+      url.searchParams.delete('ref');
+      history.replaceState({}, '', url.toString());
+    }
+  }catch(e){}
+})();
 
 // ══ Banner Android → Google Play ══
 // Mostra um aviso oferecendo o app oficial pra quem acessa o site pelo
@@ -6666,10 +6729,10 @@ function renovarMissoesSemanais(u){
   return true;
 }
 function rowToUser(data){
-  return{id:data.id,name:data.nome,email:data.email,plano:data.plano,trialInicio:data.trial_inicio,runInicio:data.run_inicio,runAjusteLesao:!!data.run_ajuste_lesao,assinaturaStatus:data.assinatura_status||'trial',assinaturaAte:data.assinatura_ate,diaConversao:data.dia_conversao,dataConversao:data.data_conversao,planoConversao:data.plano_conversao,precoTravado:data.preco_travado,promoFundador:!!data.promo_fundador,pixFundador:!!data.pix_fundador,promoVaga:data.promo_vaga,solicitouTrocaTreino:!!data.solicitou_troca,solicitouTrocaData:data.solicitou_troca_data,solicitouTrocaTipo:data.solicitou_troca_tipo,trainApproved:data.treino_liberado,modoLivre:!!data.modo_livre,pushSubscription:data.push_subscription||null,correcoesVideo:data.correcoes_video||[],isAdmin:!!data.is_admin,aiPlan:data.ai_plan,anamnese:data.anamnese,anamneseDone:!!data.anamnese_geral,anamneseGeral:data.anamnese_geral||null,anamneseMusculacao:data.anamnese_musculacao||null,anamneseCorrida:data.anamnese_corrida||null,anamneseMuscDone:!!data.anamnese_musculacao,anamneseCorridaDone:!!data.anamnese_corrida,gymWeek:data.gym_week||1,runWeek:data.run_week||1,gymDone:data.gym_done||{},runDone:data.run_done||{},runFeedback:data.run_feedback||{},runAtividades:data.run_atividades||[],runTriagem:data.run_triagem||null,runStrength:data.run_strength||[],runStrengthDone:data.run_strength_done||{},runTestes:data.run_testes||[],runTestPace:data.run_test_pace||null,loadHistory:data.load_history||{},workoutHistory:data.workout_history||[],xp:data.xp||0,kidsXp:data.kids_xp||0,level:data.level||1,streak:data.streak||1,coins:data.coins||0,badges:data.badges||[],prs:data.prs||[],stats:data.stats||{treinos:0,distancia:0,semanas:0},purchases:data.purchases||[],pacoteEbooks:!!data.pacote_ebooks,programIntakes:data.program_intakes||{},avatar:data.avatar||null,avaliacoes:data.evals||[],avaliacoesPostural:data.avaliacoes_postural||[],estrategiaConsultoria:data.estrategia_consultoria||null,pacoteConfig:data.pacote_config||null,gifsPersonalizados:data.gifs_personalizados||{},exerciciosCustom:data.exercicios_custom||[],nomesPersonalizados:data.nomes_personalizados||{},prontidao:data.prontidao||{},bemEstar:data.bem_estar||{},manterVolumeDesde:data.manter_volume_desde||null,missions:MISSOES_PADRAO.map(m=>({...m})),createdAt:data.criado_em,lastLogin:data.ultimo_acesso};
+  return{id:data.id,name:data.nome,email:data.email,plano:data.plano,trialInicio:data.trial_inicio,runInicio:data.run_inicio,runAjusteLesao:!!data.run_ajuste_lesao,assinaturaStatus:data.assinatura_status||'trial',assinaturaAte:data.assinatura_ate,diaConversao:data.dia_conversao,dataConversao:data.data_conversao,planoConversao:data.plano_conversao,precoTravado:data.preco_travado,promoFundador:!!data.promo_fundador,pixFundador:!!data.pix_fundador,promoVaga:data.promo_vaga,solicitouTrocaTreino:!!data.solicitou_troca,solicitouTrocaData:data.solicitou_troca_data,solicitouTrocaTipo:data.solicitou_troca_tipo,trainApproved:data.treino_liberado,modoLivre:!!data.modo_livre,pushSubscription:data.push_subscription||null,correcoesVideo:data.correcoes_video||[],isAdmin:!!data.is_admin,aiPlan:data.ai_plan,anamnese:data.anamnese,anamneseDone:!!data.anamnese_geral,anamneseGeral:data.anamnese_geral||null,anamneseMusculacao:data.anamnese_musculacao||null,anamneseCorrida:data.anamnese_corrida||null,anamneseMuscDone:!!data.anamnese_musculacao,anamneseCorridaDone:!!data.anamnese_corrida,gymWeek:data.gym_week||1,runWeek:data.run_week||1,gymDone:data.gym_done||{},runDone:data.run_done||{},runFeedback:data.run_feedback||{},runAtividades:data.run_atividades||[],runTriagem:data.run_triagem||null,runStrength:data.run_strength||[],runStrengthDone:data.run_strength_done||{},runTestes:data.run_testes||[],runTestPace:data.run_test_pace||null,loadHistory:data.load_history||{},workoutHistory:data.workout_history||[],xp:data.xp||0,kidsXp:data.kids_xp||0,level:data.level||1,streak:data.streak||1,coins:data.coins||0,badges:data.badges||[],prs:data.prs||[],stats:data.stats||{treinos:0,distancia:0,semanas:0},purchases:data.purchases||[],pacoteEbooks:!!data.pacote_ebooks,programIntakes:data.program_intakes||{},avatar:data.avatar||null,avaliacoes:data.evals||[],avaliacoesPostural:data.avaliacoes_postural||[],estrategiaConsultoria:data.estrategia_consultoria||null,pacoteConfig:data.pacote_config||null,gifsPersonalizados:data.gifs_personalizados||{},exerciciosCustom:data.exercicios_custom||[],nomesPersonalizados:data.nomes_personalizados||{},prontidao:data.prontidao||{},bemEstar:data.bem_estar||{},manterVolumeDesde:data.manter_volume_desde||null,indicadoPorCodigo:data.indicado_por_codigo||null,consultoriaMuscEntregues:data.consultoria_musc_entregues||0,missions:MISSOES_PADRAO.map(m=>({...m})),createdAt:data.criado_em,lastLogin:data.ultimo_acesso};
 }
 function userToRow(u){
-  return{id:u.id,nome:u.name,email:u.email,plano:u.plano||'free',trial_inicio:u.trialInicio||undefined,run_inicio:u.runInicio||null,run_ajuste_lesao:u.runAjusteLesao||false,treino_liberado:u.trainApproved||false,modo_livre:u.modoLivre||false,...(u.pushSubscription?{push_subscription:u.pushSubscription}:(u.pushDesativado?{push_subscription:null}:{})),...((u.correcoesVideo&&u.correcoesVideo.length)?{correcoes_video:u.correcoesVideo}:{}),ai_plan:u.aiPlan||null,anamnese:u.anamnese||null,anamnese_geral:u.anamneseGeral||null,anamnese_musculacao:u.anamneseMusculacao||null,anamnese_corrida:u.anamneseCorrida||null,gym_week:u.gymWeek||1,run_week:u.runWeek||1,gym_done:u.gymDone||{},run_done:u.runDone||{},run_feedback:u.runFeedback||{},run_atividades:u.runAtividades||[],run_triagem:u.runTriagem||null,run_strength:u.runStrength||[],run_strength_done:u.runStrengthDone||{},run_testes:u.runTestes||[],run_test_pace:u.runTestPace||null,load_history:u.loadHistory||{},workout_history:u.workoutHistory||[],xp:u.xp||0,kids_xp:u.kidsXp||0,level:u.level||1,streak:u.streak||1,coins:u.coins||0,badges:u.badges||[],prs:u.prs||[],stats:u.stats||{treinos:0,distancia:0,semanas:0},avatar:u.avatar||null,evals:u.avaliacoes||[],...((u.avaliacoesPostural&&u.avaliacoesPostural.length)?{avaliacoes_postural:u.avaliacoesPostural}:{}),...(u.estrategiaConsultoria?{estrategia_consultoria:u.estrategiaConsultoria}:{}),...(u.pacoteConfig?{pacote_config:u.pacoteConfig}:{}),program_intakes:u.programIntakes||{},gifs_personalizados:u.gifsPersonalizados||{},exercicios_custom:u.exerciciosCustom||[],nomes_personalizados:u.nomesPersonalizados||{},prontidao:u.prontidao||{},bem_estar:u.bemEstar||{},manter_volume_desde:u.manterVolumeDesde||null,ultimo_acesso:new Date().toISOString(),updated_at:new Date().toISOString()};
+  return{id:u.id,nome:u.name,email:u.email,plano:u.plano||'free',trial_inicio:u.trialInicio||undefined,run_inicio:u.runInicio||null,run_ajuste_lesao:u.runAjusteLesao||false,treino_liberado:u.trainApproved||false,modo_livre:u.modoLivre||false,...(u.pushSubscription?{push_subscription:u.pushSubscription}:(u.pushDesativado?{push_subscription:null}:{})),...((u.correcoesVideo&&u.correcoesVideo.length)?{correcoes_video:u.correcoesVideo}:{}),ai_plan:u.aiPlan||null,anamnese:u.anamnese||null,anamnese_geral:u.anamneseGeral||null,anamnese_musculacao:u.anamneseMusculacao||null,anamnese_corrida:u.anamneseCorrida||null,gym_week:u.gymWeek||1,run_week:u.runWeek||1,gym_done:u.gymDone||{},run_done:u.runDone||{},run_feedback:u.runFeedback||{},run_atividades:u.runAtividades||[],run_triagem:u.runTriagem||null,run_strength:u.runStrength||[],run_strength_done:u.runStrengthDone||{},run_testes:u.runTestes||[],run_test_pace:u.runTestPace||null,load_history:u.loadHistory||{},workout_history:u.workoutHistory||[],xp:u.xp||0,kids_xp:u.kidsXp||0,level:u.level||1,streak:u.streak||1,coins:u.coins||0,badges:u.badges||[],prs:u.prs||[],stats:u.stats||{treinos:0,distancia:0,semanas:0},avatar:u.avatar||null,evals:u.avaliacoes||[],...((u.avaliacoesPostural&&u.avaliacoesPostural.length)?{avaliacoes_postural:u.avaliacoesPostural}:{}),...(u.estrategiaConsultoria?{estrategia_consultoria:u.estrategiaConsultoria}:{}),...(u.pacoteConfig?{pacote_config:u.pacoteConfig}:{}),program_intakes:u.programIntakes||{},gifs_personalizados:u.gifsPersonalizados||{},exercicios_custom:u.exerciciosCustom||[],nomes_personalizados:u.nomesPersonalizados||{},prontidao:u.prontidao||{},bem_estar:u.bemEstar||{},manter_volume_desde:u.manterVolumeDesde||null,indicado_por_codigo:u.indicadoPorCodigo||null,consultoria_musc_entregues:u.consultoriaMuscEntregues||0,ultimo_acesso:new Date().toISOString(),updated_at:new Date().toISOString()};
   // Obs.: purchases/pacote_ebooks/is_admin/plano NÃO são enviados pelo aluno — são protegidos no banco e só mudam via webhook de pagamento ou admin.
 }
 // ══ GRAVAÇÃO RESILIENTE ══
@@ -6678,7 +6741,7 @@ function userToRow(u){
 // rodado. Se uma delas faltar, o Supabase recusa a linha INTEIRA — e nenhum
 // dado do aluno (nem um cadastro novo) seria salvo. Aqui, se o erro for de
 // coluna ausente, regrava sem os campos opcionais: o essencial sempre salva.
-const FQ_COLUNAS_OPCIONAIS=['push_subscription','correcoes_video','avaliacoes_postural','estrategia_consultoria','pacote_config','modo_livre','nomes_personalizados','prontidao','bem_estar','manter_volume_desde'];
+const FQ_COLUNAS_OPCIONAIS=['push_subscription','correcoes_video','avaliacoes_postural','estrategia_consultoria','pacote_config','modo_livre','nomes_personalizados','prontidao','bem_estar','manter_volume_desde','indicado_por_codigo','consultoria_musc_entregues'];
 function fqErroColunaAusente(err){
   return !!err && (err.code==='PGRST204' || /could not find the .* column|schema cache|column .* does not exist/i.test(err.message||''));
 }
@@ -6855,7 +6918,7 @@ async function doLogin(){
   finally{btn.textContent='Entrar';btn.disabled=false;}
 }
 function novoPerfilLocal(id,name,email){
-  return{id,name,email,anamneseDone:false,anamneseMuscDone:false,anamneseCorridaDone:false,anamneseGeral:null,anamneseMusculacao:null,anamneseCorrida:null,createdAt:new Date().toISOString(),plano:'free',trialInicio:new Date().toISOString(),assinaturaStatus:'trial',trainApproved:true,isAdmin:false,xp:0,level:1,streak:1,coins:0,stats:{treinos:0,distancia:0,semanas:0},badges:[],missions:MISSOES_PADRAO.map(m=>({...m})),prs:[],gymWeek:1,gymDone:{},runWeek:1,runDone:{},aiPlan:null,workoutHistory:[],loadHistory:{},purchases:[],pacoteEbooks:false,programIntakes:{},evals:[]};
+  return{id,name,email,anamneseDone:false,anamneseMuscDone:false,anamneseCorridaDone:false,anamneseGeral:null,anamneseMusculacao:null,anamneseCorrida:null,createdAt:new Date().toISOString(),plano:'free',trialInicio:new Date().toISOString(),assinaturaStatus:'trial',trainApproved:true,isAdmin:false,xp:0,level:1,streak:1,coins:0,stats:{treinos:0,distancia:0,semanas:0},badges:[],missions:MISSOES_PADRAO.map(m=>({...m})),prs:[],gymWeek:1,gymDone:{},runWeek:1,runDone:{},aiPlan:null,workoutHistory:[],loadHistory:{},purchases:[],pacoteEbooks:false,programIntakes:{},evals:[],indicadoPorCodigo:null,consultoriaMuscEntregues:0};
 }
 // ══════════════════════════════════════════════════════════
 // VALIDAÇÃO DE E-MAIL — camada extra contra cadastro-lixo.
@@ -6965,7 +7028,13 @@ async function doRegister(){
     }
     const u=novoPerfilLocal(data.user.id,name,email);
     if(email===ADMIN_EMAIL)u.isAdmin=true;
+    // Se chegou por um link de indicação (?ref=CODIGO), vincula a conta nova
+    // a quem indicou — a indicação só conta de verdade quando essa conta
+    // virar assinante pago (ver admIndicacoesInfo/fq_contar_indicacoes).
+    const refPendente=DB.get('fq_ref_pendente');
+    if(refPendente) u.indicadoPorCodigo=refPendente;
     const{error:erroSalvar}=await fqGravarAluno('upsert',u);
+    if(!erroSalvar) DB.del('fq_ref_pendente');
     if(erroSalvar){
       console.error('Erro ao criar perfil em alunos:',{
         code:erroSalvar.code, message:erroSalvar.message,
@@ -11777,6 +11846,56 @@ function renderPerfil(u){
       br.innerHTML='<div style="font-size:12px;color:var(--mu)">Nenhuma conquista ainda. Continue treinando! 💪</div>';
     }
   }
+  carregarIndicacoes(u);
+}
+
+// ══ INDIQUE E GANHE — painel do aluno ══
+// Busca quantas indicações desse aluno já viraram assinantes pagantes.
+// Usa uma função do banco (fq_contar_indicacoes) porque o aluno comum não
+// tem permissão de ler a linha de outros alunos — só essa contagem.
+async function carregarIndicacoes(u){
+  const el=document.getElementById('indic-progresso');
+  if(!el || !u) return;
+  if(!sb){ el.innerHTML='<div style="font-size:11px;color:var(--mu)">Sem conexão agora.</div>'; return; }
+  try{
+    const codigo=codigoIndicacaoDe(u);
+    const{data,error}=await sb.rpc('fq_contar_indicacoes',{p_codigo:codigo});
+    if(error) throw error;
+    const linha=(data&&data[0])||{confirmados:0,total:0};
+    const confirmados=linha.confirmados||0;
+    const emTeste=Math.max(0,(linha.total||0)-confirmados);
+    const noCiclo=confirmados%5;
+    const faltam=noCiclo===0?5:5-noCiclo;
+    const mesesGanhos=Math.floor(confirmados/5);
+    el.innerHTML=`
+      <div style="font-size:22px;font-weight:800">${confirmados} <span style="font-size:12px;font-weight:700;color:var(--mu)">indicaç${confirmados===1?'ão confirmada':'ões confirmadas'}</span></div>
+      <div class="fq-bar" style="margin-top:8px;height:6px"><i style="width:${(noCiclo/5*100)}%"></i></div>
+      <div style="font-size:10.5px;color:var(--mu);margin-top:5px">Faltam <b style="color:var(--t2)">${faltam}</b> pro seu próximo mês de consultoria grátis${mesesGanhos>0?` · você já ganhou ${mesesGanhos} mês${mesesGanhos>1?'es':''} até agora`:''}</div>
+      ${emTeste>0?`<div style="font-size:10px;color:var(--mu);margin-top:4px">+ ${emTeste} amigo${emTeste>1?'s':''} que ${emTeste>1?'se cadastraram e ainda não assinaram':'se cadastrou e ainda não assinou'}</div>`:''}
+    `;
+  }catch(e){
+    console.error('Erro ao buscar indicações:',e);
+    el.innerHTML='<div style="font-size:11px;color:var(--mu)">Não foi possível carregar agora.</div>';
+  }
+}
+async function copiarLinkIndicacao(){
+  const u=getU(); if(!u) return;
+  const link=linkIndicacaoDe(u);
+  try{
+    await navigator.clipboard.writeText(link);
+    fqToast('Link copiado! 🔗');
+  }catch(e){
+    fqToast('Não foi possível copiar automaticamente. Seu link: '+link,'warn',7000);
+  }
+}
+function compartilharIndicacaoWpp(){
+  const u=getU(); if(!u) return;
+  const link=linkIndicacaoDe(u);
+  const texto=encodeURIComponent(`Vem treinar comigo no FitQuest! Treino personalizado com IA 💪 ${link}`);
+  // location.href (não window.open) — window.open costuma ser bloqueado
+  // por bloqueadores de pop-up; no celular, o link wa.me abre o WhatsApp
+  // normalmente mesmo navegando na mesma aba.
+  location.href=`https://wa.me/?text=${texto}`;
 }
 
 // ══ EXERCISE IMAGES BY MUSCLE GROUP ══
@@ -16589,12 +16708,43 @@ function selecionarExercicioBusca(exId){
   closeModal('modal-buscar-exercicio');
   buscaExAlvo = null;
 }
+// ══ INDIQUE E GANHE — visão do admin ══
+// A contagem de confirmadas é sempre recalculada na hora a partir do que já
+// está carregado em ADM_CACHE (todo mundo que colocou o código desse aluno
+// no cadastro, filtrando quem virou assinante pago) — nunca um contador
+// salvo que possa dessincronizar. Só "consultoria_musc_entregues" (quantos
+// meses você já deu) fica salvo, porque isso não dá pra recalcular sozinho.
+function admIndicacoesInfo(u){
+  const meuCodigo=codigoIndicacaoDe(u);
+  const todos=window.ADM_CACHE||[];
+  const indicados=meuCodigo?todos.filter(x=>x.indicadoPorCodigo && x.indicadoPorCodigo===meuCodigo):[];
+  const confirmados=indicados.filter(x=>statusAssinatura(x)==='ativa').length;
+  const entregues=u.consultoriaMuscEntregues||0;
+  const devidos=Math.floor(confirmados/5);
+  const pendentes=Math.max(0,devidos-entregues);
+  return {meuCodigo,totalIndicados:indicados.length,confirmados,entregues,devidos,pendentes};
+}
+async function admMarcarConsultoriaEntregue(email){
+  const u=admGetAluno(email); if(!u){ fqToast('Aluno não encontrado.','warn'); return; }
+  const info=admIndicacoesInfo(u);
+  if(info.pendentes<=0){ fqToast('Esse aluno não tem mês pendente no momento.','warn'); return; }
+  const ok=await fqConfirm('Marcar 1 mês como entregue?','Isso registra que você já deu 1 mês de consultoria de musculação de graça pra esse aluno. A próxima recompensa só volta a aparecer depois de mais 5 indicações confirmadas.','Marcar como entregue','🎁');
+  if(!ok) return;
+  const novoValor=(u.consultoriaMuscEntregues||0)+1;
+  if(!sb){ fqToast('Sem conexão com o servidor.','warn'); return; }
+  const{error}=await sb.from('alunos').update({consultoria_musc_entregues:novoValor}).eq('email',email);
+  if(error){ console.warn('Não deu pra salvar consultoria_musc_entregues (rodou a migração?):',error.message); fqToast('⚠️ Não consegui salvar — confira se rodou a migração de indicações.','warn',7000); return; }
+  await loadAdmin();
+  fqToast('🎁 Mês de consultoria marcado como entregue!','ok',4000);
+}
+
 function admStudentCard(u, compact=false){
   const purchases=u.purchases||[];
   const ebookCount=u.pacoteEbooks?10:purchases.length;
   const xpPct=Math.min(100,((u.xp||0)%1000)/10);
   const lastSeen=u.lastLogin?new Date(u.lastLogin).toLocaleDateString('pt-BR'):'N/A';
   const streakColor=u.streak>=7?'#f39c12':u.streak>=3?'#2ecc71':'#737373';
+  const indic=admIndicacoesInfo(u);
 
   return `<div class="st-card ${u.trainApproved?'ok':'pend'}">
     <!-- Header -->
@@ -16637,6 +16787,11 @@ function admStudentCard(u, compact=false){
     ${u.solicitouTrocaTreino?`<div style="margin:0 14px 10px;padding:10px 12px;background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.45);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;animation:pulseTroca 1.8s ease-in-out infinite">
       <div style="font-size:11px;color:#f39c12;font-weight:800;line-height:1.4">🔄 Quer trocar o treino${u.solicitouTrocaTipo?' de '+(u.solicitouTrocaTipo==='run'?'corrida':'musculação'):''}${u.solicitouTrocaData?' · pedido em '+new Date(u.solicitouTrocaData).toLocaleDateString('pt-BR'):''}</div>
       <button onclick="event.stopPropagation();admResolverTrocaTreino('${u.email}')" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Resolvido</button>
+    </div>`:''}
+    <!-- Indicações — só aparece quando esse aluno deve uma (ou mais) consultoria -->
+    ${indic.pendentes>0?`<div style="margin:0 14px 10px;padding:10px 12px;background:rgba(229,9,20,.1);border:1px solid rgba(229,9,20,.35);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div style="font-size:11px;color:var(--r);font-weight:800;line-height:1.4">🎁 ${indic.confirmados} indicações confirmadas — deve ${indic.pendentes} mês${indic.pendentes>1?'es':''} de consultoria de musculação</div>
+      <button onclick="event.stopPropagation();admMarcarConsultoriaEntregue('${u.email}')" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Marcar 1 mês entregue</button>
     </div>`:''}
     <!-- Categorias -->
     <div class="st-cat-tabs">
