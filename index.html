@@ -1416,7 +1416,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v308</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v309</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2620,6 +2620,8 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <input class="fi" type="email" id="indic-email-amigo" placeholder="E-mail do seu amigo" style="padding:10px 12px;font-size:12.5px;border-radius:8px"/>
             <button onclick="convidarAmigoPorEmail()" style="flex-shrink:0;background:rgba(46,142,255,.12);border:1px solid rgba(46,142,255,.35);color:#2E8EFF;border-radius:8px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">📧 Convidar</button>
           </div>
+          <div style="font-size:10px;color:var(--mu);margin-top:5px">Assim que esse e-mail se cadastrar no FitQuest, já conta como sua indicação — não precisa de link.</div>
+          <div id="indic-email-lista"></div>
         </div>
       </div>
 
@@ -2736,7 +2738,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v308</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v309</span></div>
       </div>
     </div>
 
@@ -6910,6 +6912,18 @@ async function doLogin(){
       showErr('Não foi possível carregar sua conta agora. Verifique sua conexão e tente de novo.');
       btn.textContent='Entrar';btn.disabled=false;return;
     }
+    // Rede de segurança do "indicar por e-mail": se essa conta ainda não
+    // está vinculada a nenhum indicador (ex: foi criada antes de confirmar
+    // o e-mail, quando ainda não havia sessão pra checar isso), tenta de
+    // novo aqui — agora com sessão ativa. Cobre inclusive o caso de alguém
+    // já ter conta e só DEPOIS disso ser indicado por e-mail por um amigo.
+    if(!u.indicadoPorCodigo){
+      const codigoPorEmail=await vincularIndicacaoPendenteSeHouver();
+      if(codigoPorEmail){
+        u.indicadoPorCodigo=codigoPorEmail;
+        fqGravarAluno('upsert',u).catch(e=>console.warn('Não foi possível salvar vínculo de indicação:',e.message));
+      }
+    }
     if(email===ADMIN_EMAIL)u.isAdmin=true; // garante admin mesmo se o banco não tiver a flag
     await entrarComPerfil(u);
   }catch(e){
@@ -7036,7 +7050,16 @@ async function doRegister(){
     // a quem indicou — a indicação só conta de verdade quando essa conta
     // virar assinante pago (ver admIndicacoesInfo/fq_contar_indicacoes).
     const refPendente=DB.get('fq_ref_pendente');
-    if(refPendente) u.indicadoPorCodigo=refPendente;
+    if(refPendente){
+      u.indicadoPorCodigo=refPendente;
+    }else if(data.session){
+      // Sem link, mas talvez alguém já tenha cadastrado esse e-mail como
+      // "indicação por e-mail" antes. Só dá pra checar aqui quando o
+      // Supabase já devolveu sessão ativa (sem confirmação de e-mail
+      // pendente) — se não, a checagem acontece no primeiro login (doLogin).
+      const codigoPorEmail=await vincularIndicacaoPendenteSeHouver();
+      if(codigoPorEmail) u.indicadoPorCodigo=codigoPorEmail;
+    }
     const{error:erroSalvar}=await fqGravarAluno('upsert',u);
     if(!erroSalvar) DB.del('fq_ref_pendente');
     if(erroSalvar){
@@ -11851,6 +11874,7 @@ function renderPerfil(u){
     }
   }
   carregarIndicacoes(u);
+  carregarConvitesEmail(u);
 }
 
 // ══ INDIQUE E GANHE — painel do aluno ══
@@ -11901,24 +11925,91 @@ function compartilharIndicacaoWpp(){
   // normalmente mesmo navegando na mesma aba.
   location.href=`https://wa.me/?text=${texto}`;
 }
-// Indicação por e-mail: abre o app de e-mail já instalado no aparelho do
-// aluno (Gmail, Outlook, Mail...) com o destinatário, assunto e corpo já
-// preenchidos, incluindo o link de indicação dele. Não depende de nenhum
-// serviço externo configurado (diferente do EmailJS usado em outras partes
-// do app) — por isso funciona imediatamente pra qualquer aluno.
-function convidarAmigoPorEmail(){
+// Indicação por e-mail: NÃO manda nenhum e-mail. Só REGISTRA a intenção —
+// "quando esse e-mail virar conta no FitQuest, já conta como indicação
+// minha". A vinculação de verdade acontece sozinha no cadastro/login desse
+// amigo (ver vincularIndicacaoPendenteSeHouver, chamada em doRegister e
+// doLogin) e a contagem "de verdade" (que desconta o mês de consultoria) só
+// acontece quando ele virar assinante pago — exatamente igual ao link.
+async function convidarAmigoPorEmail(){
   const u=getU(); if(!u) return;
   const input=document.getElementById('indic-email-amigo');
-  const emailAmigo=((input&&input.value)||'').trim();
+  const emailAmigo=((input&&input.value)||'').trim().toLowerCase();
   if(!emailAmigo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAmigo)){
     fqToast('Digite um e-mail válido do seu amigo.','warn');
     return;
   }
-  const link=linkIndicacaoDe(u);
-  const assunto=encodeURIComponent('Vem treinar comigo no FitQuest! 💪');
-  const corpo=encodeURIComponent(`Oi!\n\nComecei a treinar com o FitQuest e queria te chamar pra treinar junto — treino personalizado com IA e acompanhamento.\n\nEntra por esse link: ${link}\n\nTe espero lá!`);
-  location.href=`mailto:${emailAmigo}?subject=${assunto}&body=${corpo}`;
-  input.value='';
+  if(emailAmigo===(u.email||'').toLowerCase()){
+    fqToast('Esse é o seu próprio e-mail 🙂','warn');
+    return;
+  }
+  if(!sb){ fqToast('Sem conexão com o servidor agora.','warn'); return; }
+  const btn=document.querySelector('[onclick="convidarAmigoPorEmail()"]');
+  const txtOriginal=btn?btn.textContent:null;
+  if(btn){btn.disabled=true;btn.textContent='Enviando...';}
+  try{
+    const{error}=await sb.from('indicacoes_pendentes').insert({indicador_id:u.id,email_convidado:emailAmigo});
+    if(error){
+      if(error.code==='23505'){ // e-mail único — já tinha sido indicado antes (por você ou outra pessoa)
+        fqToast('Esse e-mail já foi indicado antes.','warn',6000);
+      }else{
+        console.warn('Erro ao registrar indicação por e-mail:',error.message);
+        fqToast('⚠️ Não consegui registrar agora — confira se a migração de indicações por e-mail foi feita.','warn',7000);
+      }
+      return;
+    }
+    fqToast(`Prontinho! Quando ${emailAmigo} se cadastrar no FitQuest, já conta pra você. 🎉`,'ok',6000);
+    if(input) input.value='';
+    carregarConvitesEmail(u);
+  }catch(e){
+    console.error('Erro ao registrar indicação por e-mail:',e);
+    fqToast('⚠️ Não foi possível registrar agora. Tente de novo.','warn',6000);
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=txtOriginal||'📧 Convidar';}
+  }
+}
+// Lista (na própria Perfil) dos e-mails que esse aluno já indicou e em que
+// pé cada um está: ainda não cadastrou / já cadastrou / já é assinante
+// pago (confirmado). Usa uma função do banco porque o aluno comum não tem
+// permissão de ler a tabela alunos inteira — a função já filtra por
+// indicador_id=auth.uid() e só devolve os convites DELE mesmo.
+async function carregarConvitesEmail(u){
+  const el=document.getElementById('indic-email-lista');
+  if(!el || !u || !sb) return;
+  try{
+    const{data,error}=await sb.rpc('fq_minhas_indicacoes_email');
+    if(error) throw error;
+    if(!data || !data.length){ el.innerHTML=''; return; }
+    el.innerHTML=`<div style="font-size:10px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:1px;margin:10px 0 6px">Convites por e-mail</div>`+
+      data.slice(0,8).map(r=>{
+        const status=r.confirmado?'✅ Confirmado':(r.cadastrado?'📝 Cadastrado':'⏳ Aguardando');
+        const cor=r.confirmado?'#25D366':(r.cadastrado?'#2E8EFF':'var(--mu)');
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--b);font-size:11px">
+          <span style="color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.email_convidado}</span>
+          <span style="color:${cor};font-weight:700;flex-shrink:0">${status}</span>
+        </div>`;
+      }).join('');
+  }catch(e){
+    console.warn('Erro ao buscar convites por e-mail:',e.message);
+  }
+}
+// Se esse aluno ainda não está vinculado a nenhum indicador, checa se o
+// e-mail DELE (e só o dele — a função do banco olha pro e-mail do próprio
+// token de sessão, nunca aceita um e-mail por fora) está em algum convite
+// pendente registrado por outro aluno. Se estiver, devolve o código de
+// indicação já calculado (mesma fórmula usada no link), pronto pra gravar
+// em indicadoPorCodigo. Só funciona com sessão autenticada ativa.
+async function vincularIndicacaoPendenteSeHouver(){
+  if(!sb) return null;
+  try{
+    const{data,error}=await sb.rpc('fq_buscar_indicador_pendente');
+    if(error) throw error;
+    const linha=data&&data[0];
+    if(linha&&linha.indicador_id) return codigoIndicacaoDe({id:linha.indicador_id});
+  }catch(e){
+    console.warn('Não foi possível checar convite pendente por e-mail:',e.message);
+  }
+  return null;
 }
 
 // ══ EXERCISE IMAGES BY MUSCLE GROUP ══
