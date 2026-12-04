@@ -862,6 +862,14 @@ textarea.fi{resize:vertical;min-height:80px;}
 .st-st{font-size:9px;font-weight:900;padding:4px 10px;border-radius:6px;white-space:nowrap;letter-spacing:.5px;}
 .st-st.ok{background:rgba(46,204,113,.1);color:#2ecc71;border:1px solid rgba(46,204,113,.2);}
 .st-st.pend{background:rgba(225,6,0,.1);color:var(--r);border:1px solid rgba(225,6,0,.2);}
+/* Linha compacta da lista — só o essencial; toque abre o detalhe completo */
+.st-row{background:#0f0f0f;border:1px solid rgba(255,255,255,.06);border-radius:12px;margin:0 12px 8px;padding:10px 12px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:border-color .15s;}
+.st-row:active{border-color:rgba(225,6,0,.3);}
+.st-row.ok{border-left:3px solid rgba(46,204,113,.4);}
+.st-row.pend{border-left:3px solid rgba(225,6,0,.35);}
+.st-row-chev{color:var(--mu);font-size:16px;flex-shrink:0;}
+/* O detalhe completo abre num modal — tira a margem lateral do card, que já faz sentido numa lista mas duplica o respiro dentro do modal */
+#modal-cliente-detalhe .st-card{margin:0;}
 /* Metric row */
 .st-metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-top:1px solid rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.05);}
 .st-metric{padding:10px 6px;text-align:center;border-right:1px solid rgba(255,255,255,.05);}
@@ -1416,7 +1424,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v312</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v313</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2782,7 +2790,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v312</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v313</span></div>
       </div>
     </div>
 
@@ -2986,6 +2994,8 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
 <!-- MODALS -->
 <div class="modal-ov" id="modal-student"><div class="modal-bx"><div class="modal-t"><span id="modal-st-name">Aluno</span><button class="modal-cl" onclick="closeModal('modal-student')">✕</button></div><div id="modal-st-content"></div></div></div>
+<!-- Detalhe completo de um cliente — aberto ao tocar no nome na lista (admin ou personal) -->
+<div class="modal-ov" id="modal-cliente-detalhe"><div class="modal-bx" style="padding:0"><div id="cliente-detalhe-content"></div></div></div>
 <div class="modal-ov" id="modal-run-fb" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runfb-title">Como foi o treino?</span><button class="modal-cl" onclick="closeModal('modal-run-fb')">✕</button></div><div id="runfb-body"></div></div></div>
 <div class="modal-ov" id="modal-run-edit" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runed-title">🏃 Editar corrida</span><button class="modal-cl" onclick="closeModal('modal-run-edit')">✕</button></div><div id="runed-body"></div></div></div>
 <div class="modal-ov" id="modal-anam"><div class="modal-bx"><div class="modal-t"><span>📋 Anamnese</span><button class="modal-cl" onclick="closeModal('modal-anam')">✕</button></div><div id="modal-anam-content"></div></div></div>
@@ -15556,6 +15566,10 @@ async function loadAdmin(){
 
   // ── Leads de Consultoria ──
   admRenderLeads();
+
+  // Mantém em dia o detalhe de cliente que já estiver aberto num modal
+  // (ex: você aprovou/revogou/excluiu a partir de dentro dele).
+  admAtualizarDetalheAberto();
 }
 
 // Fila de quem pediu pra virar personal trainer (aba "Personal" no login) e
@@ -17364,9 +17378,10 @@ async function loadPersonalPainel(){
   const listEl=document.getElementById('personal-students-list');
   if(listEl){
     listEl.innerHTML=clientes.length
-      ? [...clientes].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).map(c=>admStudentCard(c,false,'personal')).join('')
+      ? [...clientes].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).map(c=>admStudentRow(c,'personal')).join('')
       : `<div class="adm-empty"><div class="adm-empty-icon">👥</div><div>Nenhum cliente ainda — cadastre ou mande seu link de convite ali em cima.</div></div>`;
   }
+  admAtualizarDetalheAberto();
 }
 function personalSwitchCadastroTab(btn,cat){
   const box=btn.closest('div[style*="border-radius:14px"]')||btn.parentElement.parentElement;
@@ -17441,6 +17456,55 @@ async function personalCriarClienteDireto(){
   }finally{
     if(btn){btn.disabled=false;btn.textContent=txtOriginal||'➕ Criar cliente';}
   }
+}
+
+// Linha compacta da lista de alunos/clientes — só o essencial (nome,
+// e-mail, status). Toque abre o detalhe completo num modal (ver
+// admAbrirDetalheCliente). Isso troca o antigo modelo, onde cada card já
+// vinha com métricas, prontidão, bem-estar, alertas e botões de ação todos
+// visíveis de cara — muita informação pra uma lista só de escolher quem
+// você quer ver.
+function admStudentRow(u, contexto='admin'){
+  const emailSeguro=(u.email||'').replace(/'/g,"\\'");
+  return `<div class="st-row ${u.trainApproved?'ok':'pend'}" onclick="admAbrirDetalheCliente('${emailSeguro}','${contexto}')">
+    <div class="st-av" style="width:36px;height:36px;font-size:15px;background:linear-gradient(135deg,${u.avatar?.color||'#E10600'},#600)">${u.name?escHtml(u.name[0].toUpperCase()):'?'}</div>
+    <div class="st-inf">
+      <div class="st-nm">${escHtml(u.name)||'Sem nome'}</div>
+      <div class="st-em">${escHtml(u.email)}</div>
+      ${admTagPersonal(u)}
+    </div>
+    <div class="st-st ${u.trainApproved?'ok':'pend'}">${u.trainApproved?'✅ ATIVO':'⏳ PENDENTE'}</div>
+    <div class="st-row-chev">›</div>
+  </div>`;
+}
+// Abre o detalhe completo de um cliente (tudo que o card já mostrava:
+// métricas, anamnese, prontidão, bem-estar, alertas, e as ações por
+// categoria) dentro de um modal, a partir do toque numa linha da lista.
+let _admDetalheAbertoEmail=null, _admDetalheAbertoContexto='admin';
+function admAbrirDetalheCliente(email, contexto='admin'){
+  const u=admGetAluno(email);
+  if(!u){ fqToast('Cliente não encontrado.','warn'); return; }
+  _admDetalheAbertoEmail=email; _admDetalheAbertoContexto=contexto;
+  const el=document.getElementById('cliente-detalhe-content');
+  if(el) el.innerHTML=`<div style="display:flex;justify-content:flex-end;padding:10px 10px 0">
+    <button class="modal-cl" onclick="closeModal('modal-cliente-detalhe')">✕</button>
+  </div>${admStudentCard(u,false,contexto)}`;
+  abrirModal('modal-cliente-detalhe');
+}
+// Ações dentro do detalhe (aprovar, revogar, excluir...) recarregam a lista
+// via loadAdmin()/loadPersonalPainel() como sempre faziam — isso atualiza
+// os dados, mas não o conteúdo do modal que já estava aberto. Chamado no
+// fim dessas duas funções pra manter o detalhe aberto em dia (ou fechar,
+// se o cliente deixou de existir — ex: foi excluído).
+function admAtualizarDetalheAberto(){
+  const modal=document.getElementById('modal-cliente-detalhe');
+  if(!modal || !modal.classList.contains('open') || !_admDetalheAbertoEmail) return;
+  const u=admGetAluno(_admDetalheAbertoEmail);
+  if(!u){ closeModal('modal-cliente-detalhe'); return; }
+  const el=document.getElementById('cliente-detalhe-content');
+  if(el) el.innerHTML=`<div style="display:flex;justify-content:flex-end;padding:10px 10px 0">
+    <button class="modal-cl" onclick="closeModal('modal-cliente-detalhe')">✕</button>
+  </div>${admStudentCard(u,false,_admDetalheAbertoContexto)}`;
 }
 
 function admStudentCard(u, compact=false, contexto='admin'){
@@ -17545,14 +17609,14 @@ function admStatusAssinaturaTxt(u){
   return `🎁 Em trial · ${horas}h restantes`;
 }
 
-function admRenderStudents(list, filter){
+function admRenderStudents(list, filter, contexto='admin'){
   const el=document.getElementById('students-list');
   if(!el) return;
   if(!list.length){
     el.innerHTML='<div class="adm-empty"><div class="adm-empty-icon">👥</div><div>Nenhum aluno neste filtro</div></div>';
     return;
   }
-  el.innerHTML=[...list].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).map(u=>admStudentCard(u)).join('');
+  el.innerHTML=[...list].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).map(u=>admStudentRow(u,contexto)).join('');
 }
 
 function admFilter(f,btn){
