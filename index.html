@@ -1424,7 +1424,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v313</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v314</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2790,7 +2790,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v313</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v314</span></div>
       </div>
     </div>
 
@@ -15511,7 +15511,7 @@ async function loadAdmin(){
   const rcEl=document.getElementById('adm-recent-list');
   const rcCount=document.getElementById('adm-recent-count');
   if(rcCount) rcCount.textContent=`(${recent.length})`;
-  if(rcEl) rcEl.innerHTML=recent.length?recent.map(u=>admStudentCard(u,true)).join(''):`<div class="adm-empty"><div class="adm-empty-icon">👥</div><div>Nenhum aluno ainda</div></div>`;
+  if(rcEl) rcEl.innerHTML=recent.length?recent.map(u=>admStudentRow(u,'admin')).join(''):`<div class="adm-empty"><div class="adm-empty-icon">👥</div><div>Nenhum aluno ainda</div></div>`;
 
   // ── Alunos sem treinar há 5+ dias ──
   // Detecta pela data mais recente em workoutHistory (formato 'dd/mm/aaaa',
@@ -15544,7 +15544,7 @@ async function loadAdmin(){
         const rotulo = dias===null ? 'Nunca treinou' : `${dias} dias sem treinar`;
         return `<div style="margin-bottom:8px">
           <div style="font-size:10px;font-weight:800;color:#f39c12;margin-bottom:2px;padding-left:2px">⚠️ ${rotulo}</div>
-          ${admStudentCard(u,true)}
+          ${admStudentRow(u,'admin')}
         </div>`;
       }).join('');
     }
