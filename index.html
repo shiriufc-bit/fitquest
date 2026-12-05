@@ -1424,7 +1424,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v314</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v315</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2390,19 +2390,27 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         <!-- Planos -->
         <div style="font-size:15px;font-weight:800;margin-bottom:12px" data-i18n="ui.91b42e69c3">📅 Planos disponíveis</div>
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px">
-          <div onclick="selConsultPlan('Mensal',this)" class="consult-plan" style="background:#111;border:2px solid var(--b);border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">
-            <div><div style="font-size:14px;font-weight:800">Plano Mensal</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.2e21fff85d">Flexível · renove quando quiser</div></div>
-            <div style="text-align:right"><div style="font-size:16px;font-weight:900;color:#fff">R$197</div><div style="font-size:9px;color:var(--t2)" data-i18n="ui.0cdf67b8f3">/mês</div></div>
+          <div onclick="selConsultPlan('Mensal',this)" class="consult-plan" style="background:#111;border:2px solid var(--b);border-radius:12px;padding:14px;cursor:pointer">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:14px;font-weight:800">Plano Mensal</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.2e21fff85d">Flexível · renove quando quiser</div></div>
+              <div style="text-align:right"><div style="font-size:20px;font-weight:900;color:#fff">R$197</div><div style="font-size:9px;color:var(--t2)" data-i18n="ui.0cdf67b8f3">/mês</div></div>
+            </div>
           </div>
-          <div onclick="selConsultPlan('Semestral',this)" class="consult-plan" style="background:linear-gradient(135deg,rgba(243,156,18,.1),#111);border:2px solid rgba(243,156,18,.4);border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;position:relative">
+          <div onclick="selConsultPlan('Semestral',this)" class="consult-plan" style="background:linear-gradient(135deg,rgba(243,156,18,.1),#111);border:2px solid rgba(243,156,18,.4);border-radius:12px;padding:14px;cursor:pointer;position:relative">
             <div style="position:absolute;top:-8px;right:12px;background:#f39c12;color:#000;border-radius:4px;padding:2px 8px;font-size:8px;font-weight:900;letter-spacing:.5px" data-i18n="ui.7bfed73f44">MAIS ESCOLHIDO</div>
-            <div><div style="font-size:14px;font-weight:800">Plano Semestral</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.5f655a2187">6x de R$166 · economize 16%</div></div>
-            <div style="text-align:right"><div style="font-size:16px;font-weight:900;color:#f39c12">R$997</div><div style="font-size:9px;color:var(--t2)" data-i18n="ui.2336921d14">à vista</div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:14px;font-weight:800">Plano Semestral</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.5f655a2187">6x no cartão · economize 16%</div></div>
+              <div style="text-align:right"><div style="font-size:20px;font-weight:900;color:#f39c12">R$166</div><div style="font-size:9px;color:var(--t2)" data-i18n="ui.0cdf67b8f3">/mês</div></div>
+            </div>
+            <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07);font-size:10px;color:var(--t2)">R$997 <span data-i18n="ui.2336921d14">à vista</span></div>
           </div>
-          <div onclick="selConsultPlan('Anual',this)" class="consult-plan" style="background:linear-gradient(135deg,rgba(46,204,113,.1),#111);border:2px solid rgba(46,204,113,.3);border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;position:relative">
+          <div onclick="selConsultPlan('Anual',this)" class="consult-plan" style="background:linear-gradient(135deg,rgba(46,204,113,.1),#111);border:2px solid rgba(46,204,113,.3);border-radius:12px;padding:14px;cursor:pointer;position:relative">
             <div style="position:absolute;top:-8px;right:12px;background:#2ecc71;color:#000;border-radius:4px;padding:2px 8px;font-size:8px;font-weight:900;letter-spacing:.5px" data-i18n="ui.99cae9bbc5">MELHOR PREÇO</div>
-            <div><div style="font-size:14px;font-weight:800">Plano Anual</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.7dff333e5a">12x de R$141 · economize 28%</div></div>
-            <div style="text-align:right"><div style="font-size:16px;font-weight:900;color:#2ecc71">R$1.697</div><div style="font-size:9px;color:var(--t2)" data-i18n="ui.2336921d14">à vista</div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:14px;font-weight:800">Plano Anual</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.7dff333e5a">12x no cartão · economize 28%</div></div>
+              <div style="text-align:right"><div style="font-size:20px;font-weight:900;color:#2ecc71">R$141</div><div style="font-size:9px;color:var(--t2)" data-i18n="ui.0cdf67b8f3">/mês</div></div>
+            </div>
+            <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07);font-size:10px;color:var(--t2)">R$1.697 <span data-i18n="ui.2336921d14">à vista</span></div>
           </div>
         </div>
 
@@ -2790,7 +2798,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v314</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v315</span></div>
       </div>
     </div>
 
@@ -10145,10 +10153,10 @@ const FQ_I18N = {
     'ui.2e21fff85d': 'Flexível · renove quando quiser',
     'ui.0cdf67b8f3': '/mês',
     'ui.7bfed73f44': 'MAIS ESCOLHIDO',
-    'ui.5f655a2187': '6x de R$166 · economize 16%',
+    'ui.5f655a2187': '6x no cartão · economize 16%',
     'ui.2336921d14': 'à vista',
     'ui.99cae9bbc5': 'MELHOR PREÇO',
-    'ui.7dff333e5a': '12x de R$141 · economize 28%',
+    'ui.7dff333e5a': '12x no cartão · economize 28%',
     'ui.cc68e88084': '📝 Quero começar agora',
     'ui.6f504ef9db': 'Preencha e o Rennan entra em contato com você!',
     'ui.2e44d18787': '📈 COMPOSIÇÃO CORPORAL',
@@ -10732,10 +10740,10 @@ const FQ_I18N = {
     'ui.2e21fff85d': 'Flexible · renew whenever you want',
     'ui.0cdf67b8f3': '/mo',
     'ui.7bfed73f44': 'MOST POPULAR',
-    'ui.5f655a2187': '6x R$166 · save 16%',
+    'ui.5f655a2187': '6x by card · save 16%',
     'ui.2336921d14': 'upfront',
     'ui.99cae9bbc5': 'BEST PRICE',
-    'ui.7dff333e5a': '12x R$141 · save 28%',
+    'ui.7dff333e5a': '12x by card · save 28%',
     'ui.cc68e88084': '📝 I want to start now',
     'ui.6f504ef9db': 'Fill this out and Rennan will get in touch with you!',
     'ui.2e44d18787': '📈 BODY COMPOSITION',
@@ -11306,10 +11314,10 @@ const FQ_I18N = {
     'ui.2e21fff85d': 'Flexible · renueva cuando quieras',
     'ui.0cdf67b8f3': '/mes',
     'ui.7bfed73f44': 'MÁS ELEGIDO',
-    'ui.5f655a2187': '6x de R$166 · ahorra 16%',
+    'ui.5f655a2187': '6x con tarjeta · ahorra 16%',
     'ui.2336921d14': 'al contado',
     'ui.99cae9bbc5': 'MEJOR PRECIO',
-    'ui.7dff333e5a': '12x de R$141 · ahorra 28%',
+    'ui.7dff333e5a': '12x con tarjeta · ahorra 28%',
     'ui.cc68e88084': '📝 Quiero empezar ahora',
     'ui.6f504ef9db': '¡Complétalo y Rennan se pondrá en contacto contigo!',
     'ui.2e44d18787': '📈 COMPOSICIÓN CORPORAL',
@@ -22444,7 +22452,7 @@ function enviarConsultoria() {
   DB.set('fq_consult_leads', leads);
   if (sb) { sb.from('consultoria_leads').insert({ nome, telefone: fone, objetivo: obj, modalidade: consultModal, plano: consultPlan, criado_em: new Date().toISOString() }).then(({error})=>{if(error)console.error('Erro ao salvar lead de consultoria:',error.message,'— o interessado pode não aparecer na sua lista de leads.');}); }
   const modalLabel = consultModal === 'musculacao' ? 'Musculação' : 'Corrida';
-  const PRECOS_PLANO = {Mensal:'R$197/mês', Semestral:'R$997 (6x R$166)', Anual:'R$1.697 (12x R$141)'};
+  const PRECOS_PLANO = {Mensal:'R$197/mês', Semestral:'6x R$166/mês (R$997 à vista)', Anual:'12x R$141/mês (R$1.697 à vista)'};
   const planoComPreco = consultPlan + (PRECOS_PLANO[consultPlan] ? ' — ' + PRECOS_PLANO[consultPlan] : '');
   const msg = `Olá Rennan! Quero começar a consultoria.%0A%0A*Nome:* ${encodeURIComponent(nome)}%0A*WhatsApp:* ${encodeURIComponent(fone)}%0A*Modalidade:* ${encodeURIComponent(modalLabel)}%0A*Plano:* ${encodeURIComponent(planoComPreco)}%0A*Objetivo:* ${encodeURIComponent(obj || 'A definir')}`;
   window.open(`https://wa.me/5531995250330?text=${msg}`, '_blank');
