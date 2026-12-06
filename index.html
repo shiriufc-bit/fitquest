@@ -1424,7 +1424,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v315</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v316</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -1435,6 +1435,11 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
     <div class="splash-title" data-i18n="splash.title">Seu treino.<br>Sua <span class="hl" data-i18n="ui.cca38aeb0f">evolução.</span><br>Seu ritmo.</div>
     <div class="splash-sub" data-i18n="splash.sub">Plataforma de assessoria esportiva com treinos personalizados e acompanhamento completo.</div>
     <div class="splash-btns">
+      <!-- Só aparece pra quem acessa pelo navegador num Android e ainda não
+           tem o app instalado — é o botão principal da campanha de anúncio
+           (Instagram etc) que manda instalar direto, sem passar pelo
+           cadastro primeiro. Ver fqSplashAndroidInit(). -->
+      <button id="splash-btn-android" style="display:none;padding:16px;background:#2ecc71;border:none;border-radius:6px;color:#062b17;font-size:16px;font-weight:800;cursor:pointer;letter-spacing:.3px;box-shadow:0 8px 32px rgba(46,204,113,.35);transition:all .2s" data-i18n="splash.android.cta" onclick="fqBannerAndroidInstalar()">📲 Instalar o app no Android</button>
       <button class="btn-splash-primary" data-i18n="splash.cta" onclick="goAuth('register')">▶ Cadastrar</button>
       <button class="btn-splash-secondary" data-i18n="splash.login" onclick="goAuth('login')">Entrar</button>
     </div>
@@ -2798,7 +2803,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v315</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v316</span></div>
       </div>
     </div>
 
@@ -3883,6 +3888,19 @@ function fqBannerAndroidInit(){
   if(!fqBannerAndroidDeveMostrar()) return;
   const el=document.getElementById('fq-banner-android');
   if(el) el.style.display='flex';
+}
+// Botão verde "Instalar o app no Android" na tela de splash. Diferente do
+// banner acima (que é um aviso dispensável, com "fechar" salvo por
+// aparelho), esse é o CTA principal da campanha de anúncio — por isso NÃO
+// olha pro fq_banner_android_fechado: mesmo quem já fechou o aviso no
+// passado continua vendo o botão de instalar na tela inicial.
+function fqSplashAndroidInit(){
+  try{
+    if(!/Android/i.test(navigator.userAgent)) return;
+    if(fqBannerAndroidJaNoApp()) return;
+    const el=document.getElementById('splash-btn-android');
+    if(el) el.style.display='block';
+  }catch(e){}
 }
 
 // ══ UI KIT: TOASTS + MODAIS (substituem alert/confirm nativos) ══
@@ -9748,6 +9766,7 @@ const FQ_I18N = {
     'splash.tagline': 'Rennan Dias Assessoria',
     'splash.title': 'Seu treino.<br>Sua <span class="hl">evolução.</span><br>Seu ritmo.',
     'splash.sub': 'Plataforma de assessoria esportiva com treinos personalizados e acompanhamento completo.',
+    'splash.android.cta': '📲 Instalar o app no Android',
     'splash.cta': '▶ Cadastrar',
     'splash.login': 'Entrar',
     'splash.nocard': '✅ Sem cartão salvo · sem renovação automática',
@@ -10335,6 +10354,7 @@ const FQ_I18N = {
     'splash.tagline': 'Rennan Dias Coaching',
     'splash.title': 'Your training.<br>Your <span class="hl">progress.</span><br>Your pace.',
     'splash.sub': 'Sports coaching platform with personalized training plans and full progress tracking.',
+    'splash.android.cta': '📲 Install the app on Android',
     'splash.cta': '▶ Sign up',
     'splash.login': 'Log in',
     'splash.nocard': '✅ No card required · no auto-renewal',
@@ -10920,6 +10940,7 @@ const FQ_I18N = {
     'splash.tagline': 'Rennan Dias Asesoría',
     'splash.title': 'Tu entrenamiento.<br>Tu <span class="hl">evolución.</span><br>Tu ritmo.',
     'splash.sub': 'Plataforma de asesoría deportiva con entrenamientos personalizados y seguimiento completo.',
+    'splash.android.cta': '📲 Instalar la app en Android',
     'splash.cta': '▶ Registrarse',
     'splash.login': 'Iniciar sesión',
     'splash.nocard': '✅ Sin tarjeta · sin renovación automática',
@@ -22366,6 +22387,7 @@ function dismissBanner(){
 (async function init(){
   try{
     fqBannerAndroidInit();
+    fqSplashAndroidInit();
     // Session timeout: logout automático após 7 dias
     const _la=DB.get('fq_last_active');
     if(_la&&(Date.now()-_la)>7*24*60*60*1000){DB.del('fq_cur');DB.del('fq_last_active');show('sc-splash');return;}
