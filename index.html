@@ -1424,7 +1424,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v316</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v318</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -1956,7 +1956,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="hero-banner">
         <div class="hero-banner-glow"></div>
         <div class="hero-banner-content">
-          <div class="hero-tag" data-i18n="ui.b7c48521eb">TREINO DE HOJE</div>
+          <div class="hero-tag" id="hero-tag" data-i18n="ui.b7c48521eb">TREINO DE HOJE</div>
           <div id="hero-semana-tag" class="fq2-secundario" style="margin-bottom:3px">Semana 1</div>
           <div class="hero-title" id="hero-title">Treino</div>
           <div class="hero-sub" id="hero-sub">—</div>
@@ -2803,7 +2803,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v316</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v318</span></div>
       </div>
     </div>
 
@@ -2882,6 +2882,12 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <!-- Alunos inativos — quem sumiu sem você precisar procurar -->
       <div class="adm-sec-title" style="color:#fff">⚠️ Alunos Sem Treinar <span id="adm-inativos-count"></span></div>
       <div id="adm-inativos-list" style="padding:0 12px 4px"></div>
+
+      <!-- Alunos que terminaram todas as semanas do plano e ficariam "presos"
+           repetindo o último treino sem ninguém perceber, se você não entrar
+           e montar o próximo bloco pra eles. -->
+      <div class="adm-sec-title" style="color:#fff">🎉 Prontos pro Próximo Ciclo <span id="adm-ciclo-concluido-count"></span></div>
+      <div id="adm-ciclo-concluido-list" style="padding:0 12px 4px"></div>
 
       <!-- Vídeos de correção pendentes -->
       <div class="adm-sec-title" style="color:#fff">📹 Vídeos pra Correção <span id="adm-correcoes-count"></span></div>
@@ -14216,14 +14222,38 @@ function completeWk(w,d){
   // CELULAR, só travava sem aviso nenhum pro aluno. Isolado num try/catch
   // própria: o essencial (treino contado, XP, streak) salva de qualquer
   // jeito, e o histórico detalhado só fica incompleto no pior caso.
+  let _cicloAutoProgredido=false;
   try{
     const P=getGP(u);const exs=P[w].days[d];
     if(!u.workoutHistory)u.workoutHistory=[];
     u.workoutHistory.push({week:w,day:d,date:new Date().toLocaleDateString('pt-BR'),express:!!u.expressOn,exercises:exs.map(e=>{const ex=getExById(e.id);return{name:ex?.name||e.id,load:u.loadHistory?.[`${w}_${d}_${e.id}_s0`]||u.loadHistory?.[`${w}_${d}_${e.id}`]||''};})});
     const allDays=Object.keys(P[w].days);const tw=Object.keys(P).length;
-    if(allDays.every(dd=>u.gymDone[`${w}_${dd}`])){const wn=parseInt(w.split(' ')[1]);if(wn===(u.gymWeek||1)&&(u.gymWeek||1)<tw){u.gymWeek=(u.gymWeek||1)+1;u.xp+=200;u.coins+=50;u.stats.semanas=(u.stats.semanas||0)+1;}}
+    if(allDays.every(dd=>u.gymDone[`${w}_${dd}`])){
+      const wn=parseInt(w.split(' ')[1]);
+      if(wn===(u.gymWeek||1)){
+        if((u.gymWeek||1)<tw){
+          u.gymWeek=(u.gymWeek||1)+1;u.xp+=200;u.coins+=50;u.stats.semanas=(u.stats.semanas||0)+1;
+        } else if(autoProgredirGymPlano(u)){
+          // Terminou a ÚLTIMA semana que existia no plano: em vez de ficar
+          // parado (ver cicloGymConcluido/renderHeroCicloConcluido, que
+          // continua como rede de segurança pro caso de autoProgredirGymPlano
+          // falhar), abre mais 8 semanas sozinho, com a mesma progressão que
+          // o admin já usa manualmente, e segue andando pra semana seguinte
+          // na hora — o aluno nem chega a ficar parado, então o aviso dessa
+          // conquista precisa vir daqui (toast+confete logo abaixo), não da
+          // tela de "ciclo concluído" (que não vai chegar a aparecer nesse
+          // caminho normal).
+          u.gymWeek=(u.gymWeek||1)+1;u.xp+=200;u.coins+=50;u.stats.semanas=(u.stats.semanas||0)+1;
+          _cicloAutoProgredido=true;
+        }
+      }
+    }
   }catch(e){ console.error('Erro ao montar histórico do treino (treino continua contabilizado):',e); }
   if((u.xp||0)>=(u.level||1)*1000){u.level=(u.level||1)+1;u.xp=0;setTimeout(()=>fqToast(t('msg.e4f2eae161')+(u.level||1)+'!','ok',5000),200);try{dispararConfete(40);}catch(e){}}
+  if(_cicloAutoProgredido){
+    setTimeout(()=>fqToast('🎉 Ciclo de 8 semanas concluído! Mais 8 semanas já liberadas, continuando sua evolução.','ok',6000),400);
+    try{dispararConfete(40);}catch(e){}
+  }
   DB.set('fq_users',users);
   // BUGFIX: faltava sincronizar com o servidor — o treino concluído ficava
   // só no celular do aluno, nunca chegava no seu painel. Se não sincronizar
@@ -15573,6 +15603,27 @@ async function loadAdmin(){
         const rotulo = dias===null ? 'Nunca treinou' : `${dias} dias sem treinar`;
         return `<div style="margin-bottom:8px">
           <div style="font-size:10px;font-weight:800;color:#f39c12;margin-bottom:2px;padding-left:2px">⚠️ ${rotulo}</div>
+          ${admStudentRow(u,'admin')}
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // ── Alunos que concluíram todas as semanas do plano atual ──
+  // Sem isso, o aluno fica "preso" vendo o último treino de novo, sem
+  // avançar, e você só descobre se for conferir aluno por aluno.
+  const prontosNovoCiclo=active.filter(u=>cicloGymConcluido(u));
+  const pcEl=document.getElementById('adm-ciclo-concluido-list');
+  const pcCount=document.getElementById('adm-ciclo-concluido-count');
+  if(pcCount) pcCount.textContent=prontosNovoCiclo.length?`(${prontosNovoCiclo.length})`:'';
+  if(pcEl){
+    if(!prontosNovoCiclo.length){
+      pcEl.innerHTML=`<div class="adm-empty"><div class="adm-empty-icon">📋</div><div>Ninguém terminou o plano atual ainda</div></div>`;
+    } else {
+      pcEl.innerHTML=prontosNovoCiclo.map(u=>{
+        const semanas=Object.keys(getGP(u)).length;
+        return `<div style="margin-bottom:8px">
+          <div style="font-size:10px;font-weight:800;color:#2ecc71;margin-bottom:2px;padding-left:2px">🎉 concluiu as ${semanas} semanas — monte o próximo bloco</div>
           ${admStudentRow(u,'admin')}
         </div>`;
       }).join('');
@@ -18814,6 +18865,35 @@ function saveEGW(w){const users=DB.get('fq_users')||{};const u=admGetAluno(editE
 // A CARGA (peso) não é alterada automaticamente — isso depende de avaliar
 // o aluno na prática, não dá pra automatizar com segurança.
 // ══════════════════════════════════════════════════════════════════════
+// ══ CICLO CONCLUÍDO → ABRE MAIS 8 SEMANAS SOZINHO ══
+// Chamada de dentro de completeWk() assim que o aluno termina a ÚLTIMA
+// semana que existia no plano. Reaproveita a MESMA lógica de progredirExercicio
+// que o admin já usa manualmente (📈 "Progredir estes exercícios pras
+// próximas semanas"): pega a última semana como molde e projeta 8 semanas à
+// frente, com séries/reps crescendo aos poucos e deload a cada 4ª semana —
+// na MESMA cadência que o aluno já vinha seguindo (se os deloads caíam nas
+// semanas 4 e 8, os próximos caem certinho nas semanas 12 e 16, porque o
+// offset conta a partir da última semana, não do zero). Só continua os
+// exercícios que já estavam lá — não troca nada, não mexe em carga (peso).
+function autoProgredirGymPlano(u){
+  if(!u.aiPlan?.gym) return false;
+  const P=u.aiPlan.gym;
+  const numeroBase=Object.keys(P).length;
+  if(!numeroBase) return false;
+  const semanaBase=`Semana ${numeroBase}`;
+  const baseDays=P[semanaBase]?.days;
+  if(!baseDays || !Object.keys(baseDays).length) return false;
+  for(let i=1;i<=8;i++){
+    const wAlvo=`Semana ${numeroBase+i}`;
+    if(P[wAlvo]) continue; // já existe — nunca sobrescreve semana que já tinha conteúdo
+    const novosDays={};
+    Object.keys(baseDays).forEach(day=>{
+      novosDays[day]=baseDays[day].map(ex=>progredirExercicio(ex,i));
+    });
+    P[wAlvo]={ fase:(P[semanaBase].fase||'')+' (progressão automática)', days:novosDays };
+  }
+  return true;
+}
 function progredirExercicio(base, offset){
   if(offset <= 0) return {...base};
   const ciclo = Math.ceil(offset/4);
@@ -21128,6 +21208,36 @@ function renderTreinosTab(u){
     }
   }
 }
+// ══ CICLO CONCLUÍDO ══
+// Hoje, quando o aluno termina a última semana do plano (ex: Semana 8 de 8),
+// o gymWeek não tem como avançar (não existe Semana 9) — o app silenciosamente
+// fica mostrando o último treino de novo, já marcado como feito, sem avisar
+// ninguém. Isso detecta esse estado pra mostrar uma tela de verdade pro aluno
+// e, no painel do admin, uma lista de quem precisa de plano novo.
+function cicloGymConcluido(u){
+  if(!u?.trainApproved) return false;
+  const P=getGP(u); const totalSemanas=Object.keys(P).length;
+  if(!totalSemanas) return false;
+  const cwNum=u.gymWeek||1;
+  if(cwNum<totalSemanas) return false; // ainda não chegou na última semana
+  const cw=`Semana ${cwNum}`;
+  const dias=Object.keys(P[cw]?.days||{});
+  if(!dias.length) return false;
+  return dias.every(d=>{const {feitos,total}=progressoDia(u,cw,d); return total>0 && feitos===total;});
+}
+function renderHeroCicloConcluido(u){
+  const P=getGP(u); const totalSemanas=Object.keys(P).length;
+  const tagEl=document.getElementById('hero-tag'); if(tagEl) tagEl.textContent='🎉 CICLO CONCLUÍDO';
+  const titleEl=document.getElementById('hero-title'); if(titleEl) titleEl.textContent='Você completou seu plano!';
+  const subEl=document.getElementById('hero-sub'); if(subEl) subEl.textContent=`As ${totalSemanas} semanas do seu treino foram concluídas. Seu personal já vai preparar as próximas semanas pra você.`;
+  const semTagEl=document.getElementById('hero-semana-tag'); if(semTagEl) semTagEl.textContent=`Semana ${totalSemanas} de ${totalSemanas} · concluído`;
+  const wrapEl=document.getElementById('hero-progresso-wrap'); if(wrapEl) wrapEl.style.display='none';
+  const btnEl=document.getElementById('hero-cta-btn');
+  if(btnEl){
+    btnEl.textContent='💬 Falar com meu personal';
+    btnEl.onclick=()=>{ window.open(`https://wa.me/5531995250330?text=${encodeURIComponent('Olá! Terminei as '+totalSemanas+' semanas do meu plano no FitQuest e gostaria do próximo ciclo 💪')}`,'_blank'); };
+  }
+}
 function renderHomeResumo(u){
   // ── Saudação por horário do dia ──
   const hora=new Date().getHours();
@@ -21164,7 +21274,35 @@ function renderHomeResumo(u){
   // precisa saber se o plano é DE VERDADE antes de mostrar algo acionável
   // ("Iniciar treino") pro aluno. Por isso checa u.aiPlan.gym cru primeiro.
   const temPlanoRealHome=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
+  // Sempre volta esses 3 elementos pro estado padrão antes de decidir o que
+  // mostrar — sem isso, quem via a tela de "ciclo concluído" numa visita e
+  // depois o admin libera uma semana nova ficaria com texto/onclick antigos
+  // grudados (o onclick de baixo substitui o atributo do HTML pra sempre).
+  const heroTagEl=document.getElementById('hero-tag');
+  const heroWrapEl=document.getElementById('hero-progresso-wrap');
+  const heroBtnEl=document.getElementById('hero-cta-btn');
+  if(heroTagEl) heroTagEl.textContent=t('ui.b7c48521eb');
+  if(heroWrapEl) heroWrapEl.style.display='';
+  if(heroBtnEl){ heroBtnEl.textContent=t('ui.5ddcc9d495'); heroBtnEl.onclick=irParaTreinoDeHoje; }
   if(!u.trainApproved || !temPlanoRealHome) return;
+  if(cicloGymConcluido(u)){
+    // Rede de segurança pra quem já tinha ficado parado ANTES dessa função
+    // existir (completeWk só dispara a progressão automática no momento em
+    // que o último dia é concluído — quem já estava parado nunca vai
+    // completar aquele dia de novo pra disparar aquele gatilho). Tenta
+    // progredir aqui também, na mesma visita em que detecta o problema.
+    if(autoProgredirGymPlano(u)){
+      u.gymWeek=(u.gymWeek||1)+1; u.xp=(u.xp||0)+200; u.coins=(u.coins||0)+50; u.stats.semanas=(u.stats.semanas||0)+1;
+      if(typeof saveU==='function') saveU(u);
+      setTimeout(()=>fqToast('🎉 Ciclo de 8 semanas concluído! Mais 8 semanas já liberadas, continuando sua evolução.','ok',6000),400);
+      try{dispararConfete(40);}catch(e){}
+      // segue o fluxo normal (NÃO retorna) — u.gymWeek já avançou, então o
+      // resto da função já mostra a Semana nova certinha, sem precisar de
+      // um segundo carregamento.
+    } else {
+      renderHeroCicloConcluido(u); return;
+    }
+  }
   const P=getGP(u); const cw=`Semana ${u.gymWeek||1}`;
   const dias=Object.keys(P[cw]?.days||{});
   if(!dias.length) return; // sem plano ainda — não força nenhum dado falso na tela
