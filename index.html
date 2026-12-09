@@ -1386,7 +1386,7 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid #fff;outline-
 .rs-t-medio{border:1px solid #5A5A5A;color:#fff;}                  /* fartlek · progressivo · rodagem */
 .rs-t-forte{background:var(--r);color:#fff;}                       /* intervalado · tiros · ritmo de prova */
 .rs-t-longo{background:#fff;color:#080808;}                        /* longo */
-.rm{border-radius:10px;} .rm-v{color:#fff;font-weight:700;}
+.rm{border-radius:10px;} .rm-v{color:var(--t);font-weight:700;}
 .btn-run-ok{background:var(--s2);border:1px solid var(--b2);color:#fff;}
 
 /* animações discretas */
@@ -14546,13 +14546,46 @@ function fqRunTipoClasse(tipo){
   if(/fartlek|progress|rodagem|misto/.test(s)) return 'rs-t-medio';
   return 'rs-t-leve'; // caminhada, iniciante, trote, regenerativo...
 }
+// ── Etapas do treino de corrida: barra proporcional (aquecimento · principal · desaceleração) ──
+// Usa s.segmentos ({label,min,zona,ref}) gerados por RD_montarSessao. Sessões antigas ou
+// editadas à mão, sem segmentos, continuam com a lista de blocos de texto (fallback).
+function fqRunEtapas(s){
+  const segs=Array.isArray(s&&s.segmentos)?s.segmentos.filter(x=>x&&x.min>0):[];
+  if(!segs.length) return '';
+  const ehAq=x=>x.label==='Aquecimento', ehDe=x=>x.label==='Desaceleração';
+  const aq=segs.filter(ehAq), de=segs.filter(ehDe), pr=segs.filter(x=>!ehAq(x)&&!ehDe(x));
+  const soma=a=>a.reduce((t,x)=>t+(x.min||0),0);
+  const OURO='#F5B800', opZ={Z1:.5,Z2:.8,Z3:.9,Z4:1,Z5:1};
+  const cor=x=>ehAq(x)?OURO:(ehDe(x)?'var(--t2)':'var(--r)');
+  const op=x=>(ehAq(x)||ehDe(x))?1:(opZ[x.zona]||1);
+  const gap=segs.length>3?1:2;
+  const barra=`<div style="display:flex;gap:${gap}px;height:14px;border-radius:7px;overflow:hidden">${segs.map(x=>`<div style="flex:${x.min};min-width:2px;background:${cor(x)};opacity:${op(x)}"></div>`).join('')}</div>`;
+  const rotulos=[];
+  if(aq.length) rotulos.push(soma(aq)+' min');
+  if(pr.length) rotulos.push(pr.length>1?'parte principal':(soma(pr)+' min'));
+  if(de.length) rotulos.push(soma(de)+' min');
+  const legenda=`<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--t2);font-weight:700;margin-top:6px">${rotulos.map(r=>`<span>${r}</span>`).join('')}</div>`;
+  const blocos=Array.isArray(s.blocos)?s.blocos:[];
+  const card=(rotulo,tempo,desc,c,extra)=>`<div style="background:var(--s);border:1px solid var(--b);border-radius:14px;padding:13px 14px;display:flex;gap:12px;margin-bottom:8px"><div style="width:5px;border-radius:3px;background:${c};flex:none"></div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:800">${rotulo}</span><span style="font-size:13px;font-weight:900;white-space:nowrap">${tempo}</span></div><div style="font-size:12.5px;color:var(--t2);margin-top:3px;line-height:1.45">${desc}</div>${extra||''}</div></div>`;
+  let cards='';
+  if(aq.length) cards+=card('Aquecimento',soma(aq)+' min',escHtml(aq[0].ref||'Trote bem leve'),OURO);
+  if(pr.length){
+    const txt=blocos[aq.length?1:0]||'';
+    const dom=pr.reduce((a,x)=>(!a||x.min>a.min)?x:a,null);
+    const tempo=/km/i.test(s.dist||'')?s.dist:(soma(pr)+' min');
+    const chips=(pr.length>1&&pr.length<=12)?`<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">${pr.map(x=>`<span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:10px;background:var(--bg2);border:1px solid var(--b);color:var(--t)">${x.min}' ${escHtml(x.zona||'')}</span>`).join('')}</div>`:'';
+    cards+=card('Parte principal',escHtml(tempo),escHtml(txt)||('Ritmo '+escHtml((dom&&dom.zona)||'')),'var(--r)',chips);
+  }
+  if(de.length) cards+=card('Desaceleração',soma(de)+' min',escHtml(de[0].ref||'Trote leve / caminhada'),'var(--t2)');
+  return `<div style="margin-bottom:12px"><div style="margin-bottom:12px">${barra}${legenda}</div>${cards}</div>`;
+}
 function renderRunWeek(w,u){
   renderRunTesteCard(u);
   renderRunStrength(u);
   const R=getRP(u);const prog=R[w];
   document.getElementById('run-sessions').innerHTML=prog.sessions.map((s,i)=>{
     const dk=`run_${w}_${i}`;const dn=u.runDone&&u.runDone[dk];
-    return `<div class="rs-card ${dn?'done':''}"><div class="rs-hd"><div class="rs-ic">${fqIco('run',20)}</div><div style="flex:1;min-width:0"><div class="rs-title">${s.day}</div><div class="rs-sub">${dn?'✅ Concluída':'Pendente'}</div></div><span class="rs-tipo ${fqRunTipoClasse(s.type)}">${s.type}</span></div><div class="run-mets"><div class="rm"><div class="rm-l">Distância</div><div class="rm-v">${s.dist}</div></div><div class="rm"><div class="rm-l">Pace</div><div class="rm-v" style="font-size:10px">${s.pace}</div></div><div class="rm"><div class="rm-l">Duração</div><div class="rm-v">${s.dur}</div></div></div>${s.blocos&&s.blocos.length?`<div style="margin-bottom:12px">${s.blocos.map((b,bi)=>`<div style="padding:13px 14px;background:rgba(255,255,255,.03);border-left:3px solid ${bi===1?'var(--r)':'rgba(255,255,255,.14)'};border-radius:0 8px 8px 0;margin-bottom:6px;font-size:12.5px;font-weight:800;letter-spacing:.4px;line-height:1.45;color:${bi===1?'#fff':'var(--t2)'}">${b}</div>`).join('')}</div>`:''}<div class="run-tip">💡 ${s.tip}</div>${gpsBotaoSessao(w,i,dn)}<button class="btn-run ${dn?'btn-run-ok':'btn-run-go'}" onclick="markRun('${w}',${i})">${dn?'✅ Concluída!':'▶ Marcar como feita'}</button></div>`;
+    return `<div class="rs-card ${dn?'done':''}"><div class="rs-hd"><div class="rs-ic">${fqIco('run',20)}</div><div style="flex:1;min-width:0"><div class="rs-title">${s.day}</div><div class="rs-sub">${dn?'✅ Concluída':'Pendente'}</div></div><span class="rs-tipo ${fqRunTipoClasse(s.type)}">${s.type}</span></div><div class="run-mets"><div class="rm"><div class="rm-l">Distância</div><div class="rm-v">${s.dist}</div></div><div class="rm"><div class="rm-l">Pace</div><div class="rm-v" style="font-size:10px">${s.pace}</div></div><div class="rm"><div class="rm-l">Duração</div><div class="rm-v">${s.dur}</div></div></div>${fqRunEtapas(s)||(s.blocos&&s.blocos.length?`<div style="margin-bottom:12px">${s.blocos.map((b,bi)=>`<div style="padding:13px 14px;background:rgba(255,255,255,.03);border-left:3px solid ${bi===1?'var(--r)':'rgba(255,255,255,.14)'};border-radius:0 8px 8px 0;margin-bottom:6px;font-size:12.5px;font-weight:800;letter-spacing:.4px;line-height:1.45;color:${bi===1?'#fff':'var(--t2)'}">${b}</div>`).join('')}</div>`:'')}<div class="run-tip">💡 ${s.tip}</div>${gpsBotaoSessao(w,i,dn)}<button class="btn-run ${dn?'btn-run-ok':'btn-run-go'}" onclick="markRun('${w}',${i})">${dn?'✅ Concluída!':'▶ Marcar como feita'}</button></div>`;
   }).join('');
 }
 // ══════════════════════════════════════════════════════════════════════
