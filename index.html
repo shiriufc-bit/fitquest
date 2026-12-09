@@ -822,6 +822,15 @@ textarea.fi{resize:vertical;min-height:80px;}
 .rm-v{font-size:13px;font-weight:900;color:var(--r);}
 .run-tip{font-size:11px;color:var(--t2);background:rgba(225,6,0,.04);border:1px solid rgba(225,6,0,.08);border-radius:6px;padding:10px 12px;line-height:1.6;margin-bottom:12px;}
 .btn-run{width:100%;padding:12px;border-radius:6px;font-size:13px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;transition:all .2s;}
+.run-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px;margin-bottom:4px;}
+.run-bar>div{height:100%;}
+.run-bar-labels{display:flex;margin-bottom:14px;}
+.run-bar-labels>span{font-size:9px;color:var(--mu);font-weight:700;text-align:center;white-space:nowrap;overflow:visible;}
+.run-blocos{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
+.run-bloco{padding:10px 12px;background:rgba(255,255,255,.03);border-left:3px solid;border-radius:0 8px 8px 0;}
+.run-bloco-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;font-weight:800;margin-bottom:3px;}
+.run-bloco-hd span:last-child{font-size:11.5px;font-weight:700;color:var(--t2);white-space:nowrap;}
+.run-bloco-detalhe{font-size:10.5px;color:var(--t2);font-weight:700;letter-spacing:.3px;line-height:1.4;}
 
 /* BOTTOM NAV */
 .bnav{position:fixed;bottom:0;left:0;right:0;background:rgba(8,8,8,.98);border-top:1px solid var(--b);display:flex;padding:10px 4px 22px;padding-bottom:max(22px,env(safe-area-inset-bottom));z-index:50;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);}
@@ -1386,7 +1395,7 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid #fff;outline-
 .rs-t-medio{border:1px solid #5A5A5A;color:#fff;}                  /* fartlek · progressivo · rodagem */
 .rs-t-forte{background:var(--r);color:#fff;}                       /* intervalado · tiros · ritmo de prova */
 .rs-t-longo{background:#fff;color:#080808;}                        /* longo */
-.rm{border-radius:10px;} .rm-v{color:var(--t);font-weight:700;}
+.rm{border-radius:10px;} .rm-v{color:#fff;font-weight:700;}
 .btn-run-ok{background:var(--s2);border:1px solid var(--b2);color:#fff;}
 
 /* animações discretas */
@@ -1441,7 +1450,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v319</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v320</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2820,7 +2829,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v319</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v320</span></div>
       </div>
     </div>
 
@@ -9342,6 +9351,7 @@ function RD_gerarRun(p){
       return {
         day:m.dia,
         type:RD_TIPO_TITULO[m.tipo]||m.tipo,
+        texto:m.texto,
         dist:m.distKm>0?m.distKm+' km':(m.durMin+' min'),
         distKm:m.distKm,
         pace:dominante?RD_fmtPace(testPace/RD_ZONA_PCT[zonaDom]):'—',
@@ -14546,38 +14556,42 @@ function fqRunTipoClasse(tipo){
   if(/fartlek|progress|rodagem|misto/.test(s)) return 'rs-t-medio';
   return 'rs-t-leve'; // caminhada, iniciante, trote, regenerativo...
 }
-// ── Etapas do treino de corrida: barra proporcional (aquecimento · principal · desaceleração) ──
-// Usa s.segmentos ({label,min,zona,ref}) gerados por RD_montarSessao. Sessões antigas ou
-// editadas à mão, sem segmentos, continuam com a lista de blocos de texto (fallback).
-function fqRunEtapas(s){
-  const segs=Array.isArray(s&&s.segmentos)?s.segmentos.filter(x=>x&&x.min>0):[];
-  if(!segs.length) return '';
-  const ehAq=x=>x.label==='Aquecimento', ehDe=x=>x.label==='Desaceleração';
-  const aq=segs.filter(ehAq), de=segs.filter(ehDe), pr=segs.filter(x=>!ehAq(x)&&!ehDe(x));
-  const soma=a=>a.reduce((t,x)=>t+(x.min||0),0);
-  const OURO='#F5B800', opZ={Z1:.5,Z2:.8,Z3:.9,Z4:1,Z5:1};
-  const cor=x=>ehAq(x)?OURO:(ehDe(x)?'var(--t2)':'var(--r)');
-  const op=x=>(ehAq(x)||ehDe(x))?1:(opZ[x.zona]||1);
-  const gap=segs.length>3?1:2;
-  const barra=`<div style="display:flex;gap:${gap}px;height:14px;border-radius:7px;overflow:hidden">${segs.map(x=>`<div style="flex:${x.min};min-width:2px;background:${cor(x)};opacity:${op(x)}"></div>`).join('')}</div>`;
-  const rotulos=[];
-  if(aq.length) rotulos.push(soma(aq)+' min');
-  if(pr.length) rotulos.push(pr.length>1?'parte principal':(soma(pr)+' min'));
-  if(de.length) rotulos.push(soma(de)+' min');
-  const legenda=`<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--t2);font-weight:700;margin-top:6px">${rotulos.map(r=>`<span>${r}</span>`).join('')}</div>`;
-  const blocos=Array.isArray(s.blocos)?s.blocos:[];
-  const card=(rotulo,tempo,desc,c,extra)=>`<div style="background:var(--s);border:1px solid var(--b);border-radius:14px;padding:13px 14px;display:flex;gap:12px;margin-bottom:8px"><div style="width:5px;border-radius:3px;background:${c};flex:none"></div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:800">${rotulo}</span><span style="font-size:13px;font-weight:900;white-space:nowrap">${tempo}</span></div><div style="font-size:12.5px;color:var(--t2);margin-top:3px;line-height:1.45">${desc}</div>${extra||''}</div></div>`;
-  let cards='';
-  if(aq.length) cards+=card('Aquecimento',soma(aq)+' min',escHtml(aq[0].ref||'Trote bem leve'),OURO);
-  if(pr.length){
-    const txt=blocos[aq.length?1:0]||'';
-    const dom=pr.reduce((a,x)=>(!a||x.min>a.min)?x:a,null);
-    const tempo=/km/i.test(s.dist||'')?s.dist:(soma(pr)+' min');
-    const chips=(pr.length>1&&pr.length<=12)?`<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">${pr.map(x=>`<span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:10px;background:var(--bg2);border:1px solid var(--b);color:var(--t)">${x.min}' ${escHtml(x.zona||'')}</span>`).join('')}</div>`:'';
-    cards+=card('Parte principal',escHtml(tempo),escHtml(txt)||('Ritmo '+escHtml((dom&&dom.zona)||'')),'var(--r)',chips);
-  }
-  if(de.length) cards+=card('Desaceleração',soma(de)+' min',escHtml(de[0].ref||'Trote leve / caminhada'),'var(--t2)');
-  return `<div style="margin-bottom:12px"><div style="margin-bottom:12px">${barra}${legenda}</div>${cards}</div>`;
+// Cor de cada segmento do treino de corrida, pra barra de progresso e pro
+// risco colorido à esquerda de cada bloco (Aquecimento=âmbar, Desaceleração=
+// cinza, qualquer parte principal=vermelho da marca).
+function fqRunSegCor(seg){
+  if(seg.label==='Aquecimento') return '#F2B84B';
+  if(seg.label==='Desaceleração') return 'rgba(255,255,255,.22)';
+  return 'var(--r)';
+}
+// Monta a barra segmentada + a lista de blocos (Aquecimento/Parte
+// principal/Desaceleração) de uma sessão de corrida, a partir de s.segmentos
+// (já calculado em RD_montarSessao). Quando há só UM segmento "principal",
+// mostra a distância total (s.distKm) e o texto cru do treino (s.texto) —
+// que é o que dá aquele visual "LONGÃO DE 11KM EM RITMO CONFORTÁVEL (Z2)".
+// Com mais de um (ex: progressivo em blocos), cada bloco vira "Parte
+// principal N" com seu próprio tempo e referência de pace/zona.
+function fqRunBarEBlocos(s){
+  const segmentos=s.segmentos||[];
+  if(!segmentos.length) return '';
+  const principaisCount=segmentos.filter(sg=>sg.label!=='Aquecimento'&&sg.label!=='Desaceleração').length;
+  const bar=segmentos.map(sg=>`<div style="flex:${Math.max(sg.min,1)};background:${fqRunSegCor(sg)}"></div>`).join('');
+  const labels=segmentos.map(sg=>`<span style="flex:${Math.max(sg.min,1)}">${sg.min} min</span>`).join('');
+  let principalIdx=0;
+  const blocos=segmentos.map(sg=>{
+    const isAq=sg.label==='Aquecimento', isDes=sg.label==='Desaceleração';
+    let titulo,valor,detalhe;
+    if(isAq){titulo='Aquecimento';valor=sg.min+' min';detalhe=sg.ref;}
+    else if(isDes){titulo='Desaceleração';valor=sg.min+' min';detalhe=sg.ref;}
+    else{
+      principalIdx++;
+      titulo=principaisCount>1?`Parte principal ${principalIdx}`:'Parte principal';
+      valor=(principaisCount===1&&s.distKm>0)?(s.distKm+' km'):(sg.min+' min');
+      detalhe=(principaisCount===1&&s.texto)?s.texto:sg.ref;
+    }
+    return `<div class="run-bloco" style="border-left-color:${fqRunSegCor(sg)}"><div class="run-bloco-hd"><span>${titulo}</span><span>${valor}</span></div><div class="run-bloco-detalhe">${detalhe}</div></div>`;
+  }).join('');
+  return `<div class="run-bar">${bar}</div><div class="run-bar-labels">${labels}</div><div class="run-blocos">${blocos}</div>`;
 }
 function renderRunWeek(w,u){
   renderRunTesteCard(u);
@@ -14585,7 +14599,7 @@ function renderRunWeek(w,u){
   const R=getRP(u);const prog=R[w];
   document.getElementById('run-sessions').innerHTML=prog.sessions.map((s,i)=>{
     const dk=`run_${w}_${i}`;const dn=u.runDone&&u.runDone[dk];
-    return `<div class="rs-card ${dn?'done':''}"><div class="rs-hd"><div class="rs-ic">${fqIco('run',20)}</div><div style="flex:1;min-width:0"><div class="rs-title">${s.day}</div><div class="rs-sub">${dn?'✅ Concluída':'Pendente'}</div></div><span class="rs-tipo ${fqRunTipoClasse(s.type)}">${s.type}</span></div><div class="run-mets"><div class="rm"><div class="rm-l">Distância</div><div class="rm-v">${s.dist}</div></div><div class="rm"><div class="rm-l">Pace</div><div class="rm-v" style="font-size:10px">${s.pace}</div></div><div class="rm"><div class="rm-l">Duração</div><div class="rm-v">${s.dur}</div></div></div>${fqRunEtapas(s)||(s.blocos&&s.blocos.length?`<div style="margin-bottom:12px">${s.blocos.map((b,bi)=>`<div style="padding:13px 14px;background:rgba(255,255,255,.03);border-left:3px solid ${bi===1?'var(--r)':'rgba(255,255,255,.14)'};border-radius:0 8px 8px 0;margin-bottom:6px;font-size:12.5px;font-weight:800;letter-spacing:.4px;line-height:1.45;color:${bi===1?'#fff':'var(--t2)'}">${b}</div>`).join('')}</div>`:'')}<div class="run-tip">💡 ${s.tip}</div>${gpsBotaoSessao(w,i,dn)}<button class="btn-run ${dn?'btn-run-ok':'btn-run-go'}" onclick="markRun('${w}',${i})">${dn?'✅ Concluída!':'▶ Marcar como feita'}</button></div>`;
+    return `<div class="rs-card ${dn?'done':''}"><div class="rs-hd"><div class="rs-ic">${fqIco('run',20)}</div><div style="flex:1;min-width:0"><div class="rs-title">${s.day}</div><div class="rs-sub">${dn?'✅ Concluída':'Pendente'}</div></div><span class="rs-tipo ${fqRunTipoClasse(s.type)}">${s.type}</span></div><div class="run-mets"><div class="rm"><div class="rm-l">Distância</div><div class="rm-v">${s.dist}</div></div><div class="rm"><div class="rm-l">Pace</div><div class="rm-v" style="font-size:10px">${s.pace}</div></div><div class="rm"><div class="rm-l">Duração</div><div class="rm-v">${s.dur}</div></div></div>${fqRunBarEBlocos(s)}<div class="run-tip">💡 ${s.tip}</div>${gpsBotaoSessao(w,i,dn)}<button class="btn-run ${dn?'btn-run-ok':'btn-run-go'}" onclick="markRun('${w}',${i})">${dn?'✅ Concluída!':'▶ Marcar como feita'}</button></div>`;
   }).join('');
 }
 // ══════════════════════════════════════════════════════════════════════
