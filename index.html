@@ -9,6 +9,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="FitQuest"/>
 <link rel="manifest" href="manifest.json"/>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '648732642720147');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=648732642720147&ev=PageView&noscript=1"
+/></noscript>
+<!-- End Meta Pixel Code -->
 <script>
 // Aplica o tema salvo ANTES da página desenhar, pra não "piscar" escuro
 // antes de virar claro. Padrão continua sendo o escuro.
@@ -1424,7 +1441,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v318</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v319</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2803,7 +2820,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v318</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v319</span></div>
       </div>
     </div>
 
@@ -7232,6 +7249,12 @@ async function doRegister(){
       showErr('Não foi possível criar sua conta agora. Tente novamente em alguns instantes.');
       return;
     }
+    // Meta Pixel: marca a conclusão real de um cadastro de aluno (conta
+    // criada de verdade no Supabase Auth) — é o que fecha o funil do
+    // anúncio: clique no Meta -> visita -> ESTE evento. Isolado em try/catch
+    // pra nunca travar o cadastro se o Pixel não tiver carregado por algum
+    // motivo (ex: bloqueador de anúncios no navegador da pessoa).
+    try{ if(typeof fbq==='function') fbq('track','CompleteRegistration'); }catch(e){}
     const u=novoPerfilLocal(data.user.id,name,email);
     if(email===ADMIN_EMAIL)u.isAdmin=true;
     // Se chegou por um link de indicação (?ref=CODIGO), vincula a conta nova
