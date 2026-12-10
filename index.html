@@ -1450,7 +1450,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v320</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v322</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2764,6 +2764,14 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             </div>
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
+          <div onclick="abrirPaginaPagamento()" style="padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;border-bottom:1px solid var(--b)">
+            <span style="font-size:20px">💳</span>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:700">Formas de Pagamento</div>
+              <div style="font-size:10px;color:var(--mu)">Pix à vista ou cartão parcelado</div>
+            </div>
+            <span style="color:var(--mu);font-size:18px">›</span>
+          </div>
           <div onclick="abrirMeusExercicios()" style="padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;border-bottom:1px solid var(--b)">
             <span style="font-size:20px">🎬</span>
             <div style="flex:1">
@@ -2829,7 +2837,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v320</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v322</span></div>
       </div>
     </div>
 
@@ -3316,6 +3324,32 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <input type="text" id="be-input" placeholder="Digite pra buscar (ex: agachamento, remada...)" oninput="renderListaBusca(this.value)" style="width:100%;padding:11px 12px;border-radius:9px;background:var(--s2);border:1px solid var(--b);color:#fff;font-size:14px"/>
     </div>
     <div id="be-lista" style="overflow-y:auto;flex:1;padding:0 16px 16px"></div>
+  </div>
+</div>
+<!-- Ditado por voz de exercícios (admin fala o nome + séries/reps, o app
+     tenta reconhecer e casar com o banco de exercícios, e só adiciona de
+     verdade depois que o admin revisa e confirma na tela) -->
+<div class="modal-ov" id="modal-ditado-exercicios" style="align-items:flex-start">
+  <div class="modal-bx" style="max-width:480px;width:100%;padding:0;border-radius:16px 16px 0 0;margin-top:auto;max-height:90vh;display:flex;flex-direction:column">
+    <div class="modal-t"><span>🎤 Falar exercícios</span><button class="modal-cl" onclick="closeModal('modal-ditado-exercicios')">✕</button></div>
+    <div style="padding:14px 16px;overflow-y:auto;flex:1">
+      <div id="dit-suporte" style="display:none;background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.15);border-radius:8px;padding:12px;font-size:12px;color:var(--t2);margin-bottom:10px">
+        Seu navegador não suporta ditado por voz. Isso costuma funcionar no Google Chrome (Android ou computador) — não funciona no Safari/iPhone.
+      </div>
+      <div id="dit-area">
+        <div style="font-size:11.5px;color:var(--mu);margin-bottom:10px;line-height:1.5">
+          Fala o nome do exercício seguido de séries e repetições, um depois do outro. Ex: <i>"Supino reto, quatro séries de dez. Agachamento livre, três séries de doze."</i>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button id="dit-btn-iniciar" onclick="fqDitadoIniciar()" style="flex:1;padding:12px;border-radius:8px;border:none;background:var(--r);color:#fff;font-size:13px;font-weight:800;cursor:pointer">🎤 Começar a falar</button>
+          <button id="dit-btn-parar" onclick="fqDitadoParar()" style="display:none;flex:1;padding:12px;border-radius:8px;border:1px solid var(--b);background:var(--s2);color:#fff;font-size:13px;font-weight:800;cursor:pointer">⏹ Parar</button>
+        </div>
+        <div id="dit-transcript" style="min-height:48px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:10px;font-size:12.5px;color:var(--t2);margin-bottom:10px;line-height:1.5"></div>
+        <button id="dit-btn-analisar" onclick="fqDitadoAnalisar()" style="display:none;width:100%;padding:11px;border-radius:8px;border:none;background:#3498db;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;margin-bottom:12px">🔎 Analisar o que falei</button>
+        <div id="dit-revisao"></div>
+        <button id="dit-btn-confirmar" onclick="fqDitadoConfirmarTudo()" style="display:none;width:100%;padding:12px;border-radius:8px;border:none;background:#2ecc71;color:#06250f;font-size:13px;font-weight:900;cursor:pointer;margin-top:4px">✅ Adicionar ao plano</button>
+      </div>
+    </div>
   </div>
 </div>
 <!-- Copiar treino de UM aluno pra outro (admin) -->
@@ -11958,36 +11992,27 @@ function verificarAcesso(){
   return false;
 }
 
+// Monta a URL da página de pagamento (fora do app, mesmo domínio) já
+// identificando o aluno — assim a página consegue personalizar a saudação
+// e pré-preencher a mensagem de "já paguei" no WhatsApp com o nome dele.
+function urlPaginaPagamento(u){
+  const params = new URLSearchParams({nome:(u&&u.name)||'', email:(u&&u.email)||''});
+  return 'pagamento.html?'+params.toString();
+}
+
+// Acesso manual (qualquer aluno, a qualquer momento, pelo menu do Perfil —
+// "Formas de Pagamento"), independente de estar ou não com acesso vencido.
+function abrirPaginaPagamento(){
+  const u = getU();
+  location.href = u ? urlPaginaPagamento(u) : 'pagamento.html';
+}
+
+// Assim que o teste/assinatura vence, manda o aluno direto pra página de
+// pagamento (fora do app) em vez de mostrar a tela de upgrade aqui dentro —
+// mesma página usada no menu do Perfil e no site, com as mesmas opções
+// (Pix R$100 anual à vista ou cartão em até 12x).
 function mostrarTelaExpirada(u){
-  const el = document.getElementById('sc-expirado');
-  if(!el) return;
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  el.classList.add('active');
-  const nome = (u.name||'').split(' ')[0];
-  const elc = document.getElementById('expirado-content');
-  if(elc) elc.innerHTML = `
-    <div style="text-align:center;padding:30px 24px">
-      <div style="font-size:56px;margin-bottom:16px">🔓</div>
-      <div style="font-size:21px;font-weight:900;margin-bottom:8px">Suas ${TRIAL_HORAS}h de teste acabaram, ${nome}</div>
-      <div style="font-size:13px;color:var(--t2);line-height:1.7;margin-bottom:24px">
-        Foi bom te ter por aqui! Pra continuar treinando com<br/>
-        musculação e corrida personalizadas, a Jornada das<br/>
-        Missões, e-books e a comunidade completa, é só assinar.
-      </div>
-      ${renderCardPixFundador()}
-      ${renderSeletorPlanos()}
-      <div style="background:var(--s);border:1px solid var(--b);border-radius:14px;padding:18px 22px;margin-bottom:18px">
-        <div style="text-align:left;font-size:12px;color:var(--t2);line-height:2">
-          ✅ Musculação e corrida sob medida<br/>
-          ✅ Jornada com 60 missões gamificadas<br/>
-          ✅ Plano de corrida periodizado<br/>
-          ✅ Comunidade e ranking<br/>
-          ✅ Acompanhamento de evolução
-        </div>
-      </div>
-      <button class="btn-p" onclick="irParaPagamento(_planoSelecionado)">Assinar plano ${_planoSelecionado==='anual'?'anual':'mensal'}</button>
-      <button onclick="doLogout()" style="width:100%;background:none;border:none;color:var(--mu);font-size:12px;margin-top:14px;cursor:pointer;padding:8px">Sair da conta</button>
-    </div>`;
+  location.href = urlPaginaPagamento(u);
 }
 
 // Tela mostrada pro aplicante de personal enquanto o cadastro está
@@ -17388,6 +17413,243 @@ function selecionarExercicioBusca(exId){
   closeModal('modal-buscar-exercicio');
   buscaExAlvo = null;
 }
+
+// ══ DITADO POR VOZ DE EXERCÍCIOS (admin) ══
+// Ideia: o admin aperta "Começar a falar", dita uma lista de exercícios
+// (nome + séries/reps), e o app tenta montar os itens sozinho usando só o
+// reconhecimento de voz nativo do navegador (Web Speech API) — sem backend,
+// sem IA externa, sem custo por uso. Como isso nunca vai ser 100% perfeito
+// (o navegador erra transcrição, o admin pode falar de um jeito que o
+// "casamento" de nome não entenda), NADA é salvo direto: sempre passa por
+// uma tela de revisão onde o admin confere/corrige exercício, séries e
+// reps antes de confirmar. Limitação conhecida: o reconhecimento de voz do
+// navegador funciona bem no Chrome (Android/desktop) e não funciona no
+// Safari/iPhone.
+let ditadoAlvo = null;          // {w, day} — pra onde os exercícios confirmados vão
+let fqDitadoReco = null;        // instância do SpeechRecognition em uso
+let fqDitadoAtivo = false;      // true enquanto o admin não apertou "Parar"
+let fqDitadoTranscriptFinal=''; // texto final acumulado (sem a parte "interina")
+let fqDitadoLista = [];         // exercícios que a análise extraiu, pra revisão
+
+function abrirDitadoExercicios(w, day){
+  ditadoAlvo = {w, day};
+  fqDitadoTranscriptFinal = '';
+  fqDitadoLista = [];
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const elSuporte = document.getElementById('dit-suporte');
+  const elArea = document.getElementById('dit-area');
+  if(elSuporte) elSuporte.style.display = SR ? 'none' : 'block';
+  if(elArea) elArea.style.display = SR ? 'block' : 'none';
+  const elT = document.getElementById('dit-transcript'); if(elT) elT.textContent='';
+  const elR = document.getElementById('dit-revisao'); if(elR) elR.innerHTML='';
+  const bi=document.getElementById('dit-btn-iniciar'), bp=document.getElementById('dit-btn-parar'),
+        ba=document.getElementById('dit-btn-analisar'), bc=document.getElementById('dit-btn-confirmar');
+  if(bi) bi.style.display='inline-flex';
+  if(bp) bp.style.display='none';
+  if(ba) ba.style.display='none';
+  if(bc) bc.style.display='none';
+  abrirModal('modal-ditado-exercicios');
+}
+
+function fqDitadoIniciar(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ fqToast('Seu navegador não suporta ditado por voz. Tenta no Google Chrome.','warn'); return; }
+  try{
+    fqDitadoReco = new SR();
+    fqDitadoReco.lang = 'pt-BR';
+    fqDitadoReco.continuous = true;
+    fqDitadoReco.interimResults = true;
+    fqDitadoReco.onresult = (ev)=>{
+      let interim='';
+      for(let i=ev.resultIndex;i<ev.results.length;i++){
+        const res=ev.results[i];
+        if(res.isFinal) fqDitadoTranscriptFinal += res[0].transcript + ' ';
+        else interim += res[0].transcript;
+      }
+      const elT=document.getElementById('dit-transcript');
+      if(elT) elT.textContent = (fqDitadoTranscriptFinal + interim).trim();
+    };
+    fqDitadoReco.onerror = (ev)=>{ console.warn('Ditado: erro no reconhecimento:', ev.error); };
+    fqDitadoReco.onend = ()=>{
+      // o Chrome às vezes encerra sozinho (ex: pausa longa); se o admin
+      // ainda não apertou "Parar", reinicia automaticamente pra não cortar
+      // o ditado no meio.
+      if(fqDitadoAtivo){ try{ fqDitadoReco.start(); }catch(e){} }
+    };
+    fqDitadoAtivo = true;
+    fqDitadoReco.start();
+  }catch(e){
+    console.warn('Ditado: não consegui iniciar:', e);
+    fqToast('Não consegui acessar o microfone. Confere a permissão do navegador.','warn');
+    return;
+  }
+  const bi=document.getElementById('dit-btn-iniciar'), bp=document.getElementById('dit-btn-parar'), ba=document.getElementById('dit-btn-analisar');
+  if(bi) bi.style.display='none';
+  if(bp) bp.style.display='inline-flex';
+  if(ba) ba.style.display='none';
+}
+
+function fqDitadoParar(){
+  fqDitadoAtivo = false;
+  try{ fqDitadoReco && fqDitadoReco.stop(); }catch(e){}
+  const bi=document.getElementById('dit-btn-iniciar'), bp=document.getElementById('dit-btn-parar'), ba=document.getElementById('dit-btn-analisar');
+  if(bi) bi.style.display='inline-flex';
+  if(bp) bp.style.display='none';
+  if(ba) ba.style.display = fqDitadoTranscriptFinal.trim() ? 'inline-flex' : 'none';
+}
+
+// Converte números por extenso (em português) dentro de um texto pra
+// dígitos, incluindo compostos tipo "vinte e cinco". Só entende até
+// "cento" + dezena+unidade (de sobra pra séries/reps de treino).
+const FQ_NUM_UNID={'zero':0,'um':1,'uma':1,'dois':2,'duas':2,'três':3,'tres':3,'quatro':4,'cinco':5,'seis':6,'sete':7,'oito':8,'nove':9,'dez':10,'onze':11,'doze':12,'treze':13,'quatorze':14,'catorze':14,'quinze':15,'dezesseis':16,'dezessete':17,'dezoito':18,'dezenove':19};
+const FQ_NUM_DEZ={'vinte':20,'trinta':30,'quarenta':40,'cinquenta':50,'sessenta':60,'setenta':70,'oitenta':80,'noventa':90};
+const FQ_NUM_CEM={'cem':100,'cento':100};
+function fqNormalizarNumeros(texto){
+  const palavras=String(texto||'').split(/\s+/);
+  const out=[];
+  for(let i=0;i<palavras.length;i++){
+    const bruta=palavras[i];
+    const w=bruta.toLowerCase().replace(/[.,!?;:]/g,'');
+    if(FQ_NUM_CEM[w]!==undefined){ out.push(String(FQ_NUM_CEM[w])); continue; }
+    if(FQ_NUM_DEZ[w]!==undefined){
+      const prox1=(palavras[i+1]||'').toLowerCase().replace(/[.,!?;:]/g,'');
+      const prox2=(palavras[i+2]||'').toLowerCase().replace(/[.,!?;:]/g,'');
+      if(prox1==='e' && FQ_NUM_UNID[prox2]!==undefined){
+        out.push(String(FQ_NUM_DEZ[w]+FQ_NUM_UNID[prox2])); i+=2; continue;
+      }
+      out.push(String(FQ_NUM_DEZ[w])); continue;
+    }
+    if(FQ_NUM_UNID[w]!==undefined){ out.push(String(FQ_NUM_UNID[w])); continue; }
+    out.push(bruta);
+  }
+  return out.join(' ');
+}
+
+// Tira acento/caixa/pontuação pra comparar nomes de exercício sem se
+// prender a detalhe de grafia.
+function fqNormalizarTexto(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+}
+
+// Acha, no banco de exercícios (+ os exercícios personalizados do aluno
+// atual), o nome mais parecido com o que foi falado. Pontuação simples:
+// nome igual = 1, um nome contido no outro = 0.82, senão a sobreposição de
+// palavras (Jaccard). Só aceita como "achado" se passar de 0.34 — abaixo
+// disso fica em branco pro admin escolher na mão na revisão.
+function fqMelhorMatchExercicio(nomeFalado){
+  const alvo=fqNormalizarTexto(nomeFalado);
+  if(!alvo) return {id:null, nomeEncontrado:null, score:0};
+  const u=admGetAluno(editEmail);
+  const todos=[...(typeof EXERCISE_BANK!=='undefined'?EXERCISE_BANK:[]), ...(u?.exerciciosCustom||[])];
+  const alvoTokens=new Set(alvo.split(' ').filter(Boolean));
+  let melhor=null, melhorScore=0;
+  todos.forEach(e=>{
+    const nome=fqNormalizarTexto(e.name);
+    if(!nome) return;
+    let score=0;
+    if(nome===alvo) score=1;
+    else if(nome.includes(alvo)||alvo.includes(nome)) score=0.82;
+    const nomeTokens=new Set(nome.split(' ').filter(Boolean));
+    const inter=[...alvoTokens].filter(t=>nomeTokens.has(t)).length;
+    const uniao=new Set([...alvoTokens,...nomeTokens]).size||1;
+    score=Math.max(score, inter/uniao);
+    if(score>melhorScore){ melhorScore=score; melhor=e; }
+  });
+  if(melhor && melhorScore>=0.34) return {id:melhor.id, nomeEncontrado:melhor.name, score:melhorScore};
+  return {id:null, nomeEncontrado:null, score:melhorScore||0};
+}
+
+// O coração do parser: separa o texto ditado em um exercício por vez, SEM
+// depender de pontuação (o reconhecimento de voz do navegador quase nunca
+// bota vírgula/ponto sozinho). O truque é usar o próprio padrão "N séries
+// de M" como separador — tudo que vem ANTES de cada ocorrência desse
+// padrão é o nome do exercício correspondente a ele.
+function fqDitadoExtrairExercicios(textoOriginal){
+  const texto=fqNormalizarNumeros(textoOriginal);
+  const re=/(\d+)\s*(?:x|×|s[ée]ries?\s*(?:de)?)\s*(\d+)\s*(?:repeti[cç][aã]o|repeti[cç][oõ]es?|reps?)?/gi;
+  const matches=[...texto.matchAll(re)];
+  if(!matches.length) return [];
+  const resultado=[]; let cursor=0;
+  matches.forEach(m=>{
+    const nomeBruto=texto.slice(cursor, m.index).replace(/\s+/g,' ').trim();
+    cursor=m.index+m[0].length;
+    if(nomeBruto){
+      const match=fqMelhorMatchExercicio(nomeBruto);
+      resultado.push({nomeFalado:nomeBruto, sets:parseInt(m[1],10)||3, reps:m[2]||'12', ...match});
+    }
+  });
+  return resultado;
+}
+
+function fqDitadoAnalisar(){
+  fqDitadoLista=fqDitadoExtrairExercicios(fqDitadoTranscriptFinal);
+  fqDitadoRenderRevisao();
+}
+
+function fqDitadoRenderRevisao(){
+  const cont=document.getElementById('dit-revisao');
+  if(!cont) return;
+  if(!fqDitadoLista.length){
+    cont.innerHTML=`<div style="text-align:center;color:var(--mu);font-size:12.5px;padding:16px 0">Não consegui identificar nenhum exercício no que foi falado. Tenta falar algo como "Supino reto, quatro séries de dez".</div>`;
+    const bc=document.getElementById('dit-btn-confirmar'); if(bc) bc.style.display='none';
+    return;
+  }
+  const u=admGetAluno(editEmail);
+  const todos=[...(typeof EXERCISE_BANK!=='undefined'?EXERCISE_BANK:[]), ...(u?.exerciciosCustom||[])].slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  let h=`<div style="font-size:10.5px;color:var(--mu);margin-bottom:8px">Confere se entendi certo antes de adicionar:</div>`;
+  fqDitadoLista.forEach((item,idx)=>{
+    const opcoes=todos.map(e=>`<option value="${e.id}" ${e.id===item.id?'selected':''}>${e.name}</option>`).join('');
+    h+=`<div id="dit-row-${idx}" style="background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:10px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+        <div style="font-size:10px;color:var(--mu)">Entendi: "${item.nomeFalado}"${!item.id?' — não achei no banco, escolhe manualmente ⬇️':''}</div>
+        <button onclick="fqDitadoRemoverLinha(${idx})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer;flex-shrink:0">✕</button>
+      </div>
+      <select id="dit-ex-${idx}" style="width:100%;background:var(--bg2,#080808);border:1px solid var(--b);border-radius:6px;padding:7px;color:#fff;font-size:12.5px;margin-bottom:6px">
+        <option value="">— Selecionar exercício —</option>${opcoes}
+      </select>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1"><div class="ml2">Séries</div><input id="dit-sets-${idx}" class="mi" type="number" value="${item.sets||3}"/></div>
+        <div style="flex:1"><div class="ml2">Reps</div><input id="dit-reps-${idx}" class="mi" value="${item.reps||'12'}"/></div>
+      </div>
+    </div>`;
+  });
+  cont.innerHTML=h;
+  const bc=document.getElementById('dit-btn-confirmar'); if(bc) bc.style.display='inline-flex';
+}
+
+function fqDitadoRemoverLinha(idx){
+  const row=document.getElementById('dit-row-'+idx);
+  if(row){ row.dataset.removido='1'; row.style.display='none'; }
+}
+
+function fqDitadoConfirmarTudo(){
+  if(!ditadoAlvo || !fqDitadoLista.length) return;
+  const {w,day}=ditadoAlvo;
+  const u=admGetAluno(editEmail);
+  if(!u){ fqToast('Aluno não encontrado.','warn'); return; }
+  const users=DB.get('fq_users')||{};
+  users[editEmail]=u; ensureAP(u);
+  if(!u.aiPlan.gym[w]?.days[day]){ fqToast('Não encontrei esse dia pra editar.','warn'); return; }
+  let adicionados=0;
+  fqDitadoLista.forEach((item,idx)=>{
+    const row=document.getElementById('dit-row-'+idx);
+    if(row && row.dataset.removido==='1') return;
+    const selEl=document.getElementById('dit-ex-'+idx);
+    const setsEl=document.getElementById('dit-sets-'+idx);
+    const repsEl=document.getElementById('dit-reps-'+idx);
+    const exId=selEl?.value;
+    if(!exId) return;
+    u.aiPlan.gym[w].days[day].push({id:exId, sets:parseInt(setsEl?.value,10)||3, reps:repsEl?.value||'12', load:'Moderada', rest:60});
+    adicionados++;
+  });
+  if(!adicionados){ fqToast('Nenhum exercício válido pra adicionar — escolha pelo menos um na lista.','warn'); return; }
+  DB.set('fq_users',users);
+  renderEGW(w,u);
+  closeModal('modal-ditado-exercicios');
+  fqToast(`🎤 ${adicionados} exercício(s) adicionado(s) ao plano!`,'ok',4500);
+  ditadoAlvo=null; fqDitadoLista=[];
+}
+
 // ══ INDIQUE E GANHE — visão do admin ══
 // A contagem de confirmadas é sempre recalculada na hora a partir do que já
 // está carregado em ADM_CACHE (todo mundo que colocou o código desse aluno
@@ -18289,6 +18551,7 @@ function renderEGW(w,u){
     h+=`</div>`;
     if(prog.days[day].length>1) h+=`<div style="text-align:center;font-size:10px;color:var(--mu);margin:2px 0 10px">Segure num exercício pra arrastar e reordenar</div>`;
     h+=`<button class="btn-addex" onclick="abrirBuscaExercicio('${w}','${day}',null)">+ Exercício em ${day}</button>`;
+    h+=`<button class="btn-addex" onclick="abrirDitadoExercicios('${w}','${day}')" style="border-color:rgba(46,204,113,.3);color:#2ecc71;margin-top:6px">🎤 Falar exercícios em ${day}</button>`;
   });
   h+=`<button class="btn-addex" onclick="novoDiaEGW('${w}')" style="border-color:rgba(52,152,219,.3);color:#3498db;margin-top:4px">+ Novo dia em branco</button>`;
   h+=`<div style="margin-top:10px;padding:10px 12px;background:var(--s2);border:1px solid var(--b);border-radius:8px">
