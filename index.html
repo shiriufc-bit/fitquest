@@ -3980,15 +3980,19 @@ function fqToast(msg,type='info',ms=4000){
   requestAnimationFrame(()=>t.classList.add('in'));
   setTimeout(()=>{t.classList.remove('in');setTimeout(()=>t.remove(),350);},ms);
 }
-function fqDialog({title,msg,okText='OK',cancelText=null,icon=''}){
+function fqDialog({title,msg,okText='OK',cancelText=null,icon='',html=false}){
+  // Título e mensagem muitas vezes levam nome de aluno — escapa por padrão.
+  // Só quem passa html:true (texto fixo do próprio app) pode mandar tags.
+  const tituloHtml = html ? title : escHtml(title);
+  const msgHtml = msg ? (html ? String(msg) : escHtml(msg)).replace(/\n/g,'<br>') : '';
   return new Promise(resolve=>{
     const old=document.getElementById('fq-dialog');if(old)old.remove();
     const ov=document.createElement('div');
     ov.id='fq-dialog';ov.className='fq-dlg-ov';
     ov.innerHTML=`<div class="fq-dlg">
       ${icon?`<div class="fq-dlg-ico">${icon}</div>`:''}
-      <div class="fq-dlg-title">${title}</div>
-      ${msg?`<div class="fq-dlg-msg">${String(msg).replace(/\n/g,'<br>')}</div>`:''}
+      <div class="fq-dlg-title">${tituloHtml}</div>
+      ${msg?`<div class="fq-dlg-msg">${msgHtml}</div>`:''}
       <div class="fq-dlg-btns">
         ${cancelText?`<button class="fq-dlg-btn sec" data-v="0">${cancelText}</button>`:''}
         <button class="fq-dlg-btn pri" data-v="1">${okText}</button>
@@ -6039,7 +6043,7 @@ function openRunPacks(email){
     h+=`<div style="font-size:11px;font-weight:800;color:var(--t2);margin:16px 0 7px">Liberados pra este aluno</div>`;
     h+=liberados.map(l=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:var(--s);border:1px solid var(--b);border-radius:9px;margin-bottom:6px">
       <div><div style="font-size:11.5px;font-weight:700">${escHtml(l.nome)}</div><div style="font-size:9.5px;color:var(--mu)">desde ${new Date(l.liberadoEm).toLocaleDateString('pt-BR')}</div></div>
-      <button onclick="runPackRemover('${l.packId}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:6px;padding:5px 9px;font-size:10px;font-weight:700;cursor:pointer">Remover</button>
+      <button onclick="runPackRemover('${escJs(l.packId)}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:6px;padding:5px 9px;font-size:10px;font-weight:700;cursor:pointer">Remover</button>
     </div>`).join('');
   }
 
@@ -6052,8 +6056,8 @@ function openRunPacks(email){
       <div style="font-size:10px;color:var(--mu);margin-bottom:6px">${escHtml(p.nivel)} · ${escHtml(p.local)} · ${p.semanas} semanas · ${escHtml(p.freq)}</div>
       <div style="font-size:10.5px;color:var(--t2);line-height:1.55;margin-bottom:8px">${escHtml(p.resumo)}</div>
       <div style="display:flex;gap:7px">
-        <button onclick="runPackPreview('${p.id}')" style="flex:1;background:transparent;border:1px solid var(--b);color:var(--t2);border-radius:8px;padding:9px;font-size:10.5px;font-weight:700;cursor:pointer">👁 Ver treinos</button>
-        <button onclick="runPackLiberar('${p.id}')" ${jaTem?'disabled':''} style="flex:1;background:${jaTem?'rgba(255,255,255,.04)':'rgba(46,204,113,.14)'};border:1px solid ${jaTem?'var(--b)':'rgba(46,204,113,.35)'};color:${jaTem?'var(--mu)':'#2ecc71'};border-radius:8px;padding:9px;font-size:10.5px;font-weight:800;cursor:${jaTem?'default':'pointer'}">${jaTem?'✓ Liberado':'+ Liberar'}</button>
+        <button onclick="runPackPreview('${escJs(p.id)}')" style="flex:1;background:transparent;border:1px solid var(--b);color:var(--t2);border-radius:8px;padding:9px;font-size:10.5px;font-weight:700;cursor:pointer">👁 Ver treinos</button>
+        <button onclick="runPackLiberar('${escJs(p.id)}')" ${jaTem?'disabled':''} style="flex:1;background:${jaTem?'rgba(255,255,255,.04)':'rgba(46,204,113,.14)'};border:1px solid ${jaTem?'var(--b)':'rgba(46,204,113,.35)'};color:${jaTem?'var(--mu)':'#2ecc71'};border-radius:8px;padding:9px;font-size:10.5px;font-weight:800;cursor:${jaTem?'default':'pointer'}">${jaTem?'✓ Liberado':'+ Liberar'}</button>
       </div>
     </div>`;
   }).join('');
@@ -6079,8 +6083,8 @@ function runPackPreview(id){
       </div>`;
     }).join('');
   });
-  h+=`<button onclick="runPackLiberar('${p.id}')" class="btn-savewk" style="margin-top:14px">+ Liberar pra este aluno</button>
-      <button onclick="openRunPacks('${packAdminEmail}')" style="width:100%;margin-top:8px;background:transparent;border:1px solid var(--b);color:var(--mu);border-radius:8px;padding:10px;font-size:11px;font-weight:600;cursor:pointer">← Voltar</button>`;
+  h+=`<button onclick="runPackLiberar('${escJs(p.id)}')" class="btn-savewk" style="margin-top:14px">+ Liberar pra este aluno</button>
+      <button onclick="openRunPacks('${escJs(packAdminEmail)}')" style="width:100%;margin-top:8px;background:transparent;border:1px solid var(--b);color:var(--mu);border-radius:8px;padding:10px;font-size:11px;font-weight:600;cursor:pointer">← Voltar</button>`;
   document.getElementById('runed-body').innerHTML=h;
 }
 
@@ -6125,7 +6129,7 @@ function abrirRunTriagem(){
       <div style="margin-bottom:16px">
         <div class="ml2" style="margin-bottom:7px">${escHtml(p.q)}${p.multi?' <span style="color:var(--mu);font-weight:400">(pode marcar mais de uma)</span>':''}</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px" data-tri="${p.k}">
-          ${p.ops.map(o=>`<button type="button" onclick="triSel('${p.k}',this,${p.multi?'true':'false'})" data-val="${escHtml(o)}" style="padding:9px 12px;border-radius:8px;border:1.5px solid var(--b);background:var(--s);color:var(--t2);font-size:11px;font-weight:600;cursor:pointer">${escHtml(o)}</button>`).join('')}
+          ${p.ops.map(o=>`<button type="button" onclick="triSel('${escJs(p.k)}',this,${p.multi?'true':'false'})" data-val="${escHtml(o)}" style="padding:9px 12px;border-radius:8px;border:1.5px solid var(--b);background:var(--s);color:var(--t2);font-size:11px;font-weight:600;cursor:pointer">${escHtml(o)}</button>`).join('')}
         </div>
       </div>`).join('')
     + `<button class="btn-savewk" onclick="salvarRunTriagem()">Enviar triagem</button>
@@ -6210,7 +6214,7 @@ function renderRunStrength(u){
         <div style="font-size:10px;color:var(--mu);margin-bottom:8px">${escHtml(p.foco)} · ${escHtml(p.freq||'')}</div>
         ${p.alerta?`<div style="padding:9px 11px;background:rgba(243,156,18,.07);border:1px solid rgba(243,156,18,.22);border-radius:8px;font-size:10px;color:#f39c12;line-height:1.5;margin-bottom:9px">${escHtml(p.alerta)}</div>`:''}
         <div style="display:flex;gap:7px">
-          ${dias.map(d=>`<button onclick="abrirRunPackDia('${p.packId}','${escHtml(d)}')" style="flex:1;background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:8px;padding:10px;font-size:11.5px;font-weight:800;cursor:pointer">${escHtml(d)}</button>`).join('')}
+          ${dias.map(d=>`<button onclick="abrirRunPackDia('${escJs(p.packId)}','${escJs(d)}')" style="flex:1;background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:8px;padding:10px;font-size:11.5px;font-weight:800;cursor:pointer">${escHtml(d)}</button>`).join('')}
         </div>
       </div>`;
     }).join('');
@@ -6237,7 +6241,7 @@ function abrirRunPackDia(packId,dia){
         ${ex&&ex.obs?`<div style="font-size:10px;color:var(--mu);line-height:1.5;margin-top:3px">${escHtml(ex.obs)}</div>`:''}
       </div>`;
     }).join('')
-    + `<button class="btn-savewk" onclick="marcarRunPackFeito('${packId}','${escHtml(dia)}')" ${feito?'disabled':''} style="${feito?'opacity:.5':''}">${feito?'✅ Feito hoje':'✅ Marcar como feito'}</button>
+    + `<button class="btn-savewk" onclick="marcarRunPackFeito('${escJs(packId)}','${escJs(dia)}')" ${feito?'disabled':''} style="${feito?'opacity:.5':''}">${feito?'✅ Feito hoje':'✅ Marcar como feito'}</button>
        <button onclick="closeModal('modal-run-fb')" style="width:100%;margin-top:8px;background:transparent;border:1px solid var(--b);color:var(--mu);border-radius:8px;padding:10px;font-size:11.5px;font-weight:600;cursor:pointer">Fechar</button>`;
   abrirModal('modal-run-fb');
 }
@@ -6447,7 +6451,7 @@ async function renderKidsConteudo(){
             <div style="font-size:11px;color:var(--mu);margin-top:2px">${s.sessoes}</div>
             <div style="font-size:12.5px;margin-top:10px;padding:10px 12px;background:var(--s2);border-radius:8px;line-height:1.6">${s.estrutura}</div>
             <div style="font-size:11.5px;color:var(--t2);margin-top:10px;line-height:1.6">💡 ${s.dica}</div>
-            <button onclick="avancarSemanaCorridaKids(${s.semana})" style="width:100%;margin-top:12px;padding:12px;border-radius:10px;border:none;background:var(--r);color:#fff;font-size:13px;font-weight:800;cursor:pointer">✅ Concluir esta semana</button>
+            <button onclick="avancarSemanaCorridaKids(${Number(s.semana)})" style="width:100%;margin-top:12px;padding:12px;border-radius:10px;border:none;background:var(--r);color:#fff;font-size:13px;font-weight:800;cursor:pointer">✅ Concluir esta semana</button>
           </div>`;
         }
         // semana futura — trava, sem expor o conteúdo
@@ -6463,7 +6467,7 @@ async function renderKidsConteudo(){
   // funcional-infantil ou funcional-adolescente
   const rotinas=KIDS_FUNCIONAL_ROTINAS.filter(r=>r.categoria===kidsCategoriaAtual);
   el.innerHTML=rotinas.map(r=>`
-    <div onclick="abrirRotinaKids('${r.id}')" style="display:flex;align-items:center;gap:14px;background:var(--s);border:1px solid var(--b);border-radius:20px;padding:14px 16px;margin-bottom:12px;cursor:pointer">
+    <div onclick="abrirRotinaKids('${escJs(r.id)}')" style="display:flex;align-items:center;gap:14px;background:var(--s);border:1px solid var(--b);border-radius:20px;padding:14px 16px;margin-bottom:12px;cursor:pointer">
       <div style="width:52px;height:52px;flex-shrink:0;border-radius:16px;background:linear-gradient(135deg,rgba(39,174,96,.18),rgba(243,156,18,.18));display:flex;align-items:center;justify-content:center;font-size:28px">${kidsIcone(r.id)}</div>
       <div style="flex:1">
         <div style="font-size:14.5px;font-weight:800">${r.nome}</div>
@@ -6498,7 +6502,7 @@ async function abrirRotinaKids(id){
           ${renderExThumb(ex)}
         </div>
         <div class="ep-obs">💡 ${ex.obs||''}</div>
-        <button onclick="event.stopPropagation();chkKidsEx('${r.id}','${ex.id}',${i})" style="width:100%;padding:11px;border-radius:8px;border:1px solid ${feito?'rgba(46,204,113,.3)':'var(--b)'};background:${feito?'rgba(46,204,113,.1)':'var(--s2)'};color:${feito?'#2ecc71':'var(--t2)'};font-size:12.5px;font-weight:800;cursor:pointer">${feito?'✅ Feito':'Marcar como feito'}</button>
+        <button onclick="event.stopPropagation();chkKidsEx('${escJs(r.id)}','${escJs(ex.id)}',${i})" style="width:100%;padding:11px;border-radius:8px;border:1px solid ${feito?'rgba(46,204,113,.3)':'var(--b)'};background:${feito?'rgba(46,204,113,.1)':'var(--s2)'};color:${feito?'#2ecc71':'var(--t2)'};font-size:12.5px;font-weight:800;cursor:pointer">${feito?'✅ Feito':'Marcar como feito'}</button>
       </div>
     </div>`;
   }).join('');
@@ -6526,7 +6530,7 @@ function kidsBtnConcluirHTML(r){
   const hoje=new Date().toLocaleDateString('pt-BR');
   const jaConcluidaHoje=u.mobRotinasDone&&u.mobRotinasDone[`kids_${r.id}_${hoje}`];
   if(jaConcluidaHoje) return `<button disabled style="width:100%;padding:14px;border-radius:12px;border:none;background:rgba(46,204,113,.12);color:#2ecc71;font-size:14px;font-weight:800;opacity:.7">🎉 Treino concluído hoje!</button>`;
-  return `<button onclick="concluirRotinaKids('${r.id}')" ${todosFeitos?'':'disabled'} style="width:100%;padding:14px;border-radius:12px;border:none;background:${todosFeitos?'var(--r)':'var(--s2)'};color:${todosFeitos?'#fff':'var(--mu)'};font-size:14px;font-weight:800;cursor:${todosFeitos?'pointer':'default'}">${todosFeitos?'▶ Concluir treino':'Marque todos os exercícios acima'}</button>`;
+  return `<button onclick="concluirRotinaKids('${escJs(r.id)}')" ${todosFeitos?'':'disabled'} style="width:100%;padding:14px;border-radius:12px;border:none;background:${todosFeitos?'var(--r)':'var(--s2)'};color:${todosFeitos?'#fff':'var(--mu)'};font-size:14px;font-weight:800;cursor:${todosFeitos?'pointer':'default'}">${todosFeitos?'▶ Concluir treino':'Marque todos os exercícios acima'}</button>`;
 }
 function chkKidsEx(routineId, exId, i){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};const u=users[email];if(!u)return;
@@ -6595,7 +6599,7 @@ async function renderMobRotinas(){
     return;
   }
   el.innerHTML=ALONGAMENTO_ROTINAS.map(r=>`
-    <div onclick="abrirRotina('${r.id}')" style="display:flex;align-items:center;gap:14px;background:var(--s);border:1px solid var(--b);border-radius:14px;padding:14px 16px;cursor:pointer">
+    <div onclick="abrirRotina('${escJs(r.id)}')" style="display:flex;align-items:center;gap:14px;background:var(--s);border:1px solid var(--b);border-radius:14px;padding:14px 16px;cursor:pointer">
       <div style="flex:1">
         <div style="font-size:14.5px;font-weight:800">${r.nome}</div>
         <div style="font-size:11.5px;color:var(--t2);margin-top:2px">${r.desc}</div>
@@ -6621,7 +6625,7 @@ async function abrirRotina(id){
     return `<div class="ep-card" id="mob-ep-${i}">
       <div class="ep-header" onclick="togMobEp(${i})">
         <div class="ep-num ${feito?'done':''}">${feito?'✓':i+1}</div>
-        <div class="ep-info"><div class="ep-title">${ex.name} <button onclick="event.stopPropagation();abrirFichaExercicio('${ex.id}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button></div><div class="ep-sub">${ex.muscle}</div></div>
+        <div class="ep-info"><div class="ep-title">${ex.name} <button onclick="event.stopPropagation();abrirFichaExercicio('${escJs(ex.id)}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button></div><div class="ep-sub">${ex.muscle}</div></div>
         <div class="ep-chips"><span class="ep-chip">${item.tempo}</span></div>
         <span class="ep-chv">▾</span>
       </div>
@@ -6630,7 +6634,7 @@ async function abrirRotina(id){
           ${renderExThumb(ex)}
         </div>
         <div class="ep-obs">💡 ${exObs(ex, ex.obs||'')}</div>
-        <button onclick="event.stopPropagation();chkMobEx('${r.id}','${ex.id}',${i})" style="width:100%;padding:11px;border-radius:8px;border:1px solid ${feito?'rgba(46,204,113,.3)':'var(--b)'};background:${feito?'rgba(46,204,113,.1)':'var(--s2)'};color:${feito?'#2ecc71':'var(--t2)'};font-size:12.5px;font-weight:800;cursor:pointer">${feito?'✅ Feito':'Marcar como feito'}</button>
+        <button onclick="event.stopPropagation();chkMobEx('${escJs(r.id)}','${escJs(ex.id)}',${i})" style="width:100%;padding:11px;border-radius:8px;border:1px solid ${feito?'rgba(46,204,113,.3)':'var(--b)'};background:${feito?'rgba(46,204,113,.1)':'var(--s2)'};color:${feito?'#2ecc71':'var(--t2)'};font-size:12.5px;font-weight:800;cursor:pointer">${feito?'✅ Feito':'Marcar como feito'}</button>
       </div>
     </div>`;
   }).join('');
@@ -6657,7 +6661,7 @@ function mobBtnConcluirHTML(r){
   const hoje=new Date().toLocaleDateString('pt-BR');
   const jaConcluidaHoje=u.mobRotinasDone&&u.mobRotinasDone[`${r.id}_${hoje}`];
   if(jaConcluidaHoje) return `<button disabled style="width:100%;padding:14px;border-radius:12px;border:none;background:rgba(46,204,113,.12);color:#2ecc71;font-size:14px;font-weight:800;opacity:.7">✅ Rotina concluída hoje!</button>`;
-  return `<button onclick="concluirRotina('${r.id}')" ${todosFeitos?'':'disabled'} style="width:100%;padding:14px;border-radius:12px;border:none;background:${todosFeitos?'var(--r)':'var(--s2)'};color:${todosFeitos?'#fff':'var(--mu)'};font-size:14px;font-weight:800;cursor:${todosFeitos?'pointer':'default'}">${todosFeitos?'▶ Concluir rotina':'Marque todos os exercícios acima'}</button>`;
+  return `<button onclick="concluirRotina('${escJs(r.id)}')" ${todosFeitos?'':'disabled'} style="width:100%;padding:14px;border-radius:12px;border:none;background:${todosFeitos?'var(--r)':'var(--s2)'};color:${todosFeitos?'#fff':'var(--mu)'};font-size:14px;font-weight:800;cursor:${todosFeitos?'pointer':'default'}">${todosFeitos?'▶ Concluir rotina':'Marque todos os exercícios acima'}</button>`;
 }
 function chkMobEx(routineId, exId, i){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};const u=users[email];if(!u)return;
@@ -6719,7 +6723,7 @@ function fichaUltimaCorrecao(u, exId){
   if(ultima.status==='respondido'){
     return `<div style="margin-top:8px;background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.25);border-radius:8px;padding:10px 12px">
       <div style="font-size:10px;font-weight:800;color:#2ecc71;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">✅ Rennan respondeu</div>
-      <div style="font-size:12px;color:#fff;line-height:1.5">${ultima.feedbackTexto}</div>
+      <div style="font-size:12px;color:#fff;line-height:1.5">${escHtml(ultima.feedbackTexto)}</div>
     </div>`;
   }
   return `<div style="margin-top:8px;background:rgba(243,156,18,.08);border:1px solid rgba(243,156,18,.25);border-radius:8px;padding:10px 12px;font-size:11.5px;color:#e8b566">
@@ -6798,14 +6802,14 @@ function abrirFichaExercicio(exId){
     </div>
     <div style="padding:10px 20px 0;display:flex;gap:8px;flex-wrap:wrap">
       ${u?.gifsPersonalizados?.[ex.id] ? `
-        <button onclick="gvAbrirParaExercicio('${ex.id}')" style="flex:1;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:11px;font-weight:700;cursor:pointer">🔁 Gravar de novo</button>
-        <button onclick="gvRemoverPersonalizado('${ex.id}')" style="flex:1;background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);border-radius:8px;padding:8px 10px;color:var(--r);font-size:11px;font-weight:700;cursor:pointer">🗑️ Remover meu vídeo</button>
+        <button onclick="gvAbrirParaExercicio('${escJs(ex.id)}')" style="flex:1;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:11px;font-weight:700;cursor:pointer">🔁 Gravar de novo</button>
+        <button onclick="gvRemoverPersonalizado('${escJs(ex.id)}')" style="flex:1;background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);border-radius:8px;padding:8px 10px;color:var(--r);font-size:11px;font-weight:700;cursor:pointer">🗑️ Remover meu vídeo</button>
       ` : `
-        <button onclick="gvAbrirParaExercicio('${ex.id}')" style="flex:1;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:11px;font-weight:700;cursor:pointer">🎥 Gravar meu vídeo deste exercício</button>
+        <button onclick="gvAbrirParaExercicio('${escJs(ex.id)}')" style="flex:1;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:11px;font-weight:700;cursor:pointer">🎥 Gravar meu vídeo deste exercício</button>
       `}
     </div>
     <div style="padding:10px 20px 0">
-      <button onclick="vcAbrirParaExercicio('${ex.id}','${nomeExibido.replace(/'/g,"\\'")}')" style="width:100%;background:rgba(225,6,0,.1);border:1px solid rgba(225,6,0,.3);border-radius:8px;padding:10px;color:#ff8a90;font-size:12px;font-weight:800;cursor:pointer">📹 Enviar meu vídeo pra correção do Rennan</button>
+      <button onclick="vcAbrirParaExercicio('${escJs(ex.id)}','${escJs(nomeExibido)}')" style="width:100%;background:rgba(225,6,0,.1);border:1px solid rgba(225,6,0,.3);border-radius:8px;padding:10px;color:#ff8a90;font-size:12px;font-weight:800;cursor:pointer">📹 Enviar meu vídeo pra correção do Rennan</button>
       ${fichaUltimaCorrecao(u, ex.id)}
     </div>
     <div style="padding:18px 20px 6px">
@@ -7308,7 +7312,7 @@ async function doRegister(){
   const valEmail=validarEmail(email);
   if(!valEmail.ok){
     if(valEmail.sugestao){
-      showErr(`${valEmail.msg} <button onclick="aplicarSugestaoEmail('reg-email','${valEmail.sugestao}')" style="background:none;border:none;color:var(--r);font-weight:800;text-decoration:underline;cursor:pointer;font-size:inherit;padding:0;margin-left:4px">Corrigir</button>`, true);
+      showErr(`${valEmail.msg} <button onclick="aplicarSugestaoEmail('reg-email','${escJs(valEmail.sugestao)}')" style="background:none;border:none;color:var(--r);font-weight:800;text-decoration:underline;cursor:pointer;font-size:inherit;padding:0;margin-left:4px">Corrigir</button>`, true);
     } else {
       showErr(valEmail.msg.replace(/<[^>]*>/g,''));  // sem HTML nas demais mensagens
     }
@@ -7421,7 +7425,7 @@ async function doRegisterPersonal(){
   const valEmail=validarEmail(email);
   if(!valEmail.ok){
     if(valEmail.sugestao){
-      showErr(`${valEmail.msg} <button onclick="aplicarSugestaoEmail('regp-email','${valEmail.sugestao}')" style="background:none;border:none;color:var(--r);font-weight:800;text-decoration:underline;cursor:pointer;font-size:inherit;padding:0;margin-left:4px">Corrigir</button>`, true);
+      showErr(`${valEmail.msg} <button onclick="aplicarSugestaoEmail('regp-email','${escJs(valEmail.sugestao)}')" style="background:none;border:none;color:var(--r);font-weight:800;text-decoration:underline;cursor:pointer;font-size:inherit;padding:0;margin-left:4px">Corrigir</button>`, true);
     } else {
       showErr(valEmail.msg.replace(/<[^>]*>/g,''));
     }
@@ -7676,7 +7680,7 @@ function anamPrev(tipo){
     // Se estiver no meio de uma troca de objetivo, sair aqui DEVOLVE a troca —
     // ninguém perde uma das 3 (ou da única) por ter desistido no caminho.
     if(window.FQ_REFAZENDO){
-      fqConfirm('Cancelar a troca?','Você ainda não respondeu a nova anamnese. Se sair agora, sua troca <strong>não será usada</strong> e seu treino atual continua exatamente como está.','Sair sem trocar','↩️').then(async ok=>{
+      fqDialog({title:'Cancelar a troca?',msg:'Você ainda não respondeu a nova anamnese. Se sair agora, sua troca <strong>não será usada</strong> e seu treino atual continua exatamente como está.',okText:'Sair sem trocar',cancelText:'Cancelar',icon:'↩️',html:true}).then(async ok=>{
         if(!ok) return;
         await cancelarTrocaPendente();
         fqToast('Troca cancelada — nada foi alterado no seu treino.','info',5000);
@@ -9280,7 +9284,7 @@ function abrirCuidadosCorrida(){
     </div>
     <div style="padding:0 20px 28px;display:flex;flex-direction:column;gap:12px">
       ${CORRIDA_CUIDADOS.map(c=>`
-        <div onclick="abrirCuidadoDetalhe('${c.id}')" style="display:flex;align-items:center;gap:14px;background:var(--s);border:1px solid var(--b);border-radius:14px;padding:16px;cursor:pointer">
+        <div onclick="abrirCuidadoDetalhe('${escJs(c.id)}')" style="display:flex;align-items:center;gap:14px;background:var(--s);border:1px solid var(--b);border-radius:14px;padding:16px;cursor:pointer">
           <div style="flex:1">
             <div style="font-size:14.5px;font-weight:800">${c.titulo}</div>
             <div style="font-size:11.5px;color:var(--t2);margin-top:3px;line-height:1.4">${c.resumo}</div>
@@ -11976,7 +11980,7 @@ function renderSeletorPlanos(){
   return faixaPromo + `<div style="display:flex;gap:10px;margin-bottom:16px">
     ${Object.entries(PLANOS).map(([id,p])=>{
       const sel = _planoSelecionado===id;
-      return `<div onclick="selecionarPlano('${id}')" style="flex:1;position:relative;cursor:pointer;
+      return `<div onclick="selecionarPlano('${escJs(id)}')" style="flex:1;position:relative;cursor:pointer;
         background:${sel?'rgba(225,6,0,.1)':'var(--s)'};border:2px solid ${sel?'var(--r)':'var(--b)'};
         border-radius:12px;padding:16px 12px;text-align:center;transition:all .15s">
         ${id==='anual'?'<div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--r);color:#fff;font-size:9px;font-weight:800;padding:3px 10px;border-radius:5px;white-space:nowrap" data-i18n="ui.7bfed73f44">MAIS ESCOLHIDO</div>':''}
@@ -12438,7 +12442,7 @@ async function carregarConvitesEmail(u){
         const status=r.confirmado?'✅ Confirmado':(r.cadastrado?'📝 Cadastrado':'⏳ Aguardando');
         const cor=r.confirmado?'#25D366':(r.cadastrado?'#2E8EFF':'var(--mu)');
         return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--b);font-size:11px">
-          <span style="color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.email_convidado}</span>
+          <span style="color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.email_convidado)}</span>
           <span style="color:${cor};font-weight:700;flex-shrink:0">${status}</span>
         </div>`;
       }).join('');
@@ -12513,7 +12517,7 @@ function gifCanvasHTML(exId, style, containerSelector){
   // (isso é só pra WebViews não animarem <img src=".gif">; uma foto já
   // funciona normal em qualquer <img>).
   if(info && info.tipo==='foto'){
-    return `<img src="${info.url}" alt="" loading="lazy" style="${style}" onerror="this.closest('${containerSelector}') && (this.closest('${containerSelector}').innerHTML=renderExThumbFallback('${exId}'))"/>`;
+    return `<img src="${escUrl(info.url)}" alt="" loading="lazy" style="${style}" onerror="this.closest('${escJs(containerSelector)}') && (this.closest('${escJs(containerSelector)}').innerHTML=renderExThumbFallback('${escJs(exId)}'))"/>`;
   }
   const urlPersonal = info ? info.url : null;
   return `<canvas class="gif-cv" data-gif="${urlPersonal||(GIF_SEARCH_PATHS[0]+exId+'.gif')}" data-personalizado="${urlPersonal?'1':'0'}" data-exid="${exId}" data-fallback="${containerSelector}" data-attempt="0" style="${style}"></canvas>`;
@@ -12541,7 +12545,7 @@ function gifCanvasTentar(cv, exId, containerSelector, tentativa){
     // Lib não carregou (ex: sem internet no instante do load) — tenta o jeito
     // antigo (<img>) como última alternativa antes do ícone de reserva.
     const style = cv.getAttribute('style')||'';
-    cv.outerHTML = `<img src="${url}" alt="" loading="lazy" style="${style}" onerror="gifFallback(this,'${exId}','${containerSelector}')"/>`;
+    cv.outerHTML = `<img src="${escUrl(url)}" alt="" loading="lazy" style="${style}" onerror="gifFallback(this,'${escJs(exId)}','${escJs(containerSelector)}')"/>`;
     return;
   }
   let resolvido = false;
@@ -12588,7 +12592,7 @@ function renderExThumbFallback(exId){
   const ex=getExById(exId);if(!ex)return '';
   const souAdmin = (typeof getU==='function') ? (getU()?.isAdmin) : false;
   const textoConvite = souAdmin ? 'Gravar demonstração oficial' : 'Toque pra gravar sua execução';
-  return `<div onclick="gvAbrirParaExercicio('${exId}')" role="button" tabindex="0" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:var(--s)">
+  return `<div onclick="gvAbrirParaExercicio('${escJs(exId)}')" role="button" tabindex="0" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:var(--s)">
       <div style="width:52px;height:52px;border-radius:50%;background:rgba(225,6,0,.12);display:flex;align-items:center;justify-content:center">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--r)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
       </div>
@@ -13265,15 +13269,15 @@ function renderAvaliacaoPostural(u){
   el.innerHTML=lista.map(av=>`
     <div style="background:var(--s);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-        <div style="font-size:12px;font-weight:800">${av.data}</div>
+        <div style="font-size:12px;font-weight:800">${escHtml(av.data)}</div>
         ${av.status==='respondido'
           ? `<span style="font-size:10px;font-weight:800;color:#2ecc71">✅ Analisado</span>`
           : `<span style="font-size:10px;font-weight:800;color:#e8b566">⏳ Aguardando análise</span>`}
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:${av.observacoes?'10px':'0'}">
-        ${['fotoFrente','fotoLado','fotoCostas'].map(k=>av[k]?`<img src="${av[k]}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px"/>`:'').join('')}
+        ${['fotoFrente','fotoLado','fotoCostas'].map(k=>av[k]?`<img src="${escUrl(av[k])}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px"/>`:'').join('')}
       </div>
-      ${av.observacoes?`<div style="background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.25);border-radius:8px;padding:10px 12px;font-size:12px;color:#fff;line-height:1.5">${av.observacoes}</div>`:''}
+      ${av.observacoes?`<div style="background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.25);border-radius:8px;padding:10px 12px;font-size:12px;color:#fff;line-height:1.5">${escHtml(av.observacoes)}</div>`:''}
     </div>`).join('');
 }
 async function gvRemoverPersonalizado(exId){
@@ -13308,10 +13312,10 @@ function renderMeusExercicios(){
   if(!el) return;
   el.innerHTML = lista.length ? lista.map(e=>`
     <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--b)">
-      <img src="${e.gifUrl}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#000"/>
+      <img src="${escUrl(e.gifUrl)}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#000"/>
       <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${e.name}</div><div style="font-size:10px;color:var(--mu)">${e.muscle}</div></div>
-      <button onclick="gvAbrirAdicionarATreino('${e.id}')" style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);border-radius:6px;padding:5px 9px;color:#2ecc71;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap">➕ Add a um treino</button>
-      <button onclick="gvExcluirCustom('${e.id}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:6px;padding:5px 9px;color:var(--r);font-size:10px;cursor:pointer">🗑️</button>
+      <button onclick="gvAbrirAdicionarATreino('${escJs(e.id)}')" style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);border-radius:6px;padding:5px 9px;color:#2ecc71;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap">➕ Add a um treino</button>
+      <button onclick="gvExcluirCustom('${escJs(e.id)}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:6px;padding:5px 9px;color:var(--r);font-size:10px;cursor:pointer">🗑️</button>
     </div>`).join('') : `<div style="font-size:11.5px;color:var(--mu);text-align:center;padding:14px 0">Você ainda não criou nenhum exercício.</div>`;
 }
 // ── Adicionar um exercício da pasta "Meus Exercícios" a um dia específico
@@ -13374,7 +13378,7 @@ function montarListaRanking(u,email){
   const seen=new Set();
   const unicos=combined.filter(r=>{const k=r.name+'|'+r.xp;if(seen.has(k))return false;seen.add(k);return true;});
   // escapa por último, só na saída — a comparação/deduplicação acima usa o nome cru
-  return unicos.map(r=>({...r,name:escHtml(r.name)}));
+  return unicos.map(r=>({...r,name:escHtml(r.name),xp:Number(r.xp)||0,level:escHtml(r.level)}));
 }
 function renderRankingCarousel(u,email,users){
   const uniq=montarListaRanking(u,email).slice(0,10);
@@ -13512,7 +13516,7 @@ function renderMeuTreino(u){
   if(!MT_DIA_ATUAL||!mt.dias[MT_DIA_ATUAL]) MT_DIA_ATUAL=nomesDias[0];
 
   elDias.innerHTML=nomesDias.map(d=>
-    `<button class="day-btn ${d===MT_DIA_ATUAL?'active':''}" onclick="MT_DIA_ATUAL='${d.replace(/'/g,"")}';renderGym(getU())">${d}</button>`
+    `<button class="day-btn ${d===MT_DIA_ATUAL?'active':''}" onclick="MT_DIA_ATUAL='${escJs(d)}';renderGym(getU())">${d}</button>`
   ).join('')+`<button class="day-btn" onclick="mtAddDia()" style="background:rgba(46,204,113,.1);color:#2ecc71;border-color:rgba(46,204,113,.3)">+ Dia</button>`;
 
   const exs=mt.dias[MT_DIA_ATUAL]||[];
@@ -13524,7 +13528,7 @@ function renderMeuTreino(u){
           <div class="mt-drag-handle" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:30px;color:var(--mu);font-size:15px;cursor:grab;letter-spacing:-1px" title="Segure e arraste pra reordenar">⠿</div>
           <div style="background:var(--r);color:#fff;border-radius:6px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0">${i+1}</div>
           <div style="flex:1;min-width:0">
-            <div style="font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ex.nome}${!ex.custom?` <button onclick="abrirFichaExercicio('${ex.id}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button>`:''}</div>
+            <div style="font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ex.nome}${!ex.custom?` <button onclick="abrirFichaExercicio('${escJs(ex.id)}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button>`:''}</div>
             ${ex.custom?'<div style="font-size:9px;color:#f39c12;font-weight:700">'+t('tpl.6f7358da61')+'</div>':''}
           </div>
           <button onclick="mtRemoverEx(${i})" style="background:rgba(225,6,0,.1);border:1px solid rgba(225,6,0,.25);color:var(--r);border-radius:6px;width:28px;height:28px;font-size:14px;cursor:pointer;flex-shrink:0">✕</button>
@@ -13776,7 +13780,7 @@ function renderListaAddEx(termo){
   const t=(termo||'').toLowerCase();
   const filtrados=EXERCISE_BANK.filter(e=>!t||e.name.toLowerCase().includes(t)||(e.muscle||'').toLowerCase().includes(t)).slice(0,40);
   document.getElementById('add-ex-lista').innerHTML=filtrados.length?filtrados.map(e=>
-    `<div onclick="mtAddExDoBanco('${e.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer">
+    `<div onclick="mtAddExDoBanco('${escJs(e.id)}')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer">
       <div style="font-size:18px">${e.emoji||'🏋️'}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:12.5px;font-weight:700">${exNome(e)}</div>
@@ -13876,14 +13880,14 @@ function renderGym(u){
   document.getElementById('gym-hero-sub').textContent=`${u.gymWeek||1} de ${wks.length} semanas completas`;
   document.getElementById('gym-prog-bar').style.width=Math.round(((u.gymWeek||1)/wks.length)*100)+'%';
   // Week tabs
-  document.getElementById('gym-wtabs').innerHTML=wks.map(w=>{const wn=parseInt(w.split(' ')[1]);const lk=!u.modoLivre && wn>(u.gymWeek||1);const dn=wn<(u.gymWeek||1);return `<div class="wk-week-btn ${w===curGymWeek?'active':''}" onclick="${lk?'':'selGW(\''+w+'\')' }" style="${lk?'opacity:.3;cursor:not-allowed':''}">${dn?'✅ ':lk?'🔒 ':''}${w}</div>`;}).join('');
+  document.getElementById('gym-wtabs').innerHTML=wks.map(w=>{const wn=parseInt(w.split(' ')[1]);const lk=!u.modoLivre && wn>(u.gymWeek||1);const dn=wn<(u.gymWeek||1);return `<div class="wk-week-btn ${w===curGymWeek?'active':''}" onclick="${lk?'':'selGW(\''+escJs(w)+'\')' }" style="${lk?'opacity:.3;cursor:not-allowed':''}">${dn?'✅ ':lk?'🔒 ':''}${escHtml(w)}</div>`;}).join('');
   renderGymWeek(curGymWeek,u);
   renderBotaoTrocaTreino(u,'gym');
 }
 function selGW(w){const u=getU();if(!u)return;curGymWeek=w;document.querySelectorAll('#gym-wtabs .wk-week-btn').forEach(t=>t.classList.toggle('active',t.textContent.includes(w.replace('Semana ',''))));renderGymWeek(w,u);}
 function renderGymWeek(w,u){
   const P=getGP(u);const days=Object.keys(P[w].days);curGymDay=days[0];
-  document.getElementById('gym-day-btns').innerHTML=days.map((d,i)=>{const dk=`${w}_${d}`;const dn=u.gymDone&&u.gymDone[dk];return `<div class="wk-day-btn ${i===0?'active':''} ${dn?'done':''}" onclick="selGD('${w}','${d}',this)">${dn?'✅ ':'▶ '}${d} <span onclick="event.stopPropagation();alunoRenomearDia('${w}','${d}')" style="margin-left:4px;opacity:.55;cursor:pointer" title="Renomear este dia">✏️</span></div>`;}).join('');
+  document.getElementById('gym-day-btns').innerHTML=days.map((d,i)=>{const dk=`${w}_${d}`;const dn=u.gymDone&&u.gymDone[dk];return `<div class="wk-day-btn ${i===0?'active':''} ${dn?'done':''}" onclick="selGD('${escJs(w)}','${escJs(d)}',this)">${dn?'✅ ':'▶ '}${d} <span onclick="event.stopPropagation();alunoRenomearDia('${escJs(w)}','${escJs(d)}')" style="margin-left:4px;opacity:.55;cursor:pointer" title="Renomear este dia">✏️</span></div>`;}).join('');
   renderGymDay(w,days[0],u);
 }
 // ── Aluno renomeia um dia do PRÓPRIO treino atribuído (o mesmo recurso que
@@ -14048,7 +14052,7 @@ function renderGymDay(w,d,u){
       <div class="ep-header" onclick="togEp(${i})">
         <div class="ep-drag-handle" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:18px;color:var(--mu);font-size:14px;letter-spacing:-1px;margin-right:2px" title="Segure e arraste pra reordenar">⠿</div>
         <div class="ep-num ${(dayDone||exConcl)?'done':''}">${(dayDone||exConcl)?'✓':i+1}</div>
-        <div class="ep-info"><div class="ep-title">${nomeEx} <button onclick="event.stopPropagation();abrirFichaExercicio('${ex.id}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button></div><div class="ep-sub">${ex.muscle} · ${ex.equipment}</div></div>
+        <div class="ep-info"><div class="ep-title">${nomeEx} <button onclick="event.stopPropagation();abrirFichaExercicio('${escJs(ex.id)}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button></div><div class="ep-sub">${ex.muscle} · ${ex.equipment}</div></div>
         <div class="ep-chips">${ed.comboId?`<span class="ep-chip" style="background:rgba(52,152,219,.18);color:#5dade2;border:1px solid rgba(52,152,219,.4)">🔗 Bi-set</span>`:''}<span class="ep-chip">${ed.sets}×${ed.reps}</span><span class="ep-chip">⏱${ed.rest||60}s</span>${ed.tecnica?`<span class="ep-chip" style="background:${ed.turbo?'rgba(46,204,113,.18)':'rgba(225,6,0,.18)'};color:${ed.turbo?'#2ecc71':'#ff5a63'};border:1px solid ${ed.turbo?'rgba(46,204,113,.4)':'rgba(225,6,0,.35)'}">${ed.turbo?'⚡':'🔥'} ${ed.tecnica}</span>`:''}</div>
         <span class="ep-chv">▾</span>
       </div>
@@ -14071,9 +14075,9 @@ function renderGymDay(w,d,u){
             return `<div class="set-card ${sd?'done':''}" id="sr-${i}-${si}">
               <div class="set-card-num">S${si+1}</div>
               <div class="set-card-field" style="flex:1"><label>${t('ui.6aa61498cf')}</label><div style="font-size:13px;font-weight:700">${ed.reps} reps</div></div>
-              <div class="set-card-field"><label>${t('ui.4b4bbc77e9')}</label><input class="reps-real-inp" id="ri-${i}-${si}" value="${repsRealizado}" placeholder="${ed.reps}" inputmode="numeric" onchange="saveRepsRealizados('${lk}',${i},${si})"/></div>
-              <div class="set-card-field"><label>${t('ui.717b4e2391')}</label><input class="carga-inp" id="ci-${i}-${si}" value="${slSet}" placeholder="kg" onchange="saveCarga('${lk}',${i},${si})"/></div>
-              <div class="set-chk ${sd?'ck':''}" id="sc-${i}-${si}" onclick="chkSet('${w}','${d}',${i},${si},${ed.sets},${ed.rest||60},'${lk}')">${sd?'✓':''}</div>
+              <div class="set-card-field"><label>${t('ui.4b4bbc77e9')}</label><input class="reps-real-inp" id="ri-${i}-${si}" value="${repsRealizado}" placeholder="${ed.reps}" inputmode="numeric" onchange="saveRepsRealizados('${escJs(lk)}',${i},${si})"/></div>
+              <div class="set-card-field"><label>${t('ui.717b4e2391')}</label><input class="carga-inp" id="ci-${i}-${si}" value="${slSet}" placeholder="kg" onchange="saveCarga('${escJs(lk)}',${i},${si})"/></div>
+              <div class="set-chk ${sd?'ck':''}" id="sc-${i}-${si}" onclick="chkSet('${escJs(w)}','${escJs(d)}',${i},${si},${Number(ed.sets)||0},${Number(ed.rest)||60},'${escJs(lk)}')">${sd?'✓':''}</div>
             </div>`;
           }).join('')}
         </div>
@@ -14085,7 +14089,7 @@ function renderGymDay(w,d,u){
   initGifCanvases(document.getElementById('gym-exercises'));
   // liga o arrastar-pra-reordenar nos cards recém-desenhados
   fqSetupDrag('gym-exercises', '.ep-card', gymReordenarEx);
-  document.getElementById('gym-complete-btn').innerHTML=`<button class="btn-ep-done" onclick="completeWkComResumo('${w}','${d}')" ${dayDone?'disabled':''} style="${dayDone?'opacity:.5':''}">${dayDone?'✅ Treino concluído!':'▶ Concluir treino do dia'}</button>`;
+  document.getElementById('gym-complete-btn').innerHTML=`<button class="btn-ep-done" onclick="completeWkComResumo('${escJs(w)}','${escJs(d)}')" ${dayDone?'disabled':''} style="${dayDone?'opacity:.5':''}">${dayDone?'✅ Treino concluído!':'▶ Concluir treino do dia'}</button>`;
 }
 // ══ MODO TURBO — liga/desliga ══
 // Guarda só no localStorage (não sincroniza com Supabase, mesma decisão do hapticsOn:
@@ -14430,7 +14434,7 @@ function renderRun(u){
   document.getElementById('run-sub').textContent=`Semana ${u.runWeek||1} de ${wks.length}`;
   document.getElementById('run-prog').style.width=Math.round(((u.runWeek||1)/wks.length)*100)+'%';
   const liberadaAte=runSemanaLiberada(u);
-  document.getElementById('run-wtabs').innerHTML=wks.map(w=>{const wn=parseInt(w.split(' ')[1]);const lk=!u.modoLivre && wn>liberadaAte;const dn=wn<(u.runWeek||1);return `<div class="wk-week-btn ${w===cw?'active':''}" onclick="${lk?'':'selRW(\''+w+'\')' }" style="${lk?'opacity:.3;cursor:not-allowed':''}">${dn?'✅ ':lk?'🔒 ':''}${w}</div>`;}).join('');
+  document.getElementById('run-wtabs').innerHTML=wks.map(w=>{const wn=parseInt(w.split(' ')[1]);const lk=!u.modoLivre && wn>liberadaAte;const dn=wn<(u.runWeek||1);return `<div class="wk-week-btn ${w===cw?'active':''}" onclick="${lk?'':'selRW(\''+escJs(w)+'\')' }" style="${lk?'opacity:.3;cursor:not-allowed':''}">${dn?'✅ ':lk?'🔒 ':''}${escHtml(w)}</div>`;}).join('');
   // Aviso de quando a próxima semana abre (só se ainda houver semana bloqueada)
   const elAviso=document.getElementById('run-unlock-info');
   if(elAviso){
@@ -14571,10 +14575,10 @@ function admHistoricoTrocas(u){
     const d=new Date(h.data).toLocaleDateString('pt-BR');
     const rot=h.tipo==='run'?'corrida':'musculação';
     const de=h.objetivoAnterior||'—', pra=h.objetivoNovo||'—';
-    return `<div style="font-size:10px;color:var(--t2);line-height:1.5;margin-top:4px">• ${d} · <strong style="color:#fff">${rot}</strong> · semana ${h.semanaAnterior||1}<br><span style="color:var(--mu)">${de} → ${pra}</span></div>`;
+    return `<div style="font-size:10px;color:var(--t2);line-height:1.5;margin-top:4px">• ${d} · <strong style="color:#fff">${rot}</strong> · semana ${escHtml(h.semanaAnterior||1)}<br><span style="color:var(--mu)">${escHtml(de)} → ${escHtml(pra)}</span></div>`;
   }).join('');
   return `<div style="margin:0 14px 10px;padding:10px 12px;background:rgba(155,89,182,.08);border:1px solid rgba(155,89,182,.28);border-radius:8px">
-    <div style="font-size:10.5px;color:#9b59b6;font-weight:800">🔄 Trocas de objetivo · musculação ${tr.gym||0}/3 · corrida ${tr.run||0}/1</div>
+    <div style="font-size:10.5px;color:#9b59b6;font-weight:800">🔄 Trocas de objetivo · musculação ${escHtml(tr.gym||0)}/3 · corrida ${escHtml(tr.run||0)}/1</div>
     ${linhas}
   </div>`;
 }
@@ -14594,10 +14598,10 @@ function renderBotaoTrocaTreino(u,tipo){
     const avisoUltima = restantes===1
       ? `<div style="margin-bottom:8px;padding:9px 11px;background:rgba(243,156,18,.08);border:1px solid rgba(243,156,18,.25);border-radius:9px;font-size:11px;color:#f39c12;line-height:1.5">⚠️ Última troca de ${rotulo} disponível neste plano.</div>`
       : '';
-    el.innerHTML = avisoUltima + `<button onclick="refazerObjetivo('${tipo}')" style="width:100%;background:var(--s);border:1px solid var(--b);color:var(--t2);border-radius:10px;padding:12px;font-size:12.5px;font-weight:700;cursor:pointer">🔄 Mudar meu objetivo <span style="opacity:.55;font-weight:600">· ${restantes} de ${limite} ${limite===1?'disponível':'restantes'}</span></button>`;
+    el.innerHTML = avisoUltima + `<button onclick="refazerObjetivo('${escJs(tipo)}')" style="width:100%;background:var(--s);border:1px solid var(--b);color:var(--t2);border-radius:10px;padding:12px;font-size:12.5px;font-weight:700;cursor:pointer">🔄 Mudar meu objetivo <span style="opacity:.55;font-weight:600">· ${restantes} de ${limite} ${limite===1?'disponível':'restantes'}</span></button>`;
   }else{
     el.innerHTML = `<div style="padding:11px 13px;background:rgba(255,255,255,.03);border:1px solid var(--b);border-radius:10px;font-size:11.5px;color:var(--t2);line-height:1.55;margin-bottom:8px">Você já usou ${limite===1?'sua troca':'suas '+limite+' trocas'} de ${rotulo} neste plano. Pra mudar de novo, é só combinar direto com o Rennan.</div>
-      <button onclick="solicitarTrocaTreino('${tipo}')" style="width:100%;background:rgba(225,6,0,.1);border:1px solid rgba(225,6,0,.3);color:var(--r);border-radius:10px;padding:12px;font-size:12.5px;font-weight:800;cursor:pointer">💬 Falar com o Rennan</button>`;
+      <button onclick="solicitarTrocaTreino('${escJs(tipo)}')" style="width:100%;background:rgba(225,6,0,.1);border:1px solid rgba(225,6,0,.3);color:var(--r);border-radius:10px;padding:12px;font-size:12.5px;font-weight:800;cursor:pointer">💬 Falar com o Rennan</button>`;
   }
 }
 async function solicitarTrocaTreino(tipo){
@@ -14671,7 +14675,7 @@ function renderRunWeek(w,u){
   const R=getRP(u);const prog=R[w];
   document.getElementById('run-sessions').innerHTML=prog.sessions.map((s,i)=>{
     const dk=`run_${w}_${i}`;const dn=u.runDone&&u.runDone[dk];
-    return `<div class="rs-card ${dn?'done':''}"><div class="rs-hd"><div class="rs-ic">${fqIco('run',20)}</div><div style="flex:1;min-width:0"><div class="rs-title">${s.day}</div><div class="rs-sub">${dn?'✅ Concluída':'Pendente'}</div></div><span class="rs-tipo ${fqRunTipoClasse(s.type)}">${s.type}</span></div><div class="run-mets"><div class="rm"><div class="rm-l">Distância</div><div class="rm-v">${s.dist}</div></div><div class="rm"><div class="rm-l">Pace</div><div class="rm-v" style="font-size:10px">${s.pace}</div></div><div class="rm"><div class="rm-l">Duração</div><div class="rm-v">${s.dur}</div></div></div>${fqRunBarEBlocos(s)}<div class="run-tip">💡 ${s.tip}</div>${gpsBotaoSessao(w,i,dn)}<button class="btn-run ${dn?'btn-run-ok':'btn-run-go'}" onclick="markRun('${w}',${i})">${dn?'✅ Concluída!':'▶ Marcar como feita'}</button></div>`;
+    return `<div class="rs-card ${dn?'done':''}"><div class="rs-hd"><div class="rs-ic">${fqIco('run',20)}</div><div style="flex:1;min-width:0"><div class="rs-title">${s.day}</div><div class="rs-sub">${dn?'✅ Concluída':'Pendente'}</div></div><span class="rs-tipo ${fqRunTipoClasse(s.type)}">${s.type}</span></div><div class="run-mets"><div class="rm"><div class="rm-l">Distância</div><div class="rm-v">${s.dist}</div></div><div class="rm"><div class="rm-l">Pace</div><div class="rm-v" style="font-size:10px">${s.pace}</div></div><div class="rm"><div class="rm-l">Duração</div><div class="rm-v">${s.dur}</div></div></div>${fqRunBarEBlocos(s)}<div class="run-tip">💡 ${s.tip}</div>${gpsBotaoSessao(w,i,dn)}<button class="btn-run ${dn?'btn-run-ok':'btn-run-go'}" onclick="markRun('${escJs(w)}',${i})">${dn?'✅ Concluída!':'▶ Marcar como feita'}</button></div>`;
   }).join('');
 }
 // ══════════════════════════════════════════════════════════════════════
@@ -14961,7 +14965,7 @@ async function gpsFinalizar(){
 // Botão de GPS em cada sessão da semana
 function gpsBotaoSessao(w,i,dn){
   if(dn) return '';
-  return `<button class="btn-run" style="background:var(--s2);border:1px solid var(--b2);color:#fff;margin-bottom:7px" onclick="gpsIniciar('${w}',${i})">📍 Correr com GPS</button>`;
+  return `<button class="btn-run" style="background:var(--s2);border:1px solid var(--b2);color:#fff;margin-bottom:7px" onclick="gpsIniciar('${escJs(w)}',${i})">📍 Correr com GPS</button>`;
 }
 
 // ══ 1) FEEDBACK PÓS-SESSÃO ══════════════════════════════════════════
@@ -14980,7 +14984,7 @@ function markRun(w,i){
 
     <div class="ml2" style="margin-bottom:6px">Como foi o esforço?</div>
     <div style="display:flex;gap:7px;margin-bottom:16px" id="runfb-rpe">
-      ${Object.keys(RUN_RPE).map(k=>`<button type="button" data-rpe="${k}" onclick="runFbSelRpe('${k}')" style="flex:1;padding:11px 4px;border-radius:9px;border:1.5px solid var(--b);background:var(--s);color:var(--t2);font-size:11px;font-weight:700;cursor:pointer;line-height:1.5">${RUN_RPE[k].emoji}<br>${RUN_RPE[k].rot}</button>`).join('')}
+      ${Object.keys(RUN_RPE).map(k=>`<button type="button" data-rpe="${k}" onclick="runFbSelRpe('${escJs(k)}')" style="flex:1;padding:11px 4px;border-radius:9px;border:1.5px solid var(--b);background:var(--s);color:var(--t2);font-size:11px;font-weight:700;cursor:pointer;line-height:1.5">${RUN_RPE[k].emoji}<br>${RUN_RPE[k].rot}</button>`).join('')}
     </div>
 
     <div class="ml2" style="margin-bottom:6px">Pace médio real <span style="color:var(--mu);font-weight:400">(opcional)</span></div>
@@ -15601,8 +15605,8 @@ function renderTrocarTreinos(filtro){
     const temPlano = u.aiPlan && u.gymWeek && u.aiPlan['Semana '+u.gymWeek];
     return `<div style="background:var(--s);border:1px solid var(--b);border-radius:10px;padding:12px 14px;margin-bottom:8px">
       <div style="font-size:13px;font-weight:800;margin-bottom:2px">${escHtml(u.name)||'—'}</div>
-      <div style="font-size:10.5px;color:var(--mu);margin-bottom:10px">${resumoTreinoAluno(u)}</div>
-      <button class="st-btn" ${temPlano?'':'disabled'} onclick="admTrocarTreino('${u.email}')"
+      <div style="font-size:10.5px;color:var(--mu);margin-bottom:10px">${escHtml(resumoTreinoAluno(u))}</div>
+      <button class="st-btn" ${temPlano?'':'disabled'} onclick="admTrocarTreino('${escJs(u.email)}')"
         style="width:100%;background:${temPlano?'rgba(225,6,0,.12)':'rgba(255,255,255,.04)'};color:${temPlano?'var(--r)':'var(--mu)'};border:1px solid ${temPlano?'rgba(225,6,0,.3)':'var(--b)'}">
         🔄 Trocar Treino
       </button>
@@ -15703,7 +15707,7 @@ async function loadAdmin(){
     <div class="revenue-val">R$ ${ebookRevenue.toFixed(2).replace('.',',')}</div>
     <div class="revenue-sub">${withEbooks.length} alunos com e-books · Média R$ ${withEbooks.length?((ebookRevenue/withEbooks.length).toFixed(2).replace('.',',')):0} por aluno</div>
     <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
-      <div style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.2);border-radius:6px;padding:5px 10px;font-size:10px;color:#2ecc71;font-weight:700">🏋️ ${totalWorkouts} treinos totais</div>
+      <div style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.2);border-radius:6px;padding:5px 10px;font-size:10px;color:#2ecc71;font-weight:700">🏋️ ${escHtml(totalWorkouts)} treinos totais</div>
       <div style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.2);border-radius:6px;padding:5px 10px;font-size:10px;color:#3498db;font-weight:700">📚 ${withEbooks.length} compraram e-books</div>
     </div>`;
 
@@ -15817,12 +15821,12 @@ function renderSolicitacoesPersonal(all){
       ${u.telefone?`<div style="font-size:11px;color:var(--t2);margin-bottom:2px">📱 ${escHtml(u.telefone)}</div>`:''}
       <div style="font-size:10px;color:var(--mu);margin-bottom:10px">Solicitado em ${dataF}</div>
       ${temCref?`<div style="display:flex;gap:8px;margin-bottom:10px">
-        ${u.crefFotoFrente?`<a href="${u.crefFotoFrente}" target="_blank" rel="noopener" style="flex:1"><img src="${u.crefFotoFrente}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;border:1px solid var(--b)"/><div style="font-size:9px;color:var(--mu);text-align:center;margin-top:2px">CREF frente</div></a>`:''}
-        ${u.crefFotoVerso?`<a href="${u.crefFotoVerso}" target="_blank" rel="noopener" style="flex:1"><img src="${u.crefFotoVerso}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;border:1px solid var(--b)"/><div style="font-size:9px;color:var(--mu);text-align:center;margin-top:2px">CREF verso</div></a>`:''}
+        ${u.crefFotoFrente?`<a href="${escUrl(u.crefFotoFrente)}" target="_blank" rel="noopener" style="flex:1"><img src="${escUrl(u.crefFotoFrente)}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;border:1px solid var(--b)"/><div style="font-size:9px;color:var(--mu);text-align:center;margin-top:2px">CREF frente</div></a>`:''}
+        ${u.crefFotoVerso?`<a href="${escUrl(u.crefFotoVerso)}" target="_blank" rel="noopener" style="flex:1"><img src="${escUrl(u.crefFotoVerso)}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;border:1px solid var(--b)"/><div style="font-size:9px;color:var(--mu);text-align:center;margin-top:2px">CREF verso</div></a>`:''}
       </div>`:`<div style="font-size:10.5px;color:var(--r);font-weight:700;margin-bottom:10px">⚠️ Ainda não enviou as fotos do CREF</div>`}
       <div style="display:flex;gap:8px">
-        <button class="st-btn" onclick="admAprovarPersonal('${u.email}')" style="flex:1;background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.4)">✅ Aprovar</button>
-        <button class="st-btn" onclick="admRejeitarPersonal('${u.email}')" style="flex:1;background:rgba(225,6,0,.1);color:var(--r);border:1px solid rgba(225,6,0,.3)">❌ Rejeitar</button>
+        <button class="st-btn" onclick="admAprovarPersonal('${escJs(u.email)}')" style="flex:1;background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.4)">✅ Aprovar</button>
+        <button class="st-btn" onclick="admRejeitarPersonal('${escJs(u.email)}')" style="flex:1;background:rgba(225,6,0,.1);color:var(--r);border:1px solid rgba(225,6,0,.3)">❌ Rejeitar</button>
       </div>
     </div>`;
   }).join('');
@@ -15849,18 +15853,18 @@ async function admRenderLeads(){
   listEl.innerHTML = leads.map((l,i)=>{
     const modalIcon = l.modalidade==='musculacao'?'🏋️':'🏃';
     const dataF = l.data?new Date(l.data).toLocaleDateString('pt-BR'):'';
-    const msg = `Ol%C3%A1%20${encodeURIComponent(l.nome)}!%20Sou%20o%20Rennan,%20recebi%20seu%20interesse%20na%20consultoria%20de%20${l.modalidade==='musculacao'?'Muscula%C3%A7%C3%A3o':'Corrida'}.`;
+    const msg = `Ol%C3%A1%20${encodeURIComponent(l.nome||'')}!%20Sou%20o%20Rennan,%20recebi%20seu%20interesse%20na%20consultoria%20de%20${l.modalidade==='musculacao'?'Muscula%C3%A7%C3%A3o':'Corrida'}.`;
     const foneClean = (l.fone||'').replace(/\D/g,'');
     const waFone = foneClean.length>=10 ? (foneClean.startsWith('55')?foneClean:'55'+foneClean) : '5531995250330';
     return `<div style="background:#0f0f0f;border:1px solid rgba(243,156,18,.2);border-radius:12px;padding:14px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
         <div>
-          <div style="font-size:14px;font-weight:800">${modalIcon} ${l.nome}</div>
-          <div style="font-size:11px;color:var(--t2);margin-top:2px">${l.fone} · Plano ${l.plano}</div>
+          <div style="font-size:14px;font-weight:800">${modalIcon} ${escHtml(l.nome)}</div>
+          <div style="font-size:11px;color:var(--t2);margin-top:2px">${escHtml(l.fone)} · Plano ${escHtml(l.plano)}</div>
         </div>
         <div style="font-size:9px;color:var(--mu)">${dataF}</div>
       </div>
-      ${l.obj?`<div style="font-size:11px;color:var(--t2);background:rgba(255,255,255,.03);border-radius:8px;padding:8px;margin-bottom:8px">🎯 ${l.obj}</div>`:''}
+      ${l.obj?`<div style="font-size:11px;color:var(--t2);background:rgba(255,255,255,.03);border-radius:8px;padding:8px;margin-bottom:8px">🎯 ${escHtml(l.obj)}</div>`:''}
       <div style="display:flex;gap:6px">
         <a href="https://wa.me/${waFone}?text=${msg}" target="_blank" style="flex:1;text-align:center;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.3);border-radius:8px;padding:8px;color:#25D366;font-size:11px;font-weight:800;text-decoration:none">💬 Responder</a>
         <button onclick="admDelLead(${i})" style="background:rgba(255,255,255,.05);border:1px solid var(--b);border-radius:8px;padding:8px 12px;color:var(--mu);font-size:11px;font-weight:700;cursor:pointer">🗑️</button>
@@ -15882,14 +15886,14 @@ async function admDelLead(idx){
 
 function admAlertaSaude(an){
   if(!an) return '';
-  const condicoes=(an.saude||[]).filter(s=>s&&!/nenhuma/i.test(s));
+  const condicoes=(Array.isArray(an.saude)?an.saude:[]).filter(s=>s&&!/nenhuma/i.test(s));
   const temMed=an.med==='Sim';
-  const temCir=an.cir&&an.cir.trim().length>0;
+  const temCir=an.cir&&String(an.cir).trim().length>0;
   if(!condicoes.length&&!temMed&&!temCir) return '';
   const itens=[];
-  if(condicoes.length) itens.push(`<div>🩺 <strong>Condições:</strong> ${condicoes.join(', ')}</div>`);
-  if(temMed) itens.push(`<div>💊 <strong>Medicamentos:</strong> ${an.medDesc||'não especificado'}</div>`);
-  if(temCir) itens.push(`<div>🔪 <strong>Cirurgias:</strong> ${an.cir}</div>`);
+  if(condicoes.length) itens.push(`<div>🩺 <strong>Condições:</strong> ${condicoes.map(escHtml).join(', ')}</div>`);
+  if(temMed) itens.push(`<div>💊 <strong>Medicamentos:</strong> ${escHtml(an.medDesc||'não especificado')}</div>`);
+  if(temCir) itens.push(`<div>🔪 <strong>Cirurgias:</strong> ${escHtml(an.cir)}</div>`);
   return `<div style="margin:0 14px 10px;padding:10px 12px;background:rgba(243,156,18,.1);border:1px solid rgba(243,156,18,.35);border-radius:8px">
     <div style="font-size:10px;font-weight:800;color:#f39c12;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px">⚠️ Atenção — dados de saúde do aluno</div>
     <div style="font-size:11px;color:#e8b566;line-height:1.6">${itens.join('')}</div>
@@ -15948,7 +15952,7 @@ function renderAssinaturas(lista){
       const dias = Math.round((data-hoje)/86400000);
       return `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--s);border:1px solid rgba(243,156,18,.3);border-radius:8px;padding:10px 12px;margin-bottom:6px">
         <div>
-          <div style="font-size:12px;font-weight:700">${u.name||u.email}</div>
+          <div style="font-size:12px;font-weight:700">${escHtml(u.name||u.email)}</div>
           <div style="font-size:10px;color:var(--mu)">${data.toLocaleDateString('pt-BR')}</div>
         </div>
         <div style="font-size:11px;font-weight:800;color:#f39c12">${dias===0?'Hoje':dias===1?'Amanhã':dias+' dias'}</div>
@@ -15971,7 +15975,7 @@ function renderCorrecoesPendentes(lista){
       if(c.status==='pendente') pendentes.push({...c, alunoNome:u.name||u.email, alunoEmail:u.email});
     });
   });
-  pendentes.sort((a,b)=>(a.id||'').localeCompare(b.id||'')); // mais antigo primeiro (id tem timestamp)
+  pendentes.sort((a,b)=>String(a.id||'').localeCompare(String(b.id||''))); // mais antigo primeiro (id tem timestamp)
 
   if(countEl) countEl.textContent = pendentes.length ? `(${pendentes.length})` : '';
   if(!pendentes.length){
@@ -15981,13 +15985,13 @@ function renderCorrecoesPendentes(lista){
   el.innerHTML = pendentes.map(c=>`
     <div style="background:var(--s);border:1px solid rgba(52,152,219,.3);border-radius:10px;padding:12px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-        <div style="font-size:12px;font-weight:800">${c.alunoNome}</div>
-        <div style="font-size:10px;color:var(--mu)">${c.data}</div>
+        <div style="font-size:12px;font-weight:800">${escHtml(c.alunoNome)}</div>
+        <div style="font-size:10px;color:var(--mu)">${escHtml(c.data)}</div>
       </div>
-      <div style="font-size:11px;color:#3498db;font-weight:700;margin-bottom:8px">${c.exNome}</div>
-      ${c.videoUrl ? `<video src="${c.videoUrl}" controls playsinline style="width:100%;max-height:280px;border-radius:8px;background:#000;margin-bottom:8px"></video>` : `<div style="font-size:11px;color:var(--mu);margin-bottom:8px">⚠️ Link do vídeo não disponível</div>`}
-      <textarea id="corr-resp-${c.id}" placeholder="Escreva a correção pro aluno..." style="width:100%;min-height:60px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;resize:vertical;margin-bottom:8px"></textarea>
-      <button onclick="admResponderCorrecao('${c.alunoEmail}','${c.id}')" style="width:100%;background:#3498db;border:none;border-radius:8px;padding:10px;color:#fff;font-size:12px;font-weight:800;cursor:pointer">✅ Enviar correção</button>
+      <div style="font-size:11px;color:#3498db;font-weight:700;margin-bottom:8px">${escHtml(c.exNome)}</div>
+      ${c.videoUrl ? `<video src="${escUrl(c.videoUrl)}" controls playsinline style="width:100%;max-height:280px;border-radius:8px;background:#000;margin-bottom:8px"></video>` : `<div style="font-size:11px;color:var(--mu);margin-bottom:8px">⚠️ Link do vídeo não disponível</div>`}
+      <textarea id="corr-resp-${escHtml(c.id)}" placeholder="Escreva a correção pro aluno..." style="width:100%;min-height:60px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;resize:vertical;margin-bottom:8px"></textarea>
+      <button onclick="admResponderCorrecao('${escJs(c.alunoEmail)}','${escJs(c.id)}')" style="width:100%;background:#3498db;border:none;border-radius:8px;padding:10px;color:#fff;font-size:12px;font-weight:800;cursor:pointer">✅ Enviar correção</button>
     </div>`).join('');
 }
 async function admResponderCorrecao(email, corrId){
@@ -16016,7 +16020,7 @@ function renderPosturaisPendentes(lista){
       if(av.status==='pendente') pendentes.push({...av, alunoNome:u.name||u.email, alunoEmail:u.email});
     });
   });
-  pendentes.sort((a,b)=>(a.id||'').localeCompare(b.id||''));
+  pendentes.sort((a,b)=>String(a.id||'').localeCompare(String(b.id||'')));
 
   if(countEl) countEl.textContent = pendentes.length ? `(${pendentes.length})` : '';
   if(!pendentes.length){
@@ -16026,14 +16030,14 @@ function renderPosturaisPendentes(lista){
   el.innerHTML = pendentes.map(av=>`
     <div style="background:var(--s);border:1px solid rgba(155,89,182,.3);border-radius:10px;padding:12px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-        <div style="font-size:12px;font-weight:800">${av.alunoNome}</div>
-        <div style="font-size:10px;color:var(--mu)">${av.data}</div>
+        <div style="font-size:12px;font-weight:800">${escHtml(av.alunoNome)}</div>
+        <div style="font-size:10px;color:var(--mu)">${escHtml(av.data)}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
-        ${['fotoFrente','fotoLado','fotoCostas'].map(k=>av[k]?`<img src="${av[k]}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;cursor:pointer" onclick="window.open('${av[k]}','_blank')"/>`:`<div style="aspect-ratio:3/4;background:var(--s2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mu)">sem foto</div>`).join('')}
+        ${['fotoFrente','fotoLado','fotoCostas'].map(k=>av[k]?`<img src="${escUrl(av[k])}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;cursor:pointer" onclick="window.open('${escJs(urlSegura(av[k]))}','_blank')"/>`:`<div style="aspect-ratio:3/4;background:var(--s2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mu)">sem foto</div>`).join('')}
       </div>
-      <textarea id="post-resp-${av.id}" placeholder="Escreva sua análise postural (ex: assimetria de ombro, anteversão pélvica...)" style="width:100%;min-height:60px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;resize:vertical;margin-bottom:8px"></textarea>
-      <button onclick="admResponderPostural('${av.alunoEmail}','${av.id}')" style="width:100%;background:#9b59b6;border:none;border-radius:8px;padding:10px;color:#fff;font-size:12px;font-weight:800;cursor:pointer">✅ Enviar análise</button>
+      <textarea id="post-resp-${escHtml(av.id)}" placeholder="Escreva sua análise postural (ex: assimetria de ombro, anteversão pélvica...)" style="width:100%;min-height:60px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;resize:vertical;margin-bottom:8px"></textarea>
+      <button onclick="admResponderPostural('${escJs(av.alunoEmail)}','${escJs(av.id)}')" style="width:100%;background:#9b59b6;border:none;border-radius:8px;padding:10px;color:#fff;font-size:12px;font-weight:800;cursor:pointer">✅ Enviar análise</button>
     </div>`).join('');
 }
 async function admResponderPostural(email, avId){
@@ -16079,10 +16083,10 @@ function renderVideosAlunos(lista){
     const partes = [];
     if(nGif) partes.push(`${nGif} ${nGif>1?'gifs pessoais':'gif pessoal'}`);
     if(nCorr) partes.push(`${nCorr} vídeo${nCorr>1?'s':''} de correção`);
-    return `<div onclick="admAbrirVideosAluno('${u.email}')" style="display:flex;align-items:center;gap:12px;background:var(--s);border:1px solid var(--b);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer">
-      <div style="width:36px;height:36px;border-radius:50%;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex-shrink:0">${(u.name||'?')[0].toUpperCase()}</div>
-      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${u.name||u.email}</div>
-        <div style="font-size:11px;color:var(--mu);margin-top:2px">${partes.join(' · ')}</div></div>
+    return `<div onclick="admAbrirVideosAluno('${escJs(u.email)}')" style="display:flex;align-items:center;gap:12px;background:var(--s);border:1px solid var(--b);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer">
+      <div style="width:36px;height:36px;border-radius:50%;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex-shrink:0">${escHtml(String(u.name||'?').charAt(0).toUpperCase())}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${escHtml(u.name||u.email)}</div>
+        <div style="font-size:11px;color:var(--mu);margin-top:2px">${escHtml(partes.join(' · '))}</div></div>
       <span style="color:var(--mu)">›</span>
     </div>`;
   }).join('');
@@ -16095,22 +16099,22 @@ function admAbrirVideosAluno(email){
 
   const gifs = Object.entries(u.gifsPersonalizados||{});
   const gifsHtml = gifs.length ? gifs.map(([exId,raw])=>{
-    const {url,tipo} = mfInfo(raw);
+    const {url,tipo} = mfInfo(raw)||{};
     const ex = (typeof getExById==='function') ? getExById(exId) : null;
     const nome = ex?.name || exId;
     const oficial = mfInfo(GIFS_EXTRAS_CACHE[exId]);
     const jaEhOficial = EXERCICIOS_COM_GIF.has(exId) || (oficial && oficial.url===url);
     return `<div style="background:var(--s2);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:8px">
       <div style="display:flex;gap:10px;align-items:center">
-        <img src="${url}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
+        <img src="${escUrl(url)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
         <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:700">${nome}</div>
+          <div style="font-size:12.5px;font-weight:700">${escHtml(nome)}</div>
           <div style="font-size:10.5px;color:var(--mu);margin-top:2px">${tipo==='foto'?'📷 Foto pessoal':'GIF pessoal · sem áudio'}</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;margin-top:8px">
-        <button onclick="admUsarGifComoOficial('${email}','${exId}')" ${jaEhOficial?'disabled':''} style="flex:1;background:${jaEhOficial?'rgba(46,204,113,.12)':'var(--r)'};color:${jaEhOficial?'#2ecc71':'#fff'};border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;cursor:${jaEhOficial?'default':'pointer'}">${jaEhOficial?'✅ Já é oficial':'📌 Usar como oficial'}</button>
-        <button onclick="admRemoverGifPessoalDaLista('${email}','${exId}')" style="background:rgba(225,6,0,.1);color:var(--r);border:none;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:800;cursor:pointer">🗑️</button>
+        <button onclick="admUsarGifComoOficial('${escJs(email)}','${escJs(exId)}')" ${jaEhOficial?'disabled':''} style="flex:1;background:${jaEhOficial?'rgba(46,204,113,.12)':'var(--r)'};color:${jaEhOficial?'#2ecc71':'#fff'};border:none;border-radius:8px;padding:8px;font-size:11px;font-weight:800;cursor:${jaEhOficial?'default':'pointer'}">${jaEhOficial?'✅ Já é oficial':'📌 Usar como oficial'}</button>
+        <button onclick="admRemoverGifPessoalDaLista('${escJs(email)}','${escJs(exId)}')" style="background:rgba(225,6,0,.1);color:var(--r);border:none;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:800;cursor:pointer">🗑️</button>
       </div>
     </div>`;
   }).join('') : `<div style="font-size:12px;color:var(--mu);text-align:center;padding:12px 0">Nenhum GIF pessoal gravado.</div>`;
@@ -16119,12 +16123,12 @@ function admAbrirVideosAluno(email){
   const corrHtml = corr.length ? corr.slice().reverse().map(c=>`
     <div style="background:var(--s2);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
-        <div style="font-size:12.5px;font-weight:700">${c.exNome||c.exId}</div>
-        <div style="font-size:10px;color:var(--mu)">${c.data||''}</div>
+        <div style="font-size:12.5px;font-weight:700">${escHtml(c.exNome||c.exId)}</div>
+        <div style="font-size:10px;color:var(--mu)">${escHtml(c.data||'')}</div>
       </div>
-      <video src="${c.videoUrl}" controls style="width:100%;max-height:220px;border-radius:8px;background:#000"></video>
+      <video src="${escUrl(c.videoUrl)}" controls style="width:100%;max-height:220px;border-radius:8px;background:#000"></video>
       <div style="font-size:10.5px;margin-top:6px;color:${c.status==='respondido'?'#2ecc71':'#e8b566'}">${c.status==='respondido'?'✅ Você já respondeu':'⏳ Aguardando sua análise'}</div>
-      ${c.feedbackTexto?`<div style="font-size:11.5px;color:var(--t2);margin-top:4px;line-height:1.4">${c.feedbackTexto}</div>`:''}
+      ${c.feedbackTexto?`<div style="font-size:11.5px;color:var(--t2);margin-top:4px;line-height:1.4">${escHtml(c.feedbackTexto)}</div>`:''}
     </div>`).join('') : `<div style="font-size:12px;color:var(--mu);text-align:center;padding:12px 0">Nenhum vídeo de correção enviado.</div>`;
 
   const corpo = document.getElementById('videos-aluno-corpo');
@@ -16366,17 +16370,17 @@ function admAbrirFrequencia(email){
 
   const cargasHtml = [...d.cargasPorExercicio.entries()].slice(0,8).map(([nome,info])=>`
     <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--b);font-size:12px">
-      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">${nome}</span>
-      <span style="font-weight:800;white-space:nowrap">${info.carga||'—'}</span>
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">${escHtml(nome)}</span>
+      <span style="font-weight:800;white-space:nowrap">${escHtml(info.carga||'—')}</span>
     </div>`).join('') || `<div style="font-size:11.5px;color:var(--mu);padding:8px 0">Nenhuma carga registrada ainda.</div>`;
 
   const recentesHtml = d.hist.slice(0,6).map(h=>{
     const nomesEx = (h.exercises||[]).map(e=>typeof e==='string'?e:e.name).filter(Boolean);
     return `<div style="padding:8px 0;border-bottom:1px solid var(--b)">
       <div style="display:flex;justify-content:space-between;font-size:12.5px">
-        <span style="font-weight:700">${h.day||'Treino'}${h.express?' <span style="background:rgba(243,156,18,.18);color:#f39c12;border:1px solid rgba(243,156,18,.4);border-radius:5px;padding:1px 6px;font-size:9px;font-weight:800;margin-left:5px">⏱️ Express</span>':''}</span><span style="color:var(--mu)">${h.date||''}</span>
+        <span style="font-weight:700">${escHtml(h.day||'Treino')}${h.express?' <span style="background:rgba(243,156,18,.18);color:#f39c12;border:1px solid rgba(243,156,18,.4);border-radius:5px;padding:1px 6px;font-size:9px;font-weight:800;margin-left:5px">⏱️ Express</span>':''}</span><span style="color:var(--mu)">${escHtml(h.date||'')}</span>
       </div>
-      ${nomesEx.length?`<div style="font-size:10.5px;color:var(--mu);margin-top:3px">${nomesEx.join(' · ')}</div>`:''}
+      ${nomesEx.length?`<div style="font-size:10.5px;color:var(--mu);margin-top:3px">${escHtml(nomesEx.join(' · '))}</div>`:''}
     </div>`;
   }).join('');
 
@@ -16409,7 +16413,7 @@ function admAbrirFrequencia(email){
     ${recentesHtml}
     <label class="fl" style="margin-top:18px;display:block">Recado opcional pro aluno (aparece no resumo)</label>
     <textarea id="freq-nota-semanal" placeholder="Ex: Mandou bem essa semana! Vamos aumentar a carga na próxima." style="width:100%;min-height:60px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:9px 11px;color:#fff;font-size:12.5px;resize:vertical;margin:4px 0 10px"></textarea>
-    <button class="btn-savewk" onclick="admGerarResumoSemanal('${email}')">📄 Gerar resumo da semana (pra enviar ao aluno)</button>
+    <button class="btn-savewk" onclick="admGerarResumoSemanal('${escJs(email)}')">📄 Gerar resumo da semana (pra enviar ao aluno)</button>
   `;
   abrirModal('modal-frequencia-aluno');
 }
@@ -16429,14 +16433,14 @@ function renderDemonstracoesOficiais(){
     return;
   }
   el.innerHTML = entradas.map(([exId,raw])=>{
-    const {url,tipo} = mfInfo(raw);
+    const {url,tipo} = mfInfo(raw)||{};
     const ex = (typeof getExById==='function') ? getExById(exId) : null;
     const nome = ex?.name || exId;
     return `<div style="display:flex;align-items:center;gap:12px;background:var(--s);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:8px">
-      <img src="${url}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
-      <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:700">${nome}</div>
+      <img src="${escUrl(url)}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
+      <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:700">${escHtml(nome)}</div>
         <div style="font-size:10.5px;color:var(--mu)">Demonstração oficial${tipo==='foto'?' · 📷 foto':''} — vale pra todos os alunos</div></div>
-      <button onclick="admRemoverGifOficial('${exId}')" style="background:rgba(225,6,0,.12);color:var(--r);border:none;border-radius:8px;padding:8px 12px;font-size:11.5px;font-weight:800;cursor:pointer;flex-shrink:0">🗑️ Remover</button>
+      <button onclick="admRemoverGifOficial('${escJs(exId)}')" style="background:rgba(225,6,0,.12);color:var(--r);border:none;border-radius:8px;padding:8px 12px;font-size:11.5px;font-weight:800;cursor:pointer;flex-shrink:0">🗑️ Remover</button>
     </div>`;
   }).join('');
 }
@@ -16524,13 +16528,13 @@ function admAbrirPacoteCliente(email){
   // o que quiser).
   const fasesWrap = document.getElementById('pacote-fases-wrap');
   if(fasesWrap){
-    const fontes = (cfg.fases && cfg.fases.length===4) ? cfg.fases : PK_FASES;
+    const fontes = (Array.isArray(cfg.fases) && cfg.fases.length===4) ? cfg.fases : PK_FASES;
     fasesWrap.innerHTML = fontes.map((f,i)=>`
       <div style="background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:10px;margin-bottom:8px">
         <label style="font-size:10.5px;color:var(--mu);font-weight:700">FASE ${i+1} — NOME</label>
-        <input id="pacote-fase-${i}-nome" type="text" value="${(f.nome||'').replace(/"/g,'&quot;')}" style="width:100%;background:var(--bg,#111);background:rgba(0,0,0,.25);border:1px solid var(--b);border-radius:6px;padding:7px 9px;color:#fff;font-size:12.5px;margin:3px 0 7px"/>
+        <input id="pacote-fase-${i}-nome" type="text" value="${escHtml(f.nome||'')}" style="width:100%;background:var(--bg,#111);background:rgba(0,0,0,.25);border:1px solid var(--b);border-radius:6px;padding:7px 9px;color:#fff;font-size:12.5px;margin:3px 0 7px"/>
         <label style="font-size:10.5px;color:var(--mu);font-weight:700">ITENS (1 por linha)</label>
-        <textarea id="pacote-fase-${i}-itens" style="width:100%;min-height:62px;background:rgba(0,0,0,.25);border:1px solid var(--b);border-radius:6px;padding:7px 9px;color:#fff;font-size:12.5px;resize:vertical;margin-top:3px">${(f.itens||[]).join(String.fromCharCode(10)).replace(/</g,'&lt;')}</textarea>
+        <textarea id="pacote-fase-${i}-itens" style="width:100%;min-height:62px;background:rgba(0,0,0,.25);border:1px solid var(--b);border-radius:6px;padding:7px 9px;color:#fff;font-size:12.5px;resize:vertical;margin-top:3px">${escHtml((Array.isArray(f.itens)?f.itens:[]).join(String.fromCharCode(10)))}</textarea>
       </div>`).join('');
   }
   setv('pacote-beneficios', (cfg.beneficios&&cfg.beneficios.length?cfg.beneficios:PK_BENEFICIOS).join('\n'));
@@ -17416,21 +17420,21 @@ function renderListaBusca(termo){
 
   let h = '';
   if(!filtrados.length){
-    h = `<div style="text-align:center;color:var(--mu);font-size:12.5px;padding:24px 0">Nenhum exercício encontrado pra "${termo}".</div>`;
+    h = `<div style="text-align:center;color:var(--mu);font-size:12.5px;padding:24px 0">Nenhum exercício encontrado pra "${escHtml(termo)}".</div>`;
   } else {
     nomesGrupos.forEach(g=>{
-      h += `<div style="font-size:10px;font-weight:800;color:var(--r);text-transform:uppercase;letter-spacing:.4px;padding:12px 2px 5px;position:sticky;top:0;background:var(--bg2,#080808)">${g} (${grupos[g].length})</div>`;
+      h += `<div style="font-size:10px;font-weight:800;color:var(--r);text-transform:uppercase;letter-spacing:.4px;padding:12px 2px 5px;position:sticky;top:0;background:var(--bg2,#080808)">${escHtml(g)} (${grupos[g].length})</div>`;
       grupos[g].forEach(e=>{
         const ehCustom = (u?.exerciciosCustom||[]).some(c=>c.id===e.id);
         // gif do banco padrão (não a versão personalizada de ninguém — aqui é
         // só pra dar uma prévia visual de QUAL exercício é, antes de escolher)
         const temGif = (typeof EXERCICIOS_COM_GIF!=='undefined' && EXERCICIOS_COM_GIF.has(e.id)) || (ehCustom && e.gifUrl);
         const urlGif = ehCustom ? e.gifUrl : (temGif ? `exercicios/${e.id}.gif` : null);
-        h += `<div onclick="selecionarExercicioBusca('${e.id}')" style="display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--b);cursor:pointer;font-size:13px;color:#fff">
+        h += `<div onclick="selecionarExercicioBusca('${escJs(e.id)}')" style="display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--b);cursor:pointer;font-size:13px;color:#fff">
           <div style="width:38px;height:38px;border-radius:7px;overflow:hidden;flex-shrink:0;background:#000;display:flex;align-items:center;justify-content:center">
-            ${urlGif ? `<img src="${urlGif}" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='<span style=&quot;font-size:16px&quot;>${e.emoji||'🏋️'}</span>'"/>` : `<span style="font-size:16px">${e.emoji||'🏋️'}</span>`}
+            ${urlGif ? `<img src="${escUrl(urlGif)}" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='<span style=&quot;font-size:16px&quot;>${escJs(escHtml(e.emoji||'🏋️'))}</span>'"/>` : `<span style="font-size:16px">${escHtml(e.emoji||'🏋️')}</span>`}
           </div>
-          <div style="flex:1;min-width:0">${e.name}${ehCustom?' 🎬':''}</div>
+          <div style="flex:1;min-width:0">${escHtml(e.name)}${ehCustom?' 🎬':''}</div>
         </div>`;
       });
     });
@@ -17777,14 +17781,14 @@ async function admRevogarPersonal(email){
 // conforme o estado atual (pendente/aprovado/rejeitado/nunca solicitou).
 function admBotaoPersonal(u){
   if(u.personalStatus==='pendente'){
-    return `<button class="st-btn" onclick="admAprovarPersonal('${u.email}')" style="background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.4)">✅ Aprovar personal</button>
-      <button class="st-btn" onclick="admRejeitarPersonal('${u.email}')" style="background:rgba(225,6,0,.1);color:var(--r);border:1px solid rgba(225,6,0,.3)">❌ Rejeitar personal</button>`;
+    return `<button class="st-btn" onclick="admAprovarPersonal('${escJs(u.email)}')" style="background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.4)">✅ Aprovar personal</button>
+      <button class="st-btn" onclick="admRejeitarPersonal('${escJs(u.email)}')" style="background:rgba(225,6,0,.1);color:var(--r);border:1px solid rgba(225,6,0,.3)">❌ Rejeitar personal</button>`;
   }
   if(u.personalStatus==='aprovado'){
-    return `<button class="st-btn" onclick="admRevogarPersonal('${u.email}')" style="background:rgba(243,156,18,.12);color:#f39c12;border:1px solid rgba(243,156,18,.35)">🚫 Revogar acesso de personal</button>`;
+    return `<button class="st-btn" onclick="admRevogarPersonal('${escJs(u.email)}')" style="background:rgba(243,156,18,.12);color:#f39c12;border:1px solid rgba(243,156,18,.35)">🚫 Revogar acesso de personal</button>`;
   }
   if(u.personalStatus==='rejeitado'){
-    return `<button class="st-btn" onclick="admAprovarPersonal('${u.email}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">↩️ Reconsiderar e aprovar</button>`;
+    return `<button class="st-btn" onclick="admAprovarPersonal('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">↩️ Reconsiderar e aprovar</button>`;
   }
   return '';
 }
@@ -17924,9 +17928,8 @@ async function personalCriarClienteDireto(){
 // visíveis de cara — muita informação pra uma lista só de escolher quem
 // você quer ver.
 function admStudentRow(u, contexto='admin'){
-  const emailSeguro=(u.email||'').replace(/'/g,"\\'");
-  return `<div class="st-row ${u.trainApproved?'ok':'pend'}" onclick="admAbrirDetalheCliente('${emailSeguro}','${contexto}')">
-    <div class="st-av" style="width:36px;height:36px;font-size:15px;background:linear-gradient(135deg,${u.avatar?.color||'#E10600'},#600)">${u.name?escHtml(u.name[0].toUpperCase()):'?'}</div>
+  return `<div class="st-row ${u.trainApproved?'ok':'pend'}" onclick="admAbrirDetalheCliente('${escJs(u.email)}','${escJs(contexto)}')">
+    <div class="st-av" style="width:36px;height:36px;font-size:15px;background:linear-gradient(135deg,${escCor(u.avatar?.color)},#600)">${u.name?escHtml(String(u.name).charAt(0).toUpperCase()):'?'}</div>
     <div class="st-inf">
       <div class="st-nm">${escHtml(u.name)||'Sem nome'}</div>
       <div class="st-em">${escHtml(u.email)}</div>
@@ -17976,8 +17979,8 @@ function admStudentCard(u, compact=false, contexto='admin'){
 
   return `<div class="st-card ${u.trainApproved?'ok':'pend'}">
     <!-- Header -->
-    <div class="st-card-header" onclick="admAbrirFrequencia('${u.email}')" style="cursor:pointer" title="Toque pra ver a frequência de treino">
-      <div class="st-av" style="background:linear-gradient(135deg,${u.avatar?.color||'#E10600'},#600)">${u.name?escHtml(u.name[0].toUpperCase()):'?'}</div>
+    <div class="st-card-header" onclick="admAbrirFrequencia('${escJs(u.email)}')" style="cursor:pointer" title="Toque pra ver a frequência de treino">
+      <div class="st-av" style="background:linear-gradient(135deg,${escCor(u.avatar?.color)},#600)">${u.name?escHtml(String(u.name).charAt(0).toUpperCase()):'?'}</div>
       <div class="st-inf">
         <div class="st-nm">${escHtml(u.name)||'Sem nome'}</div>
         <div class="st-em">${escHtml(u.email)}</div>
@@ -17990,18 +17993,18 @@ function admStudentCard(u, compact=false, contexto='admin'){
     <div class="st-prog-bar"><div class="st-prog-fill" style="width:${xpPct}%"></div></div>
     <!-- Metrics -->
     <div class="st-metrics">
-      <div class="st-metric"><div class="st-mv" style="color:var(--r)">${u.stats?.treinos||0}</div><div class="st-ml">Treinos</div></div>
-      <div class="st-metric"><div class="st-mv" style="color:#3498db">${u.stats?.distancia||0}</div><div class="st-ml">km</div></div>
-      <div class="st-metric"><div class="st-mv" style="color:#f39c12">${u.level||1}</div><div class="st-ml">Nível</div></div>
-      <div class="st-metric"><div class="st-mv" style="color:${streakColor}">${u.streak||0}🔥</div><div class="st-ml">Streak</div></div>
-      <div class="st-metric"><div class="st-mv" style="color:#9b59b6">${ebookCount}</div><div class="st-ml">E-Books</div></div>
+      <div class="st-metric"><div class="st-mv" style="color:var(--r)">${escHtml(u.stats?.treinos||0)}</div><div class="st-ml">Treinos</div></div>
+      <div class="st-metric"><div class="st-mv" style="color:#3498db">${escHtml(u.stats?.distancia||0)}</div><div class="st-ml">km</div></div>
+      <div class="st-metric"><div class="st-mv" style="color:#f39c12">${escHtml(u.level||1)}</div><div class="st-ml">Nível</div></div>
+      <div class="st-metric"><div class="st-mv" style="color:${streakColor}">${escHtml(u.streak||0)}🔥</div><div class="st-ml">Streak</div></div>
+      <div class="st-metric"><div class="st-mv" style="color:#9b59b6">${escHtml(ebookCount)}</div><div class="st-ml">E-Books</div></div>
     </div>
     <!-- Anamnese quick info -->
     ${u.anamnese?`<div style="padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.04);display:flex;gap:8px;flex-wrap:wrap">
-      <div style="font-size:9px;color:var(--mu)">⚧ ${u.anamnese.sexo||'—'}</div>
-      <div style="font-size:9px;color:var(--mu)">⚖️ ${u.anamnese.peso||'—'}kg</div>
-      <div style="font-size:9px;color:var(--mu)">📏 ${u.anamnese.altura||'—'}cm</div>
-      <div style="font-size:9px;color:var(--mu)">🎯 Semana ${u.gymWeek||1}</div>
+      <div style="font-size:9px;color:var(--mu)">⚧ ${escHtml(u.anamnese.sexo||'—')}</div>
+      <div style="font-size:9px;color:var(--mu)">⚖️ ${escHtml(u.anamnese.peso||'—')}kg</div>
+      <div style="font-size:9px;color:var(--mu)">📏 ${escHtml(u.anamnese.altura||'—')}cm</div>
+      <div style="font-size:9px;color:var(--mu)">🎯 Semana ${escHtml(u.gymWeek||1)}</div>
       <div style="font-size:9px;color:var(--mu)">📅 ${lastSeen}</div>
     </div>`:''}
     <!-- Check-in de prontidão de hoje (sono/dor/disposição) -->
@@ -18015,12 +18018,12 @@ function admStudentCard(u, compact=false, contexto='admin'){
     <!-- Pedido de troca de treino — precisa da SUA aprovação, nunca troca sozinho -->
     ${u.solicitouTrocaTreino?`<div style="margin:0 14px 10px;padding:10px 12px;background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.45);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;animation:pulseTroca 1.8s ease-in-out infinite">
       <div style="font-size:11px;color:#f39c12;font-weight:800;line-height:1.4">🔄 Quer trocar o treino${u.solicitouTrocaTipo?' de '+(u.solicitouTrocaTipo==='run'?'corrida':'musculação'):''}${u.solicitouTrocaData?' · pedido em '+new Date(u.solicitouTrocaData).toLocaleDateString('pt-BR'):''}</div>
-      <button onclick="event.stopPropagation();admResolverTrocaTreino('${u.email}')" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Resolvido</button>
+      <button onclick="event.stopPropagation();admResolverTrocaTreino('${escJs(u.email)}')" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Resolvido</button>
     </div>`:''}
     <!-- Indicações — só aparece quando esse aluno deve uma (ou mais) consultoria -->
     ${indic.pendentes>0?`<div style="margin:0 14px 10px;padding:10px 12px;background:rgba(229,9,20,.1);border:1px solid rgba(229,9,20,.35);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px">
       <div style="font-size:11px;color:var(--r);font-weight:800;line-height:1.4">🎁 ${indic.confirmados} indicações confirmadas — deve ${indic.pendentes} mês${indic.pendentes>1?'es':''} de consultoria de musculação</div>
-      <button onclick="event.stopPropagation();admMarcarConsultoriaEntregue('${u.email}')" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Marcar 1 mês entregue</button>
+      <button onclick="event.stopPropagation();admMarcarConsultoriaEntregue('${escJs(u.email)}')" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);color:#2ecc71;border-radius:6px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Marcar 1 mês entregue</button>
     </div>`:''}
     <!-- Categorias -->
     <div class="st-cat-tabs">
@@ -18030,29 +18033,29 @@ function admStudentCard(u, compact=false, contexto='admin'){
     </div>
     <!-- Actions — agrupadas por categoria, só a categoria ativa fica visível -->
     <div class="st-actions" data-cat-group="treino">
-      <button class="st-btn edit" onclick="openEditSt('${u.email}')">✏️ Editar</button>
-      <button class="st-btn" onclick="admAtalhoProgressao('${u.email}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">📈 Progredir treino</button>
-      <button class="st-btn" onclick="admToggleModoLivre('${u.email}')" style="background:${u.modoLivre?'rgba(52,152,219,.18)':'rgba(255,255,255,.05)'};color:${u.modoLivre?'#3498db':'var(--t2)'};border:1px solid ${u.modoLivre?'rgba(52,152,219,.4)':'var(--b)'}" title="Com o treino livre, o aluno navega entre qualquer semana sem precisar completar as anteriores">${u.modoLivre?'🔓 Treino livre: ON':'🔒 Treino livre: OFF'}</button>
-      <button class="st-btn" onclick="ctAbrir('${u.email}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📋 Copiar treino</button>
-      ${contexto!=='personal'?`<button class="st-btn" onclick="openEditRun('${u.email}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">🏃 Editar corrida</button>
-      <button class="st-btn" onclick="openRunFeedback('${u.email}')" style="background:rgba(155,89,182,.12);color:#9b59b6;border:1px solid rgba(155,89,182,.3)">💬 Feedback corrida</button>
-      <button class="st-btn" onclick="openRunPacks('${u.email}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">🦵 Força pra corrida</button>`:''}
-      <button class="st-btn" onclick="abrirAvaliacoesAdmin('${u.email}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📊 Avaliações</button>
-      <button class="st-btn" onclick="admAbrirPacoteCliente('${u.email}')" style="background:rgba(229,9,20,.12);color:var(--r);border:1px solid rgba(229,9,20,.3)">📦 Pacote do Cliente</button>
+      <button class="st-btn edit" onclick="openEditSt('${escJs(u.email)}')">✏️ Editar</button>
+      <button class="st-btn" onclick="admAtalhoProgressao('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">📈 Progredir treino</button>
+      <button class="st-btn" onclick="admToggleModoLivre('${escJs(u.email)}')" style="background:${u.modoLivre?'rgba(52,152,219,.18)':'rgba(255,255,255,.05)'};color:${u.modoLivre?'#3498db':'var(--t2)'};border:1px solid ${u.modoLivre?'rgba(52,152,219,.4)':'var(--b)'}" title="Com o treino livre, o aluno navega entre qualquer semana sem precisar completar as anteriores">${u.modoLivre?'🔓 Treino livre: ON':'🔒 Treino livre: OFF'}</button>
+      <button class="st-btn" onclick="ctAbrir('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📋 Copiar treino</button>
+      ${contexto!=='personal'?`<button class="st-btn" onclick="openEditRun('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">🏃 Editar corrida</button>
+      <button class="st-btn" onclick="openRunFeedback('${escJs(u.email)}')" style="background:rgba(155,89,182,.12);color:#9b59b6;border:1px solid rgba(155,89,182,.3)">💬 Feedback corrida</button>
+      <button class="st-btn" onclick="openRunPacks('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">🦵 Força pra corrida</button>`:''}
+      <button class="st-btn" onclick="abrirAvaliacoesAdmin('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📊 Avaliações</button>
+      <button class="st-btn" onclick="admAbrirPacoteCliente('${escJs(u.email)}')" style="background:rgba(229,9,20,.12);color:var(--r);border:1px solid rgba(229,9,20,.3)">📦 Pacote do Cliente</button>
     </div>
     <div class="st-actions" data-cat-group="financeiro" style="display:none">
-      <button class="st-btn" onclick="abrirMarcarPago('${u.email}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">💳 Marcar como pago</button>
-      <button class="st-btn ebook" onclick="openEbooksAdmin('${u.email}')">📚 E-Books</button>
+      <button class="st-btn" onclick="abrirMarcarPago('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">💳 Marcar como pago</button>
+      <button class="st-btn ebook" onclick="openEbooksAdmin('${escJs(u.email)}')">📚 E-Books</button>
     </div>
     <div class="st-actions" data-cat-group="conta" style="display:none">
-      ${!u.trainApproved?`<button class="st-btn approve" onclick="admApprove('${u.email}')">✅ Liberar</button>`:''}
-      ${u.trainApproved?`<button class="st-btn revoke" onclick="admRevoke('${u.email}')">🚫 Revogar</button>`:''}
-      <button class="st-btn" onclick="admResetSenha('${u.email}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">🔑 Redefinir senha</button>
-      <button class="st-btn anam" onclick="openAnam('${u.email}')">📋 Anamnese</button>
+      ${!u.trainApproved?`<button class="st-btn approve" onclick="admApprove('${escJs(u.email)}')">✅ Liberar</button>`:''}
+      ${u.trainApproved?`<button class="st-btn revoke" onclick="admRevoke('${escJs(u.email)}')">🚫 Revogar</button>`:''}
+      <button class="st-btn" onclick="admResetSenha('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">🔑 Redefinir senha</button>
+      <button class="st-btn anam" onclick="openAnam('${escJs(u.email)}')">📋 Anamnese</button>
       ${admBotaoPersonal(u)}
-      <button class="st-btn del" onclick="admDel('${u.email}')">🗑️ Excluir aluno</button>
+      <button class="st-btn del" onclick="admDel('${escJs(u.email)}')">🗑️ Excluir aluno</button>
     </div>
-    <div style="padding:8px 14px 0;font-size:10px;color:var(--mu)">${admStatusAssinaturaTxt(u)}</div>
+    <div style="padding:8px 14px 0;font-size:10px;color:var(--mu)">${escHtml(admStatusAssinaturaTxt(u))}</div>
   </div>`;
 }
 
@@ -18208,15 +18211,15 @@ async function admDel(e){
 let bankF='';let muscF='';
 function renderBank(){
   const muscles=[...new Set(EXERCISE_BANK.map(e=>e.muscle))].sort();
-  document.getElementById('muscle-filters').innerHTML=`<button onclick="muscF='';renderBank()" style="padding:5px 10px;border-radius:4px;border:none;background:${!muscF?'var(--r)':'rgba(255,255,255,.05)'};color:${!muscF?'#fff':'var(--mu)'};font-size:10px;font-weight:700;cursor:pointer" data-i18n="ui.32630ca913">Todos</button>`+muscles.map(m=>`<button onclick="muscF='${m}';renderBank()" style="padding:5px 10px;border-radius:4px;border:none;background:${muscF===m?'var(--r)':'rgba(255,255,255,.05)'};color:${muscF===m?'#fff':'var(--mu)'};font-size:10px;font-weight:700;cursor:pointer">${m}</button>`).join('');
+  document.getElementById('muscle-filters').innerHTML=`<button onclick="muscF='';renderBank()" style="padding:5px 10px;border-radius:4px;border:none;background:${!muscF?'var(--r)':'rgba(255,255,255,.05)'};color:${!muscF?'#fff':'var(--mu)'};font-size:10px;font-weight:700;cursor:pointer" data-i18n="ui.32630ca913">Todos</button>`+muscles.map(m=>`<button onclick="muscF='${escJs(m)}';renderBank()" style="padding:5px 10px;border-radius:4px;border:none;background:${muscF===m?'var(--r)':'rgba(255,255,255,.05)'};color:${muscF===m?'#fff':'var(--mu)'};font-size:10px;font-weight:700;cursor:pointer">${m}</button>`).join('');
   const filt=EXERCISE_BANK.filter(e=>(!bankF||e.name.toLowerCase().includes(bankF.toLowerCase()))&&(!muscF||e.muscle===muscF));
-  document.getElementById('exercise-bank-list').innerHTML=filt.map(e=>`<div style="background:var(--s);border:1px solid var(--b);border-radius:8px;padding:12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div style="width:36px;height:36px;border-radius:6px;background:rgba(225,6,0,.1);display:flex;align-items:center;justify-content:center;font-size:18px">${e.emoji||'🏋️'}</div><div style="flex:1"><div style="font-size:13px;font-weight:800">${exNome(e)}</div><div style="font-size:10px;color:var(--mu)">${e.muscle} · ${e.equipment}</div></div><div style="display:flex;gap:5px"><button class="btn-sm" onclick="gvAbrirParaExercicio('${e.id}')" title="Foto ou vídeo de demonstração" style="background:var(--s2);border:1px solid var(--b2);border-radius:6px;color:#fff">📷</button><button class="btn-sm btn-ed" onclick="openAddEx('${e.id}')">✏️</button><button class="btn-sm btn-dl" onclick="delEx('${e.id}')">🗑️</button></div></div><div style="font-size:10px;color:var(--t2);background:rgba(255,255,255,.03);border-radius:6px;padding:6px 8px">💡 ${exObs(e)}</div></div>`).join('');
+  document.getElementById('exercise-bank-list').innerHTML=filt.map(e=>`<div style="background:var(--s);border:1px solid var(--b);border-radius:8px;padding:12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div style="width:36px;height:36px;border-radius:6px;background:rgba(225,6,0,.1);display:flex;align-items:center;justify-content:center;font-size:18px">${e.emoji||'🏋️'}</div><div style="flex:1"><div style="font-size:13px;font-weight:800">${exNome(e)}</div><div style="font-size:10px;color:var(--mu)">${e.muscle} · ${e.equipment}</div></div><div style="display:flex;gap:5px"><button class="btn-sm" onclick="gvAbrirParaExercicio('${escJs(e.id)}')" title="Foto ou vídeo de demonstração" style="background:var(--s2);border:1px solid var(--b2);border-radius:6px;color:#fff">📷</button><button class="btn-sm btn-ed" onclick="openAddEx('${escJs(e.id)}')">✏️</button><button class="btn-sm btn-dl" onclick="delEx('${escJs(e.id)}')">🗑️</button></div></div><div style="font-size:10px;color:var(--t2);background:rgba(255,255,255,.03);border-radius:6px;padding:6px 8px">💡 ${exObs(e)}</div></div>`).join('');
 }
 function filterBank(){bankF=document.getElementById('bank-search').value;renderBank();}
 function openAddEx(id=null){
   const ex=id?EXERCISE_BANK.find(e=>e.id===id):{id:'ex_'+Date.now(),name:'',muscle:'',equipment:'',emoji:'🏋️',obs:'',dica:''};
   document.getElementById('modal-ex-title').textContent=id?'✏️ Editar':'➕ Novo Exercício';
-  document.getElementById('modal-ex-content').innerHTML=`<div class="fg"><label class="fl">Nome</label><input class="fi" id="ex-name" value="${ex.name}" placeholder="Ex: Supino Plano"/></div><div class="fr"><div class="fg"><label class="fl">Músculo</label><input class="fi" id="ex-muscle" value="${ex.muscle}" placeholder="Peito"/></div><div class="fg"><label class="fl">Equipamento</label><input class="fi" id="ex-equip" value="${ex.equipment}" placeholder="Barra"/></div></div><div class="fr"><div class="fg"><label class="fl">Emoji</label><input class="fi" id="ex-emoji" value="${ex.emoji||'🏋️'}" placeholder="🏋️"/></div></div><div class="fg"><label class="fl">Dica de execução (técnica)</label><textarea class="fi" id="ex-obs" placeholder="Descreva...">${ex.obs}</textarea></div><div class="fg"><label class="fl">💬 Dica do treinador <span style="font-weight:400;color:var(--mu)">(opcional — aparece na ficha do exercício como sua fala pessoal)</span></label><textarea class="fi" id="ex-dica" placeholder="Ex: Cuidado pra não deixar o cotovelo passar do ombro...">${ex.dica||''}</textarea></div><button class="btn-p" onclick="saveEx('${ex.id}')">💾 Salvar</button>`;
+  document.getElementById('modal-ex-content').innerHTML=`<div class="fg"><label class="fl">Nome</label><input class="fi" id="ex-name" value="${ex.name}" placeholder="Ex: Supino Plano"/></div><div class="fr"><div class="fg"><label class="fl">Músculo</label><input class="fi" id="ex-muscle" value="${ex.muscle}" placeholder="Peito"/></div><div class="fg"><label class="fl">Equipamento</label><input class="fi" id="ex-equip" value="${ex.equipment}" placeholder="Barra"/></div></div><div class="fr"><div class="fg"><label class="fl">Emoji</label><input class="fi" id="ex-emoji" value="${ex.emoji||'🏋️'}" placeholder="🏋️"/></div></div><div class="fg"><label class="fl">Dica de execução (técnica)</label><textarea class="fi" id="ex-obs" placeholder="Descreva...">${ex.obs}</textarea></div><div class="fg"><label class="fl">💬 Dica do treinador <span style="font-weight:400;color:var(--mu)">(opcional — aparece na ficha do exercício como sua fala pessoal)</span></label><textarea class="fi" id="ex-dica" placeholder="Ex: Cuidado pra não deixar o cotovelo passar do ombro...">${ex.dica||''}</textarea></div><button class="btn-p" onclick="saveEx('${escJs(ex.id)}')">💾 Salvar</button>`;
   abrirModal('modal-adm-ex');
 }
 // Exercícios novos (ou que já vieram de fora da lista fixa) ficam salvos no
@@ -18272,12 +18275,12 @@ function admSeletorSemanaLiberada(tipo,u,plano){
   if(!semanas.length) return '';
   const opcoes = semanas.map(w=>{
     const n = parseInt(w.replace(/\D/g,''))||0;
-    return `<option value="${n}" ${n===atual?'selected':''}>${w}</option>`;
+    return `<option value="${n}" ${n===atual?'selected':''}>${escHtml(w)}</option>`;
   }).join('');
   return `<div style="display:flex;align-items:center;gap:8px;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;margin-bottom:10px">
     <span style="font-size:11px;color:var(--t2);white-space:nowrap">🔓 Semana liberada:</span>
     <select id="sel-semana-liberada-${tipo}" style="flex:1;background:var(--bg,#0d0d0d);border:1px solid var(--b);border-radius:6px;padding:6px 8px;color:#fff;font-size:12px">${opcoes}</select>
-    <button onclick="admLiberarSemana('${tipo}')" style="background:var(--r);border:none;border-radius:6px;padding:7px 12px;color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">Liberar</button>
+    <button onclick="admLiberarSemana('${escJs(tipo)}')" style="background:var(--r);border:none;border-radius:6px;padding:7px 12px;color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">Liberar</button>
   </div>`;
 }
 async function admLiberarSemana(tipo){
@@ -18319,10 +18322,10 @@ function openEditSt(email, semanaInicial){
         </select>
         <button onclick="const s=document.getElementById('pack-novo-dia-sel'); if(s.value){admAplicarPack(s.value); s.value='';} else { fqToast('Escolha um pacote na lista primeiro.','warn'); }" style="background:var(--r);border:none;border-radius:8px;padding:9px 16px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">+ Add</button>
       </div>
-      <div class="wsel" id="egw-tabs">${Object.keys(GP).map(w=>`<div class="wsb ${w===editGW?'active':''}" onclick="selEGW('${w}',this)">${w}</div>`).join('')}</div><div id="egw-content"></div></div>
+      <div class="wsel" id="egw-tabs">${Object.keys(GP).map(w=>`<div class="wsb ${w===editGW?'active':''}" onclick="selEGW('${escJs(w)}',this)">${escHtml(w)}</div>`).join('')}</div><div id="egw-content"></div></div>
     <div class="ed-sec"><div class="ed-stt">🏃 Corrida</div>
       ${admSeletorSemanaLiberada('run',u,RP)}
-      <div class="wsel" id="erw-tabs">${Object.keys(RP).map(w=>`<div class="wsb ${w===editRW?'active':''}" onclick="selERW('${w}',this)">${w}</div>`).join('')}</div><div id="erw-content"></div></div>`;
+      <div class="wsel" id="erw-tabs">${Object.keys(RP).map(w=>`<div class="wsb ${w===editRW?'active':''}" onclick="selERW('${escJs(w)}',this)">${escHtml(w)}</div>`).join('')}</div><div id="erw-content"></div></div>`;
   abrirModal('modal-student');
   renderEGW(editGW,u);renderERW(editRW,u);
 }
@@ -18359,14 +18362,14 @@ function ctAbrir(email){
   if(!u || !u.aiPlan?.gym || !Object.keys(u.aiPlan.gym).length){ fqToast('Esse aluno ainda não tem plano de treino pra copiar.','warn'); return; }
   CT_ORIGEM_EMAIL=email; CT_DESTINO_EMAIL=null;
 
-  document.getElementById('ct-origem-label').innerHTML=`Copiando o treino de <b>${u.name||u.email}</b>`;
+  document.getElementById('ct-origem-label').innerHTML=`Copiando o treino de <b>${escHtml(u.name||u.email)}</b>`;
 
   const semanasComConteudo=Object.keys(u.aiPlan.gym)
     .filter(w=>Object.values(u.aiPlan.gym[w]?.days||{}).some(lista=>Array.isArray(lista)&&lista.length>0))
     .sort((a,b)=>(parseInt(a.replace(/\D/g,''))||0)-(parseInt(b.replace(/\D/g,''))||0));
   const semOrigemSel=document.getElementById('ct-semana-origem');
   semOrigemSel.innerHTML = semanasComConteudo.length
-    ? semanasComConteudo.map(w=>`<option value="${w}">${w}</option>`).join('')
+    ? semanasComConteudo.map(w=>`<option value="${escHtml(w)}">${escHtml(w)}</option>`).join('')
     : '<option value="">— nenhuma semana com exercícios —</option>';
 
   document.getElementById('ct-busca-aluno').value='';
@@ -18385,8 +18388,8 @@ function ctFiltrarAlunos(termo){
     : todos;
   const lista=document.getElementById('ct-lista-alunos');
   lista.innerHTML = filtrados.slice(0,30).map(a=>`
-    <div onclick="ctEscolherDestino('${a.email}')" style="padding:9px 10px;border-bottom:1px solid var(--b);cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;${a.email===CT_DESTINO_EMAIL?'background:rgba(46,204,113,.12)':''}">
-      <span>${a.name||a.email}</span>
+    <div onclick="ctEscolherDestino('${escJs(a.email)}')" style="padding:9px 10px;border-bottom:1px solid var(--b);cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;${a.email===CT_DESTINO_EMAIL?'background:rgba(46,204,113,.12)':''}">
+      <span>${escHtml(a.name||a.email)}</span>
       ${a.email===CT_DESTINO_EMAIL?'<span style="color:#2ecc71;font-weight:800">✓</span>':''}
     </div>`).join('') || `<div style="padding:12px;text-align:center;color:var(--mu);font-size:11.5px">Nenhum aluno encontrado.</div>`;
 }
@@ -18481,9 +18484,9 @@ function egwThumbGif(exId,u){
   const info = mfInfo(u?.gifsPersonalizados?.[exId]) || mfInfo(GIFS_EXTRAS_CACHE[exId]);
   const url = info ? info.url : (EXERCICIOS_COM_GIF.has(exId)?(GIF_SEARCH_PATHS[0]+exId+'.gif'):null);
   if(url){
-    return `<img src="${url}" onclick="admEditarGifExercicio('${exId}')" onerror="this.replaceWith(Object.assign(document.createElement('button'),{innerHTML:'📷',onclick:()=>admEditarGifExercicio('${exId}')}))" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;cursor:pointer;background:#000;border:1px solid var(--b)" title="Toque pra ver ou trocar o gif"/>`;
+    return `<img src="${escUrl(url)}" onclick="admEditarGifExercicio('${escJs(exId)}')" onerror="this.replaceWith(Object.assign(document.createElement('button'),{innerHTML:'📷',onclick:()=>admEditarGifExercicio('${escJs(exId)}')}))" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;cursor:pointer;background:#000;border:1px solid var(--b)" title="Toque pra ver ou trocar o gif"/>`;
   }
-  return `<button type="button" onclick="admEditarGifExercicio('${exId}')" style="width:34px;height:34px;border-radius:7px;background:var(--s2);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:13px;color:var(--mu)" title="Sem demonstração — toque pra gravar">📷</button>`;
+  return `<button type="button" onclick="admEditarGifExercicio('${escJs(exId)}')" style="width:34px;height:34px;border-radius:7px;background:var(--s2);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:13px;color:var(--mu)" title="Sem demonstração — toque pra gravar">📷</button>`;
 }
 function admEditarGifExercicio(exId){
   const u = admGetAluno(editEmail);
@@ -18547,21 +18550,21 @@ function admGravarNovoGifExercicio(){
 function renderEGW(w,u){
   ensureAP(u);if(!u.aiPlan.gym[w])u.aiPlan.gym[w]=JSON.parse(JSON.stringify(DG[w]||{fase:'Nova fase',days:{'Treino A':[]}}));
   const prog=u.aiPlan.gym[w];
-  let h=`<div class="fg"><label class="fl">Fase</label><input class="mi" style="font-size:13px;padding:8px;width:100%;margin-bottom:8px" id="ef" value="${prog.fase||''}"/></div>`;
+  let h=`<div class="fg"><label class="fl">Fase</label><input class="mi" style="font-size:13px;padding:8px;width:100%;margin-bottom:8px" id="ef" value="${escHtml(prog.fase||'')}"/></div>`;
   const nomesDias=Object.keys(prog.days);
   nomesDias.forEach((day,dayIdx)=>{
     h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:10px 0 5px;flex-wrap:wrap">
       <div style="font-size:11px;font-weight:800;color:var(--r);display:flex;align-items:center;gap:5px">
-        <span>${day}</span>
-        <button onclick="renomearDiaEGW('${w}','${day}')" style="background:none;border:none;color:var(--mu);font-size:12px;cursor:pointer;padding:2px 4px;line-height:1" title="Renomear este dia">✏️</button>
-        ${nomesDias.length>1?`<button onclick="removerDiaEGW('${w}','${day}')" style="background:none;border:none;color:var(--mu);font-size:12px;cursor:pointer;padding:2px 4px;line-height:1" title="Excluir este dia inteiro">🗑️</button>`:''}
+        <span>${escHtml(day)}</span>
+        <button onclick="renomearDiaEGW('${escJs(w)}','${escJs(day)}')" style="background:none;border:none;color:var(--mu);font-size:12px;cursor:pointer;padding:2px 4px;line-height:1" title="Renomear este dia">✏️</button>
+        ${nomesDias.length>1?`<button onclick="removerDiaEGW('${escJs(w)}','${escJs(day)}')" style="background:none;border:none;color:var(--mu);font-size:12px;cursor:pointer;padding:2px 4px;line-height:1" title="Excluir este dia inteiro">🗑️</button>`:''}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <select onchange="if(this.value){admAplicarPackNoDia('${w}','${day}',this.value);this.value='';}" style="font-size:9.5px;padding:4px 6px;border-radius:6px;background:var(--s2);color:#fff;border:1px solid var(--b);max-width:150px">
+        <select onchange="if(this.value){admAplicarPackNoDia('${escJs(w)}','${escJs(day)}',this.value);this.value='';}" style="font-size:9.5px;padding:4px 6px;border-radius:6px;background:var(--s2);color:#fff;border:1px solid var(--b);max-width:150px">
           <option value="">📦 Usar pronto...</option>
           ${renderPackOptions()}
         </select>
-        <button onclick="limparTreinoDia('${w}','${day}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);border-radius:6px;padding:4px 9px;color:var(--r);font-size:9.5px;font-weight:700;cursor:pointer">🗑️ Limpar</button>
+        <button onclick="limparTreinoDia('${escJs(w)}','${escJs(day)}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);border-radius:6px;padding:4px 9px;color:var(--r);font-size:9.5px;font-weight:700;cursor:pointer">🗑️ Limpar</button>
       </div>
     </div>`;
     if(prog.days[day].length===0){
@@ -18586,31 +18589,31 @@ function renderEGW(w,u){
       <div class="egw-drag-handle" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:20px;height:24px;color:var(--mu);font-size:14px;cursor:grab;letter-spacing:-1px" title="Segure e arraste pra reordenar">⠿</div>
       <div style="background:var(--r);color:#fff;border-radius:5px;min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:900;flex-shrink:0">${ei+1}</div>
       ${egwThumbGif(ed.id,u)}
-      <div style="font-size:12px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nomeExibido}${u.nomesPersonalizados?.[ed.id]?' 👤':''}${ed.comboId?' 🔗':''}</div>
-      <button onclick="admAbrirRenomearEx('${ed.id}')" title="Renomear exercício" style="background:rgba(255,255,255,.05);border:1px solid var(--b);border-radius:4px;padding:2px 7px;color:var(--t2);font-size:9px;cursor:pointer;flex-shrink:0">✏️</button>
-      <button onclick="remSEx('${w}','${day}',${ei})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer;flex-shrink:0">✕</button></div>
-      <div class="exer-g"><div><div class="ml2">Exercício</div><button type="button" onclick="abrirBuscaExercicio('${w}','${day}',${ei})" style="width:100%;text-align:left;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${nomeExibido}${(u.exerciciosCustom||[]).some(c=>c.id===ed.id)?' 🎬':''} ▾</button></div><div><div class="ml2">Séries</div><input class="mi" type="number" data-day="${day}" data-idx="${ei}" data-field="sets" value="${ed.sets}"/></div><div><div class="ml2">Reps</div><input class="mi" data-day="${day}" data-idx="${ei}" data-field="reps" value="${ed.reps}"/></div></div>
-      <div class="exer-g"><div><div class="ml2">Carga</div><input class="mi" data-day="${day}" data-idx="${ei}" data-field="load" value="${ed.load||''}"/></div><div><div class="ml2">Descanso(s)</div><input class="mi" type="number" data-day="${day}" data-idx="${ei}" data-field="rest" value="${ed.rest||60}"/></div></div>
+      <div style="font-size:12px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(nomeExibido)}${u.nomesPersonalizados?.[ed.id]?' 👤':''}${ed.comboId?' 🔗':''}</div>
+      <button onclick="admAbrirRenomearEx('${escJs(ed.id)}')" title="Renomear exercício" style="background:rgba(255,255,255,.05);border:1px solid var(--b);border-radius:4px;padding:2px 7px;color:var(--t2);font-size:9px;cursor:pointer;flex-shrink:0">✏️</button>
+      <button onclick="remSEx('${escJs(w)}','${escJs(day)}',${ei})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer;flex-shrink:0">✕</button></div>
+      <div class="exer-g"><div><div class="ml2">Exercício</div><button type="button" onclick="abrirBuscaExercicio('${escJs(w)}','${escJs(day)}',${ei})" style="width:100%;text-align:left;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:8px 10px;color:#fff;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(nomeExibido)}${(u.exerciciosCustom||[]).some(c=>c.id===ed.id)?' 🎬':''} ▾</button></div><div><div class="ml2">Séries</div><input class="mi" type="number" data-day="${escHtml(day)}" data-idx="${ei}" data-field="sets" value="${escHtml(ed.sets)}"/></div><div><div class="ml2">Reps</div><input class="mi" data-day="${escHtml(day)}" data-idx="${ei}" data-field="reps" value="${escHtml(ed.reps)}"/></div></div>
+      <div class="exer-g"><div><div class="ml2">Carga</div><input class="mi" data-day="${escHtml(day)}" data-idx="${ei}" data-field="load" value="${escHtml(ed.load||'')}"/></div><div><div class="ml2">Descanso(s)</div><input class="mi" type="number" data-day="${escHtml(day)}" data-idx="${ei}" data-field="rest" value="${escHtml(ed.rest||60)}"/></div></div>
       ${admSeletorTecnica(w,day,ei,ed)}
       ${admSeletorCombo(w,day,ei,ed,prog.days[day],u)}</div>`;
       if(combTopo) h+=`<div style="text-align:center;font-size:9.5px;font-weight:800;color:#5dade2;background:rgba(52,152,219,.1);border-left:1px solid rgba(52,152,219,.4);border-right:1px solid rgba(52,152,219,.4);padding:3px 0;letter-spacing:.3px">🔗 BI-SET — sem descanso entre os dois</div>`;
     });
     h+=`</div>`;
     if(prog.days[day].length>1) h+=`<div style="text-align:center;font-size:10px;color:var(--mu);margin:2px 0 10px">Segure num exercício pra arrastar e reordenar</div>`;
-    h+=`<button class="btn-addex" onclick="abrirBuscaExercicio('${w}','${day}',null)">+ Exercício em ${day}</button>`;
-    h+=`<button class="btn-addex" onclick="abrirDitadoExercicios('${w}','${day}')" style="border-color:rgba(46,204,113,.3);color:#2ecc71;margin-top:6px">🎤 Falar exercícios em ${day}</button>`;
+    h+=`<button class="btn-addex" onclick="abrirBuscaExercicio('${escJs(w)}','${escJs(day)}',null)">+ Exercício em ${escHtml(day)}</button>`;
+    h+=`<button class="btn-addex" onclick="abrirDitadoExercicios('${escJs(w)}','${escJs(day)}')" style="border-color:rgba(46,204,113,.3);color:#2ecc71;margin-top:6px">🎤 Falar exercícios em ${escHtml(day)}</button>`;
   });
-  h+=`<button class="btn-addex" onclick="novoDiaEGW('${w}')" style="border-color:rgba(52,152,219,.3);color:#3498db;margin-top:4px">+ Novo dia em branco</button>`;
+  h+=`<button class="btn-addex" onclick="novoDiaEGW('${escJs(w)}')" style="border-color:rgba(52,152,219,.3);color:#3498db;margin-top:4px">+ Novo dia em branco</button>`;
   h+=`<div style="margin-top:10px;padding:10px 12px;background:var(--s2);border:1px solid var(--b);border-radius:8px">
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="font-size:15px">🔒</span><b style="font-size:12px">Manter volume constante pra ${u.name||'esse aluno'}</b></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="font-size:15px">🔒</span><b style="font-size:12px">Manter volume constante pra ${escHtml(u.name||'esse aluno')}</b></div>
     <div style="color:var(--mu);font-size:10.5px;margin-bottom:8px">Escolha a partir de qual semana as séries/reps devem parar de aumentar ao progredir. Antes dela, progride normal.</div>
     <select id="sel-manter-volume" class="mi" onchange="admDefinirManterVolumeDesde(this.value)" style="padding:9px 10px;font-size:12px;font-weight:700;cursor:pointer">
       <option value="">— Progressão normal (sem travar) —</option>
-      ${Object.keys(u.aiPlan.gym).sort((a,b)=>(parseInt(a.replace(/\D/g,''))||0)-(parseInt(b.replace(/\D/g,''))||0)).map(wk=>`<option value="${wk}" ${u.manterVolumeDesde===wk?'selected':''}>A partir de ${wk}</option>`).join('')}
+      ${Object.keys(u.aiPlan.gym).sort((a,b)=>(parseInt(a.replace(/\D/g,''))||0)-(parseInt(b.replace(/\D/g,''))||0)).map(wk=>`<option value="${escHtml(wk)}" ${u.manterVolumeDesde===wk?'selected':''}>A partir de ${escHtml(wk)}</option>`).join('')}
     </select>
   </div>`;
-  h+=`<button class="btn-addex" onclick="admAplicarProgressaoSemanas('${w}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir estes exercícios pras próximas semanas</button>`;
-  h+=`<button class="btn-savewk" onclick="saveEGW('${w}')">💾 Salvar semana</button>`;
+  h+=`<button class="btn-addex" onclick="admAplicarProgressaoSemanas('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir estes exercícios pras próximas semanas</button>`;
+  h+=`<button class="btn-savewk" onclick="saveEGW('${escJs(w)}')">💾 Salvar semana</button>`;
   document.getElementById('egw-content').innerHTML=h;
   // (re)liga o arrastar-pra-reordenar em cada dia — cada um tem seu próprio
   // container, então arrastar não mistura exercícios de dias diferentes.
@@ -18654,12 +18657,12 @@ function admSeletorTecnica(w,day,ei,ed){
   return `<div style="margin-top:7px;padding:8px 9px;border-radius:8px;${ativo?'background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.3)':'background:var(--s2);border:1px solid var(--b)'}">
     <div style="display:flex;align-items:center;gap:7px">
       <span style="font-size:10.5px;color:${ativo?'#2ecc71':'var(--mu)'};white-space:nowrap;font-weight:700">${ativo?'⚡ Técnica':'🎯 Técnica'}</span>
-      <select onchange="admDefinirTecnica('${w}','${day}',${ei},this.value)" style="flex:1;background:var(--bg,#0d0d0d);border:1px solid var(--b);border-radius:6px;padding:5px 7px;color:#fff;font-size:11px">
+      <select onchange="admDefinirTecnica('${escJs(w)}','${escJs(day)}',${ei},this.value)" style="flex:1;background:var(--bg,#0d0d0d);border:1px solid var(--b);border-radius:6px;padding:5px 7px;color:#fff;font-size:11px">
         <option value="">Nenhuma</option>
         ${opcoes}
       </select>
     </div>
-    ${ativo?`<div style="font-size:10px;color:#4ade80;margin-top:6px;line-height:1.5">${ed.tecnicaObs}</div>`:''}
+    ${ativo?`<div style="font-size:10px;color:#4ade80;margin-top:6px;line-height:1.5">${escHtml(ed.tecnicaObs)}</div>`:''}
   </div>`;
 }
 async function admDefinirTecnica(w,day,ei,idxStr){
@@ -18693,18 +18696,18 @@ function admSeletorCombo(w,day,ei,ed,lista,u){
   const opcoes = lista.map((e,j)=>{
     if(j===ei) return '';
     const exx=getExById(e.id,u);
-    return `<option value="${j}" ${parceiroIdx===j?'selected':''}>${exx?exx.name:e.id}</option>`;
+    return `<option value="${j}" ${parceiroIdx===j?'selected':''}>${escHtml(exx?exx.name:e.id)}</option>`;
   }).join('');
   const nomeParceiro = parceiroIdx>=0 ? (getExById(lista[parceiroIdx].id,u)?.name || lista[parceiroIdx].id) : '';
   return `<div style="margin-top:7px;padding:8px 9px;border-radius:8px;${ativo?'background:rgba(52,152,219,.08);border:1px solid rgba(52,152,219,.3)':'background:var(--s2);border:1px solid var(--b)'}">
     <div style="display:flex;align-items:center;gap:7px">
       <span style="font-size:10.5px;color:${ativo?'#3498db':'var(--mu)'};white-space:nowrap;font-weight:700">🔗 Bi-set</span>
-      <select onchange="admDefinirCombo('${w}','${day}',${ei},this.value)" style="flex:1;background:var(--bg,#0d0d0d);border:1px solid var(--b);border-radius:6px;padding:5px 7px;color:#fff;font-size:11px">
+      <select onchange="admDefinirCombo('${escJs(w)}','${escJs(day)}',${ei},this.value)" style="flex:1;background:var(--bg,#0d0d0d);border:1px solid var(--b);border-radius:6px;padding:5px 7px;color:#fff;font-size:11px">
         <option value="">Nenhum (exercício solo)</option>
         ${opcoes}
       </select>
     </div>
-    ${ativo&&parceiroIdx>=0?`<div style="font-size:10px;color:#5dade2;margin-top:6px;line-height:1.5">Combinado com "${nomeParceiro}" — ficam um embaixo do outro na lista; o aluno faz os dois em sequência, sem descansar entre eles.</div>`:''}
+    ${ativo&&parceiroIdx>=0?`<div style="font-size:10px;color:#5dade2;margin-top:6px;line-height:1.5">Combinado com "${escHtml(nomeParceiro)}" — ficam um embaixo do outro na lista; o aluno faz os dois em sequência, sem descansar entre eles.</div>`:''}
   </div>`;
 }
 function admDefinirCombo(w,day,ei,valStr){
@@ -19219,13 +19222,13 @@ async function renomearDiaEGW(w, day){
 function renderERW(w,u){
   ensureAP(u);if(!u.aiPlan.run[w])u.aiPlan.run[w]=JSON.parse(JSON.stringify(DR[w]||{meta:'Nova semana',sessions:[]}));
   const prog=u.aiPlan.run[w];
-  let h=`<div class="fg"><label class="fl">Meta</label><input class="mi" style="font-size:13px;padding:8px;width:100%;margin-bottom:8px" id="erf" value="${prog.meta||''}"/></div>`;
+  let h=`<div class="fg"><label class="fl">Meta</label><input class="mi" style="font-size:13px;padding:8px;width:100%;margin-bottom:8px" id="erf" value="${escHtml(prog.meta||'')}"/></div>`;
   prog.sessions.forEach((s,si)=>{
-    h+=`<div class="exer"><div class="exer-t"><div style="font-size:12px;font-weight:700">${s.day} – ${s.type}</div><button onclick="remSRun('${w}',${si})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer;">✕</button></div>
-    <div class="exer-g"><div><div class="ml2">Dia</div><input class="mi" data-si="${si}" data-field="day" value="${s.day}"/></div><div><div class="ml2">Tipo</div><input class="mi" data-si="${si}" data-field="type" value="${s.type}"/></div><div><div class="ml2">Distância</div><input class="mi" data-si="${si}" data-field="dist" value="${s.dist}"/></div></div>
-    <div class="exer-g"><div><div class="ml2">Pace</div><input class="mi" data-si="${si}" data-field="pace" value="${s.pace||''}"/></div><div><div class="ml2">Duração</div><input class="mi" data-si="${si}" data-field="dur" value="${s.dur||''}"/></div><div><div class="ml2">Dica</div><input class="mi" data-si="${si}" data-field="tip" value="${s.tip||''}"/></div></div></div>`;
+    h+=`<div class="exer"><div class="exer-t"><div style="font-size:12px;font-weight:700">${escHtml(s.day)} – ${escHtml(s.type)}</div><button onclick="remSRun('${escJs(w)}',${si})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer;">✕</button></div>
+    <div class="exer-g"><div><div class="ml2">Dia</div><input class="mi" data-si="${si}" data-field="day" value="${escHtml(s.day)}"/></div><div><div class="ml2">Tipo</div><input class="mi" data-si="${si}" data-field="type" value="${escHtml(s.type)}"/></div><div><div class="ml2">Distância</div><input class="mi" data-si="${si}" data-field="dist" value="${escHtml(s.dist)}"/></div></div>
+    <div class="exer-g"><div><div class="ml2">Pace</div><input class="mi" data-si="${si}" data-field="pace" value="${escHtml(s.pace||'')}"/></div><div><div class="ml2">Duração</div><input class="mi" data-si="${si}" data-field="dur" value="${escHtml(s.dur||'')}"/></div><div><div class="ml2">Dica</div><input class="mi" data-si="${si}" data-field="tip" value="${escHtml(s.tip||'')}"/></div></div></div>`;
   });
-  h+=`<button class="btn-addex" onclick="addSRun('${w}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button><button class="btn-addex" onclick="admAplicarProgressaoCorrida('${w}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button><button class="btn-savewk" onclick="saveERW('${w}')" style="margin-top:8px">💾 Salvar corrida</button>`;
+  h+=`<button class="btn-addex" onclick="addSRun('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button><button class="btn-addex" onclick="admAplicarProgressaoCorrida('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button><button class="btn-savewk" onclick="saveERW('${escJs(w)}')" style="margin-top:8px">💾 Salvar corrida</button>`;
   document.getElementById('erw-content').innerHTML=h;
 }
 function saveEGW(w){const users=DB.get('fq_users')||{};const u=admGetAluno(editEmail);if(!u)return;users[editEmail]=u;ensureAP(u);const ef=document.getElementById('ef');if(ef)u.aiPlan.gym[w].fase=ef.value;document.querySelectorAll('#egw-content .mi[data-field],#egw-content select[data-field]').forEach(inp=>{const day=inp.dataset.day;const idx=parseInt(inp.dataset.idx);const field=inp.dataset.field;if(day&&!isNaN(idx)&&field&&u.aiPlan.gym[w].days[day]?.[idx]!==undefined)u.aiPlan.gym[w].days[day][idx][field]=['sets','rest'].includes(field)?parseInt(inp.value)||1:inp.value;});u.trainApproved=true;DB.set('fq_users',users);syncAlunoAdmin(u).catch(()=>{});fqToast(t('msg.c72391b3b3'),'ok');}
@@ -19578,7 +19581,7 @@ function openEditRun(email){
   document.getElementById('runed-title').textContent='🏃 Corrida — '+u.name;
   document.getElementById('runed-body').innerHTML=`
     <div style="font-size:10.5px;color:var(--mu);line-height:1.5;margin-bottom:10px">
-      Aluno está na <strong style="color:#fff">${'Semana '+(u.runWeek||1)}</strong>${u.anamneseCorrida&&u.anamneseCorrida.mc&&u.anamneseCorrida.mc.length?' · meta: '+escHtml(u.anamneseCorrida.mc.join(', ')):''}
+      Aluno está na <strong style="color:#fff">${escHtml('Semana '+(u.runWeek||1))}</strong>${u.anamneseCorrida&&u.anamneseCorrida.mc&&u.anamneseCorrida.mc.length?' · meta: '+escHtml(u.anamneseCorrida.mc.join(', ')):''}
     </div>
     <div class="wsel" id="runed-tabs"></div>
     <div id="runed-content"></div>`;
@@ -19589,7 +19592,7 @@ function openEditRun(email){
 
 function runEdRenderTabs(u){
   const el=document.getElementById('runed-tabs'); if(!el)return;
-  el.innerHTML=runEdSemanas(u).map(w=>`<div class="wsb ${w===runEdW?'active':''}" onclick="selRunEdW('${w}')">${w}</div>`).join('')
+  el.innerHTML=runEdSemanas(u).map(w=>`<div class="wsb ${w===runEdW?'active':''}" onclick="selRunEdW('${escJs(w)}')">${escHtml(w)}</div>`).join('')
     +`<div class="wsb" onclick="runEdAddSemana()" style="border-color:rgba(46,204,113,.35);color:#2ecc71">+ Semana</div>`;
 }
 
@@ -19644,7 +19647,7 @@ function renderRunEdW(w){
     h+=`<div class="exer">
       <div class="exer-t">
         <div style="font-size:12px;font-weight:700">${escHtml(sx.day||'—')} – ${escHtml(sx.type||'—')}</div>
-        <button onclick="runEdRemSes('${w}',${si})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer">✕</button>
+        <button onclick="runEdRemSes('${escJs(w)}',${si})" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:4px;padding:2px 7px;color:var(--r);font-size:9px;cursor:pointer">✕</button>
       </div>
       <div class="exer-g">
         <div><div class="ml2">Dia</div><input class="mi" data-si="${si}" data-field="day" value="${escHtml(sx.day||'')}"/></div>
@@ -19667,10 +19670,10 @@ function renderRunEdW(w){
     </div>`;
   });
 
-  h+=`<button class="btn-addex" onclick="runEdAddSes('${w}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button>
-    <button class="btn-addex" onclick="runEdAplicarProgressao('${w}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button>
-    <button class="btn-savewk" onclick="salvarRunEd('${w}')" style="margin-top:8px">💾 Salvar plano de corrida</button>
-    <button onclick="runEdRemSemana('${w}')" style="width:100%;margin-top:8px;background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:8px;padding:10px;font-size:11px;font-weight:700;cursor:pointer">🗑️ Excluir ${w}</button>`;
+  h+=`<button class="btn-addex" onclick="runEdAddSes('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button>
+    <button class="btn-addex" onclick="runEdAplicarProgressao('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button>
+    <button class="btn-savewk" onclick="salvarRunEd('${escJs(w)}')" style="margin-top:8px">💾 Salvar plano de corrida</button>
+    <button onclick="runEdRemSemana('${escJs(w)}')" style="width:100%;margin-top:8px;background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:8px;padding:10px;font-size:11px;font-weight:700;cursor:pointer">🗑️ Excluir ${escHtml(w)}</button>`;
 
   document.getElementById('runed-content').innerHTML=h;
 }
@@ -19811,7 +19814,7 @@ function openAnam(email){
   <div style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:11px;color:#ff8888">
     <strong>⚠️ ALERTAS DE LESÃO:</strong><br>
     Joelho: ${a.temJoelho?'🔴 SIM':'✅ Não'} | Lombar: ${a.temLombar?'🔴 SIM':'✅ Não'} | Ombro: ${a.temOmbro?'🔴 SIM':'✅ Não'}<br>
-    Dor: ${a.dorInt||'Sem dor'} | ${a.lesaoDet||'Sem detalhes'}
+    Dor: ${escHtml(a.dorInt||'Sem dor')} | ${escHtml(a.lesaoDet||'Sem detalhes')}
   </div>
   <div class="an-vw">${row('Nome',u.name)}${row('E-mail',u.email)}${row('Nascimento',a.nasc)}${row('Sexo',a.sexo)}${row('Peso',a.peso?a.peso+'kg':'—')}${row('Altura',a.altura?a.altura+'cm':'—')}${row('Profissão',a.prof)}${row('Ativ. Trabalho',a.atvTrab)}</div>
   <div class="an-vw">${row('Nível',a.tempo)}${row('Modalidade',a.modal)}${row('Dias/sem',a.dias)}${row('Duração',a.dur)}${row('Local',a.local)}${row('Período',a.periodo)}${row('Objetivos',(a.obj||[]).join(', '))}${row('Obj. Secundário',a.obj2)}${row('Meta corrida',(a.mc||[]).join(', '))}${row('Prazo',a.prazo)}</div>
@@ -19851,7 +19854,7 @@ function updateAvPreview(name){
   if(!prev) return;
   const letter = name ? name[0].toUpperCase() : '?';
   if(avState.photoData){
-    prev.innerHTML = `<img src="${avState.photoData}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`;
+    prev.innerHTML = `<img src="${escUrl(avState.photoData)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`;
     prev.style.background = '#000';
     document.getElementById('btn-remove-photo').style.display='block';
   } else {
@@ -19912,7 +19915,7 @@ function updateAvatarDisplays(u){
   const letter= u.name?u.name[0].toUpperCase():'?';
 
   const inner = photo
-    ? `<img src="${photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`
+    ? `<img src="${escUrl(photo)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`
     : `<span style="font-size:inherit;font-weight:900;color:#fff">${letter}</span>`;
 
   // Home card
@@ -19925,21 +19928,21 @@ function updateAvatarDisplays(u){
   // Nav avatar
   const navAv = document.getElementById('nav-av');
   if(navAv){
-    if(photo){ navAv.innerHTML=`<img src="${photo}" style="width:32px;height:32px;border-radius:4px;object-fit:cover"/>`; navAv.style.background='#000'; }
+    if(photo){ navAv.innerHTML=`<img src="${escUrl(photo)}" style="width:32px;height:32px;border-radius:4px;object-fit:cover"/>`; navAv.style.background='#000'; }
     else{ navAv.textContent=letter; navAv.style.background=color; }
   }
   // Nav perfil icon
   const navPic = document.getElementById('nav-perfil-ico');
   if(navPic){
     navPic.innerHTML = photo
-      ? `<img src="${photo}" style="width:22px;height:22px;border-radius:50%;object-fit:cover"/>`
+      ? `<img src="${escUrl(photo)}" style="width:22px;height:22px;border-radius:50%;object-fit:cover"/>`
       : fqIco('user',24);
   }
   // Perfil tab main avatar
   const pavEl = document.getElementById('perfil-av-main');
   if(pavEl){
     pavEl.innerHTML = (photo
-      ? `<img src="${photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`
+      ? `<img src="${escUrl(photo)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`
       : `<span style="font-size:46px;font-weight:900;color:#fff">${letter}</span>`)
       + `<div style="position:absolute;bottom:4px;right:4px;width:28px;height:28px;background:var(--r);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid #080808">✏️</div>`;
     pavEl.style.background = photo ? '#000' : color;
@@ -20088,8 +20091,8 @@ function abrirAvaliacoesAdmin(email){
       <div style="font-size:12.5px;color:var(--t2);margin-top:4px">Toque numa avaliação pra editar, ou use os botões pra baixar/enviar o PDF.</div>
     </div>
     <div style="padding:0 20px 12px;display:flex;gap:8px">
-      <button onclick="closeModal('modal-rotina');openEvalModal('${email}')" style="flex:1;background:var(--r);color:#fff;border:none;border-radius:10px;padding:13px;font-size:13px;font-weight:800;cursor:pointer">+ Nova Avaliação</button>
-      ${avals.length>0?`<button onclick="abrirComparativo('${email}')" style="flex:1;background:rgba(52,152,219,.1);color:#3498db;border:1px solid rgba(52,152,219,.3);border-radius:10px;padding:13px;font-size:13px;font-weight:800;cursor:pointer">📊 Comparativo</button>`:''}
+      <button onclick="closeModal('modal-rotina');openEvalModal('${escJs(email)}')" style="flex:1;background:var(--r);color:#fff;border:none;border-radius:10px;padding:13px;font-size:13px;font-weight:800;cursor:pointer">+ Nova Avaliação</button>
+      ${avals.length>0?`<button onclick="abrirComparativo('${escJs(email)}')" style="flex:1;background:rgba(52,152,219,.1);color:#3498db;border:1px solid rgba(52,152,219,.3);border-radius:10px;padding:13px;font-size:13px;font-weight:800;cursor:pointer">📊 Comparativo</button>`:''}
     </div>
     <div style="padding:0 20px 28px;display:flex;flex-direction:column;gap:10px">
       ${avals.length===0?`<div style="text-align:center;padding:30px 0;color:var(--mu);font-size:12.5px">Nenhuma avaliação registrada ainda.</div>`:avals.map(a=>{
@@ -20097,17 +20100,17 @@ function abrirAvaliacoesAdmin(email){
         const dataF = new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR');
         const metodoTxt = a.method==='bio'?'Bioimpedância':'Pollock 7 dobras';
         return `<div style="background:var(--s);border:1px solid var(--b);border-radius:12px;padding:14px 16px">
-          <div onclick="closeModal('modal-rotina');openEvalModal('${email}','${a.id}')" style="display:flex;align-items:center;gap:12px;cursor:pointer">
+          <div onclick="closeModal('modal-rotina');openEvalModal('${escJs(email)}','${escJs(a.id)}')" style="display:flex;align-items:center;gap:12px;cursor:pointer">
             <div style="flex:1">
               <div style="font-size:13.5px;font-weight:800">${dataF}</div>
-              <div style="font-size:11px;color:var(--t2);margin-top:2px">${metodoTxt} · ${a.fatPct}% gordura</div>
+              <div style="font-size:11px;color:var(--t2);margin-top:2px">${metodoTxt} · ${escHtml(a.fatPct)}% gordura</div>
             </div>
             <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:${color}22;color:${color}">${cls.replace(/[✅⚠️🔴]/g,'').trim()}</span>
             <span style="color:var(--mu);font-size:16px">✏️</span>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--b)">
-            <button onclick="event.stopPropagation();baixarAvaliacaoPDF('${a.id}','download','${email}')" style="flex:1;background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3);border-radius:9px;padding:9px;font-size:11.5px;font-weight:800;cursor:pointer">⬇️ Baixar PDF</button>
-            <button onclick="event.stopPropagation();baixarAvaliacaoPDF('${a.id}','email','${email}')" style="flex:1;background:rgba(255,255,255,.06);color:var(--t2);border:1px solid var(--b);border-radius:9px;padding:9px;font-size:11.5px;font-weight:800;cursor:pointer">✉️ Enviar</button>
+            <button onclick="event.stopPropagation();baixarAvaliacaoPDF('${escJs(a.id)}','download','${escJs(email)}')" style="flex:1;background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3);border-radius:9px;padding:9px;font-size:11.5px;font-weight:800;cursor:pointer">⬇️ Baixar PDF</button>
+            <button onclick="event.stopPropagation();baixarAvaliacaoPDF('${escJs(a.id)}','email','${escJs(email)}')" style="flex:1;background:rgba(255,255,255,.06);color:var(--t2);border:1px solid var(--b);border-radius:9px;padding:9px;font-size:11.5px;font-weight:800;cursor:pointer">✉️ Enviar</button>
           </div>
         </div>`;
       }).join('')}
@@ -20755,7 +20758,7 @@ function abrirComparativo(emailAlvo){
         </div>`:''}
         <div style="display:grid;grid-template-columns:1.4fr .8fr 1fr;padding:10px 14px;border-top:1px solid var(--b);align-items:center">
           <span style="font-size:12px;color:var(--t2)">% Gordura Corporal</span>
-          <span style="font-size:13px;font-weight:800;text-align:center;color:${color}">${atual.fatPct}%</span>
+          <span style="font-size:13px;font-weight:800;text-align:center;color:${color}">${escHtml(atual.fatPct)}%</span>
           <span style="font-size:11px;color:var(--mu);text-align:right">${faixaGorduraSaudavel(sexo)}</span>
         </div>
         ${rcq!=null?`<div style="display:grid;grid-template-columns:1.4fr .8fr 1fr;padding:10px 14px;border-top:1px solid var(--b);align-items:center">
@@ -20890,19 +20893,19 @@ function renderEvo(u){
     const {cls,color} = classifyFat(a.fatPct||0, sexo, idade);
     const dateF = new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
     const method = a.method==='bio'?'⚡ Bioimpedância':'🩺 Pollock 7';
-    return `<div class="hist-eval-row" onclick="showEvalDetail(${a.id})">
+    return `<div class="hist-eval-row" onclick="showEvalDetail(${Number(a.id)})">
       <div style="width:46px;height:46px;border-radius:12px;background:rgba(225,6,0,.1);border:1px solid rgba(225,6,0,.2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">📊</div>
       <div style="flex:1">
         <div style="font-size:13px;font-weight:800">${dateF} · ${method}</div>
-        <div style="font-size:11px;color:var(--t2);margin-top:2px">${a.peso}kg · <span style="color:${color};font-weight:700">${a.fatPct}% gordura</span> · ${a.leanKg}kg magra</div>
-        ${a.obs?`<div style="font-size:10px;color:var(--mu);margin-top:2px">${a.obs}</div>`:''}
+        <div style="font-size:11px;color:var(--t2);margin-top:2px">${escHtml(a.peso)}kg · <span style="color:${color};font-weight:700">${escHtml(a.fatPct)}% gordura</span> · ${escHtml(a.leanKg)}kg magra</div>
+        ${a.obs?`<div style="font-size:10px;color:var(--mu);margin-top:2px">${escHtml(a.obs)}</div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
         <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:${color}22;color:${color}">${cls}</span>
         <div style="display:flex;gap:6px">
-          <button onclick="event.stopPropagation();baixarAvaliacaoPDF(${a.id})" style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.25);border-radius:6px;padding:3px 8px;color:#2ecc71;font-size:10px;font-weight:700;cursor:pointer">📄 PDF</button>
-          <button onclick="event.stopPropagation();baixarAvaliacaoPDF(${a.id},'email')" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.25);border-radius:6px;padding:3px 8px;color:#3498db;font-size:10px;font-weight:700;cursor:pointer;margin-left:6px">📧 Email</button>
-          <button onclick="event.stopPropagation();deleteEval(${a.id})" style="background:rgba(255,23,68,.08);border:1px solid rgba(255,23,68,.15);border-radius:6px;padding:3px 8px;color:#ff6b6b;font-size:10px;font-weight:700;cursor:pointer">🗑️</button>
+          <button onclick="event.stopPropagation();baixarAvaliacaoPDF(${Number(a.id)})" style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.25);border-radius:6px;padding:3px 8px;color:#2ecc71;font-size:10px;font-weight:700;cursor:pointer">📄 PDF</button>
+          <button onclick="event.stopPropagation();baixarAvaliacaoPDF(${Number(a.id)},'email')" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.25);border-radius:6px;padding:3px 8px;color:#3498db;font-size:10px;font-weight:700;cursor:pointer;margin-left:6px">📧 Email</button>
+          <button onclick="event.stopPropagation();deleteEval(${Number(a.id)})" style="background:rgba(255,23,68,.08);border:1px solid rgba(255,23,68,.15);border-radius:6px;padding:3px 8px;color:#ff6b6b;font-size:10px;font-weight:700;cursor:pointer">🗑️</button>
         </div>
       </div>
     </div>`;
@@ -20923,17 +20926,17 @@ function showEvalDetail(id){
   const dobrasHtml = a.dobras ? `
     <div style="font-size:10px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:1px;margin:12px 0 8px">${t('tpl.a0b2cd51e3')}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-      ${a.dobras.map((v,i)=>`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px;display:flex;justify-content:space-between"><span style="font-size:11px;color:var(--t2)">${dobraNames[i]}</span><span style="font-size:12px;font-weight:800">${v} mm</span></div>`).join('')}
+      ${a.dobras.map((v,i)=>`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px;display:flex;justify-content:space-between"><span style="font-size:11px;color:var(--t2)">${dobraNames[i]}</span><span style="font-size:12px;font-weight:800">${escHtml(v)} mm</span></div>`).join('')}
     </div>
-    <div style="text-align:center;margin-top:8px;font-size:12px;color:var(--mu)">Soma total: <strong style="color:var(--t)">${a.soma} mm</strong></div>
+    <div style="text-align:center;margin-top:8px;font-size:12px;color:var(--mu)">Soma total: <strong style="color:var(--t)">${escHtml(a.soma)} mm</strong></div>
   ` : '';
 
   const bioHtml = a.method==='bio' && a.water ? `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
-      ${a.water?`<div style="background:rgba(52,152,219,.08);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">${t('tpl.842b9b4dfc')}</div><div style="font-size:14px;font-weight:800;color:#3498db">${a.water}%</div></div>`:''}
-      ${a.bone?`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">${t('tpl.710710d327')}</div><div style="font-size:14px;font-weight:800">${a.bone}kg</div></div>`:''}
-      ${a.tmb?`<div style="background:rgba(243,156,18,.08);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">TMB</div><div style="font-size:14px;font-weight:800;color:#f39c12">${a.tmb}kcal</div></div>`:''}
-      ${a.idademet?`<div style="background:rgba(225,6,0,.06);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">${t('tpl.e057420eec')}</div><div style="font-size:14px;font-weight:800;color:var(--r)">${a.idademet} anos</div></div>`:''}
+      ${a.water?`<div style="background:rgba(52,152,219,.08);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">${t('tpl.842b9b4dfc')}</div><div style="font-size:14px;font-weight:800;color:#3498db">${escHtml(a.water)}%</div></div>`:''}
+      ${a.bone?`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">${t('tpl.710710d327')}</div><div style="font-size:14px;font-weight:800">${escHtml(a.bone)}kg</div></div>`:''}
+      ${a.tmb?`<div style="background:rgba(243,156,18,.08);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">TMB</div><div style="font-size:14px;font-weight:800;color:#f39c12">${escHtml(a.tmb)}kcal</div></div>`:''}
+      ${a.idademet?`<div style="background:rgba(225,6,0,.06);border-radius:8px;padding:8px"><div style="font-size:9px;color:var(--mu)">${t('tpl.e057420eec')}</div><div style="font-size:14px;font-weight:800;color:var(--r)">${escHtml(a.idademet)} anos</div></div>`:''}
     </div>
   ` : '';
 
@@ -20950,30 +20953,30 @@ function showEvalDetail(id){
     <!-- Resultados principais -->
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
       <div style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.2);border-radius:12px;padding:12px;text-align:center">
-        <div style="font-size:26px;font-weight:900;color:var(--r)">${a.fatPct}%</div>
+        <div style="font-size:26px;font-weight:900;color:var(--r)">${escHtml(a.fatPct)}%</div>
         <div style="font-size:9px;color:var(--mu)">Gordura</div>
         <div style="font-size:9px;font-weight:800;margin-top:4px;padding:2px 6px;border-radius:4px;background:${color}22;color:${color}">${cls}</div>
       </div>
       <div style="background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.2);border-radius:12px;padding:12px;text-align:center">
-        <div style="font-size:26px;font-weight:900;color:#2ecc71">${a.leanKg}kg</div>
+        <div style="font-size:26px;font-weight:900;color:#2ecc71">${escHtml(a.leanKg)}kg</div>
         <div style="font-size:9px;color:var(--mu)">Massa Magra</div>
       </div>
       <div style="background:rgba(52,152,219,.08);border:1px solid rgba(52,152,219,.2);border-radius:12px;padding:12px;text-align:center">
-        <div style="font-size:26px;font-weight:900;color:#3498db">${a.peso}kg</div>
+        <div style="font-size:26px;font-weight:900;color:#3498db">${escHtml(a.peso)}kg</div>
         <div style="font-size:9px;color:var(--mu)">Peso Total</div>
       </div>
     </div>
     <div style="background:rgba(255,255,255,.04);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between">
       <span style="font-size:12px;color:var(--t2)">Massa gorda</span>
-      <span style="font-size:13px;font-weight:800;color:var(--r)">${a.fatKg}kg</span>
+      <span style="font-size:13px;font-weight:800;color:var(--r)">${escHtml(a.fatKg)}kg</span>
     </div>
-    ${a.method!=='bio'?`<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between"><span style="font-size:12px;color:var(--t2)">Densidade corporal</span><span style="font-size:13px;font-weight:800">${a.dc}</span></div>`:''}
+    ${a.method!=='bio'?`<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between"><span style="font-size:12px;color:var(--t2)">Densidade corporal</span><span style="font-size:13px;font-weight:800">${escHtml(a.dc)}</span></div>`:''}
     ${dobrasHtml}
     ${bioHtml}
-    ${a.obs?`<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:12px;margin-top:10px;font-size:12px;color:var(--t2)"><strong>Obs:</strong> ${a.obs}</div>`:''}
+    ${a.obs?`<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:12px;margin-top:10px;font-size:12px;color:var(--t2)"><strong>Obs:</strong> ${escHtml(a.obs)}</div>`:''}
     <div style="display:flex;gap:8px;margin-top:16px">
       <button class="btn-p" onclick="closeModal('modal-eval')" style="flex:1">Fechar</button>
-      <button onclick="deleteEval(${a.id});closeModal('modal-eval')" style="flex:1;padding:14px;background:rgba(255,23,68,.08);border:1px solid rgba(255,23,68,.2);border-radius:14px;color:#ff6b6b;font-size:14px;font-weight:800;cursor:pointer">🗑️ Excluir</button>
+      <button onclick="deleteEval(${Number(a.id)});closeModal('modal-eval')" style="flex:1;padding:14px;background:rgba(255,23,68,.08);border:1px solid rgba(255,23,68,.2);border-radius:14px;color:#ff6b6b;font-size:14px;font-weight:800;cursor:pointer">🗑️ Excluir</button>
     </div>
   `;
 }
@@ -21420,8 +21423,8 @@ function posterCard(p, u){
     : `<div class="poster-card-new">${p.tag}</div>`;
   const lock = owned ? '' : `<div class="poster-card-lock">🔒 ${p.priceLabel}</div>`;
 
-  return `<div class="poster-card" onclick="openMovie('${p.id}')">
-    <img src="${img}" class="poster-card-img" alt="${p.title}"
+  return `<div class="poster-card" onclick="openMovie('${escJs(p.id)}')">
+    <img src="${escUrl(img)}" class="poster-card-img" alt="${p.title}"
          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
     <div class="poster-card-bg" style="display:none;background:linear-gradient(135deg,${p.color}55,#000)">
       <div class="poster-card-emoji">${p.emoji}</div>
@@ -21843,9 +21846,9 @@ function movieCard(p, u){
   const owned = (u?.purchases||[]).includes(p.id) || (u?.trainApproved && p.id==='free') || u?.pacoteEbooks;
   const lock = owned ? '' : `<div class="movie-card-locked">🔒 ${p.priceLabel}</div>`;
   const badge = `<div class="movie-card-badge" style="background:${p.tagColor}">${p.tag}</div>`;
-  return `<div class="movie-card" onclick="openMovie('${p.id}')">
+  return `<div class="movie-card" onclick="openMovie('${escJs(p.id)}')">
     <div class="movie-card-poster-bg" style="background:linear-gradient(135deg,${p.color}33,#000)">
-      <img src="${p.img}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"/>
+      <img src="${escUrl(p.img)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"/>
       <div style="position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.85))"></div>
       <div style="position:absolute;left:0;right:0;bottom:10px;z-index:1;text-align:center">
         <div class="movie-poster-nome">${p.title}</div>
@@ -21925,12 +21928,12 @@ function openMovie(id){
 
     <!-- CTA -->
     ${owned
-      ? `<button class="btn-p" onclick="openEbook('${p.id}')">📖 Acessar E-Book</button>`
+      ? `<button class="btn-p" onclick="openEbook('${escJs(p.id)}')">📖 Acessar E-Book</button>`
       : `<div style="background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.15);border-radius:12px;padding:14px;margin-bottom:12px;text-align:center">
           <div style="font-size:28px;font-weight:900;color:var(--r);margin-bottom:2px">${p.priceLabel}</div>
           <div style="font-size:11px;color:var(--mu)">${t('tpl.345586c4b0')}</div>
         </div>
-        <button class="btn-p" onclick="openIntake('${p.id}')">🛒 Comprar agora — ${p.priceLabel}</button>
+        <button class="btn-p" onclick="openIntake('${escJs(p.id)}')">🛒 Comprar agora — ${p.priceLabel}</button>
         <button onclick="closeModal('modal-movie')" style="width:100%;padding:12px;background:transparent;border:1px solid var(--b);border-radius:12px;color:var(--t2);font-size:13px;font-weight:700;cursor:pointer;margin-top:8px">Continuar navegando</button>`
     }
     <div style="height:8px"></div>
@@ -21996,12 +21999,12 @@ function openEbooksAdmin(email){
       const on = purchases.includes(id);
       return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--s);border:1px solid var(--b);border-radius:10px;padding:12px 14px;margin-bottom:8px">
         <div style="font-size:12.5px;font-weight:700">${titulo}</div>
-        <button onclick="admToggleEbook('${email}','${id}',this)" data-on="${on}" style="width:46px;height:26px;border-radius:14px;border:none;cursor:pointer;position:relative;background:${on?'#2ecc71':'var(--s2)'};transition:background .2s">
+        <button onclick="admToggleEbook('${escJs(email)}','${escJs(id)}',this)" data-on="${on}" style="width:46px;height:26px;border-radius:14px;border:none;cursor:pointer;position:relative;background:${on?'#2ecc71':'var(--s2)'};transition:background .2s">
           <div style="position:absolute;top:2px;left:${on?'22px':'2px'};width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s"></div>
         </button>
       </div>`;
     }).join('')}
-    <button class="btn-p" style="margin-top:8px" onclick="admGiveAllEbooks('${email}');closeEbooksAdmin();">📚 Liberar todos de uma vez</button>
+    <button class="btn-p" style="margin-top:8px" onclick="admGiveAllEbooks('${escJs(email)}');closeEbooksAdmin();">📚 Liberar todos de uma vez</button>
   `;
   abrirModal('modal-ebooksadm');
 }
@@ -22483,7 +22486,7 @@ function renderIntakeStep(questions){
     html += `<div class="intake-opts" id="intake-opts">`;
     q.opts.forEach((o,i)=>{
       const sel = intakeState.answers[q.id]===o.label;
-      html += `<div class="intake-opt ${sel?'sel':''}" onclick="selIntakeSingle('${q.id}',${i})">
+      html += `<div class="intake-opt ${sel?'sel':''}" onclick="selIntakeSingle('${escJs(q.id)}',${i})">
         <span class="intake-opt-icon">${o.icon}</span>
         <div><div style="font-size:14px;font-weight:700">${o.label}</div><div style="font-size:11px;color:var(--mu);margin-top:2px">${o.sub||''}</div></div>
       </div>`;
@@ -22494,7 +22497,7 @@ function renderIntakeStep(questions){
     html += `<div class="intake-multi-opts" id="intake-opts">`;
     q.opts.forEach((o,i)=>{
       const sel = selected.includes(o);
-      html += `<div class="intake-multi-opt ${sel?'sel':''}" onclick="togIntakeMulti('${q.id}','${o.replace(/'/g,"\'")}',this)">${o}</div>`;
+      html += `<div class="intake-multi-opt ${sel?'sel':''}" onclick="togIntakeMulti('${escJs(q.id)}','${escJs(o)}',this)">${o}</div>`;
     });
     html += `</div>`;
   } else if(q.type==='text'){
@@ -23220,6 +23223,42 @@ function escHtml(str){
     .replace(/"/g,'&quot;')
     .replace(/'/g,'&#39;');
 }
+// Texto que vai DENTRO de uma string JS entre aspas simples, num atributo de
+// evento (ex: onclick="abrir('…')"). O navegador primeiro decodifica o HTML
+// do atributo e só depois roda o JS — por isso escHtml sozinho NÃO protege
+// aqui (&#39; vira ' de novo antes do JS rodar). Escapa pro JS primeiro e
+// pro HTML depois; a função chamada recebe exatamente o texto original.
+function escJs(str){
+  if(str===null||str===undefined) return '';
+  return escHtml(String(str)
+    .replace(/\\/g,'\\\\')
+    .replace(/'/g,"\\'")
+    .replace(/"/g,'\\"')
+    .replace(/\n/g,'\\n')
+    .replace(/\r/g,'\\r')
+    .replace(/\u2028/g,'\\u2028')
+    .replace(/\u2029/g,'\\u2029')
+    .replace(/</g,'\\x3c')
+    .replace(/>/g,'\\x3e'));
+}
+// Link vindo de dado de aluno (foto, vídeo, CREF…): só aceita http(s), blob:,
+// data:image/data:video ou caminho relativo. Qualquer outro esquema
+// (javascript:, vbscript:, data:text/html…) vira vazio.
+function urlSegura(str){
+  if(str===null||str===undefined) return '';
+  const s=String(str).replace(/[\u0000-\u001F\u007F]/g,'').trim();
+  const esquema=s.match(/^([a-z][a-z0-9+.\-]*):/i);
+  if(!esquema) return s;
+  if(/^(https?|blob)$/i.test(esquema[1])) return s;
+  if(/^data:(image|video)\//i.test(s)) return s;
+  return '';
+}
+function escUrl(str){ return escHtml(urlSegura(str)); }
+// Cor vinda de dado de aluno (avatar): só #hex ou rgb()/rgba() com números.
+function escCor(str, padrao='#E10600'){
+  const s=String(str??'').trim();
+  return (/^#[0-9a-f]{3,8}$/i.test(s) || /^rgba?\(\s*[\d.\s,%]+\)$/i.test(s)) ? s : padrao;
+}
 function sanitizeStr(str, maxLen=200){
   if(typeof str !== 'string') return '';
   return str.replace(/<[^>]*>/g,'').replace(/[<>"'`]/g,'').trim().substring(0, maxLen);
@@ -23404,7 +23443,7 @@ function renderComunidade(){
     const meus=Object.keys(u.locaisTreino||{});
     const sug=[...meus,...ACADEMIAS_SUGERIDAS.filter(a=>!meus.includes(a))].slice(0,6);
     document.getElementById('checkin-sugestoes').innerHTML=sug.map(s=>
-      `<span class="lugar-badge${meus.includes(s)?' on':''}" onclick="document.getElementById('checkin-nome').value='${s.replace(/'/g,"")}'" style="cursor:pointer">${meus.includes(s)?'⭐ ':''}${s}</span>`
+      `<span class="lugar-badge${meus.includes(s)?' on':''}" onclick="document.getElementById('checkin-nome').value='${escJs(s)}'" style="cursor:pointer">${meus.includes(s)?'⭐ ':''}${s}</span>`
     ).join('');
   }
 
@@ -23432,8 +23471,8 @@ function renderMapaPessoal(u){
     const pct=Math.round((locais[n]/max)*100);
     return `<div class="local-row">
       <div class="local-row-top">
-        <div class="local-row-nome">${n}${i===0?'<span class="fav-tag">FAVORITO</span>':''}</div>
-        <div class="local-row-count">${locais[n]}x</div>
+        <div class="local-row-nome">${escHtml(n)}${i===0?'<span class="fav-tag">FAVORITO</span>':''}</div>
+        <div class="local-row-count">${escHtml(locais[n])}x</div>
       </div>
       <div class="local-bar-track"><div class="local-bar-fill" style="width:${pct}%"></div></div>
     </div>`;
@@ -23470,22 +23509,22 @@ function renderMural(){
   el.innerHTML=ev.slice(0,10).map((e,i)=>{
     const chave=e.ts+'_'+i;
     const minhaReacao=minhas[chave]||null;
-    const primeiroNome=escHtml((e.nome||'Atleta').split(' ')[0]);const tituloTag=e.titulo?escHtml(e.titulo)+' ':'';
-    const ini=primeiroNome[0]?primeiroNome[0].toUpperCase():'A';
+    const primeiroNome=escHtml(String(e.nome||'Atleta').split(' ')[0]);const tituloTag=e.titulo?escHtml(e.titulo)+' ':'';
+    const ini=escHtml(String(e.nome||'Atleta').charAt(0).toUpperCase()||'A');
     let texto='';
-    if(e.tipo==='pr')texto=`bateu um novo recorde: <strong>${e.ex}</strong> ⭐`;
-    else if(e.tipo==='treino')texto=`completou o treino <strong>${e.nome_treino||'de hoje'}</strong> 💪`;
-    else if(e.tipo==='streak')texto=`está com <strong>${e.dias} dias</strong> de sequência 🔥`;
+    if(e.tipo==='pr')texto=`bateu um novo recorde: <strong>${escHtml(e.ex)}</strong> ⭐`;
+    else if(e.tipo==='treino')texto=`completou o treino <strong>${escHtml(e.nome_treino||'de hoje')}</strong> 💪`;
+    else if(e.tipo==='streak')texto=`está com <strong>${escHtml(e.dias)} dias</strong> de sequência 🔥`;
     else texto='está treinando 💪';
     const reacoes=e.reacoes||{};
     const botoes=REACOES_DISPONIVEIS.map(emj=>{
       const cnt=reacoes[emj]||0;
       const ativo=minhaReacao===emj;
       if(cnt===0&&!ativo)return ''; // só mostra reação com contagem OU se foi a escolhida (evita poluir)
-      return `<button class="kudos-btn${ativo?' done':''}" onclick="darReacao(${i},'${emj}')" style="margin-right:5px">${emj} ${cnt||''}</button>`;
+      return `<button class="kudos-btn${ativo?' done':''}" onclick="darReacao(${i},'${escJs(emj)}')" style="margin-right:5px">${emj} ${cnt||''}</button>`;
     }).join('');
     // Se ninguém reagiu ainda, mostra os 4 botões pequenos para incentivar o primeiro toque
-    const botoesFinal = botoes.trim() ? botoes : REACOES_DISPONIVEIS.map(emj=>`<button class="kudos-btn" onclick="darReacao(${i},'${emj}')" style="margin-right:5px">${emj}</button>`).join('');
+    const botoesFinal = botoes.trim() ? botoes : REACOES_DISPONIVEIS.map(emj=>`<button class="kudos-btn" onclick="darReacao(${i},'${escJs(emj)}')" style="margin-right:5px">${emj}</button>`).join('');
     return `<div class="mural-item">
       <div class="mural-head">
         <div class="mural-av">${ini}</div>
@@ -24685,7 +24724,7 @@ function abrirEscolhaTrilha(){
     return lista.map(([chave,m])=>{
       const ehSug = chave===sug, ehAtual = chave===atual;
       const feitas = ((u.jornadaFeitas||{})[chave]||[]).length;
-      return `<div onclick="escolherTrilha('${chave}')" style="background:${ehAtual?'rgba(225,6,0,.1)':'var(--s)'};border:1px solid ${ehAtual?'var(--r)':(ehSug?m.cor:'var(--b)')};border-radius:11px;padding:13px 14px;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:12px">
+      return `<div onclick="escolherTrilha('${escJs(chave)}')" style="background:${ehAtual?'rgba(225,6,0,.1)':'var(--s)'};border:1px solid ${ehAtual?'var(--r)':(ehSug?m.cor:'var(--b)')};border-radius:11px;padding:13px 14px;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:12px">
         <div style="font-size:24px">${m.emoji}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px">
