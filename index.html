@@ -6977,8 +6977,8 @@ function fqErroColunaAusente(err){
   return !!err && (err.code==='PGRST204' || /could not find the .* column|schema cache|column .* does not exist/i.test(err.message||''));
 }
 function fqLinhaSemOpcionais(row){ const r={...row}; FQ_COLUNAS_OPCIONAIS.forEach(c=>delete r[c]); return r; }
-async function fqGravarAluno(modo,u){
-  const row=userToRow(u);
+async function fqGravarAluno(modo,u,linhaPronta){
+  const row=linhaPronta||userToRow(u);
   const exec=(r)=>modo==='upsert'
     ? sb.from('alunos').upsert(r,{onConflict:'id'})
     : sb.from('alunos').update(r).eq('id',u.id);
@@ -7015,11 +7015,54 @@ async function syncU(u){
 // por RLS ("new row violates row-level security policy"), mesmo a linha do
 // aluno já existindo. Um UPDATE simples (sem checar política de INSERT)
 // resolve — é o mesmo padrão que admApprove/admRevoke já usam com sucesso.
+// ── Base do painel: a ficha de cada aluno como veio do banco ──
+// O painel (admin ou personal) edita uma CÓPIA do aluno carregada ao abrir a
+// lista. Se o aluno marcar um treino depois disso, essa cópia fica velha.
+// Gravar a linha inteira apagava o que o aluno registrou nesse meio tempo
+// (histórico, cargas, treinos feitos). Agora o painel guarda a versão que veio
+// do banco e, ao salvar, envia SÓ as colunas que o personal mudou de fato.
+window.ADM_BASE=window.ADM_BASE||{};
+function fqLinhaJSON(v){ return v===undefined ? undefined : JSON.stringify(v); }
+// Guarda cada coluna já serializada (texto), e não o objeto: os editores mudam
+// o plano no próprio objeto do aluno, e uma referência ao mesmo objeto nunca
+// pareceria "alterada".
+function admFotografarLinha(row){
+  const foto={};
+  Object.keys(row).forEach(k=>{ foto[k]=fqLinhaJSON(row[k]); });
+  return foto;
+}
+function admRegistrarBase(alunos){
+  window.ADM_BASE={};
+  (alunos||[]).forEach(a=>{ if(a&&a.id) window.ADM_BASE[a.id]=admFotografarLinha(userToRow(a)); });
+}
+function admCamposAlterados(u){
+  const base=window.ADM_BASE&&window.ADM_BASE[u.id];
+  if(!base) return null; // sem base conhecida: não dá pra saber o que mudou
+  const atual=userToRow(u);
+  const mudou={};
+  // ultimo_acesso e updated_at são carimbos de hora gerados a cada chamada:
+  // não contam como mudança. ultimo_acesso é do aluno e o painel não mexe;
+  // updated_at vai junto só quando algo mudou de verdade.
+  Object.keys(atual).forEach(k=>{
+    if(k==='id'||k==='ultimo_acesso'||k==='updated_at') return;
+    if(fqLinhaJSON(atual[k])!==base[k]) mudou[k]=atual[k];
+  });
+  if(Object.keys(mudou).length && 'updated_at' in atual) mudou.updated_at=atual.updated_at;
+  return mudou;
+}
 async function syncAlunoAdmin(u){
   if(!sb||!u){console.warn('sync admin: sem sb ou sem usuário');return;}
   if(!u.id){console.warn('sync admin: usuário sem id, não sincroniza');return;}
   try{
-    const{error}=await fqGravarAluno('update',u);
+    const mudou=admCamposAlterados(u);
+    if(mudou && !Object.keys(mudou).length){ return; } // nada mudou, nada a gravar
+    if(!mudou) console.warn('sync admin: aluno sem versão do banco no painel — gravando a ficha inteira',u.email);
+    const{error}=await fqGravarAluno('update',u,mudou||undefined);
+    if(!error && mudou){
+      // A base passa a refletir o que acabou de ser salvo
+      const base=window.ADM_BASE[u.id]||(window.ADM_BASE[u.id]={});
+      Object.assign(base,admFotografarLinha(mudou));
+    }
     if(window.__fqColunasAusentes && !window.__fqAvisouColunas){ window.__fqAvisouColunas=true; fqToast('⚠️ Faltam colunas no Supabase — rode o SQL do GUIA_COLUNAS_OPCIONAIS.md (nada se perdeu, só alguns recursos novos não sincronizam).','warn',9000); }
     if(error){
       console.error('sync admin falhou:',error.message,error);
@@ -8007,7 +8050,11 @@ function RD_perfil(an,semente){
   if(tc.includes('iniciante'))nivelCorrida='iniciante';
   else if(tc.includes('intermedi'))nivelCorrida='intermediario';
   else if(tc.includes('avan'))nivelCorrida='avancado';
-  else if(tc.includes('não corro')||tc.includes('nao corro'))nivelCorrida=null;
+  // "Não corro" significa zero base de corrida: o plano começa do nível mais
+  // baixo, nunca do nível da academia (antes virava null e o RD_gerarRun caía
+  // no nível de musculação — um avançado na academia recebia tiros em Z5 já
+  // na semana 1 mesmo sem nunca ter corrido).
+  else if(tc.includes('não corro')||tc.includes('nao corro'))nivelCorrida='destreinado';
 
   // Ritmo atual real de corrida (min/km), se o aluno informou — substitui a estimativa por nível
   let ritmoAtual=null;
@@ -15618,7 +15665,7 @@ async function loadAdmin(){
   if(sb){
     try{
       const{data,error}=await sb.from('alunos').select('*').order('criado_em',{ascending:false});
-      if(!error&&data)all=data.map(rowToUser).map(u=>{if(u.email===ADMIN_EMAIL)u.isAdmin=true;return u;}).filter(u=>!u.isAdmin);
+      if(!error&&data){all=data.map(rowToUser).map(u=>{if(u.email===ADMIN_EMAIL)u.isAdmin=true;return u;}).filter(u=>!u.isAdmin);admRegistrarBase(all);}
       const{data:compras}=await sb.from('compras').select('*').order('criado_em',{ascending:false});
       window.ADM_COMPRAS=compras||[];
     }catch(e){console.warn('Admin load:',e);}
@@ -17773,7 +17820,7 @@ async function loadPersonalPainel(){
   if(sb){
     try{
       const{data,error}=await sb.from('alunos').select('*').eq('personal_id',u.id).order('criado_em',{ascending:false});
-      if(!error&&data) clientes=data.map(rowToUser);
+      if(!error&&data){ clientes=data.map(rowToUser); admRegistrarBase(clientes); }
     }catch(e){ console.warn('Erro ao carregar clientes do personal:',e); }
   }
   // Inclui o próprio personal no cache (sem virar card na lista) só pra
