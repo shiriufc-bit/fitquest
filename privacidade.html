@@ -96,18 +96,19 @@
 </ul>
 <p>A análise de postura ao vivo pela câmera acontece inteira no seu aparelho: nenhuma imagem é gravada ou enviada.</p>
 
-<p><strong>Uso do app, compras e indicações</strong></p>
+<p><strong>Uso do app, compras, indicações e origem do cadastro</strong></p>
 <ul>
   <li>Pontos de experiência (XP), nível, sequência de dias, medalhas, moedas e data do último acesso</li>
-  <li>Histórico de compras e situação da assinatura</li>
+  <li>Histórico de compras e situação da assinatura. As compras são feitas só pelo site, no navegador; o app Android da Google Play não vende planos nem conteúdos.</li>
   <li>E-mail de um amigo que você indicar, para registrar a indicação</li>
+  <li>Link de anúncio pelo qual você chegou ao FitQuest (fonte, campanha e anúncio, além do código de clique da Meta ou do Google quando o link trouxer um), gravado uma única vez quando você cria a conta, se você tiver chegado por um anúncio nos 30 dias anteriores, para medirmos quais anúncios funcionam</li>
   <li>Endereço de notificação do seu aparelho, se você ativar as notificações</li>
 </ul>
 
 <h2>3. Por que coletamos esses dados</h2>
 <p>Os dados de saúde são a base do funcionamento do aplicativo. O motor de prescrição usa essas informações para <strong>excluir automaticamente exercícios contraindicados</strong> para a sua condição — por exemplo, quem relata dor no ombro não recebe exercícios de supino ou desenvolvimento; quem relata osteoporose não recebe exercícios de flexão de coluna carregada.</p>
 <p>Sem essas informações, não é possível montar um treino seguro. É por isso que a avaliação inicial é obrigatória.</p>
-<p>Os demais dados são usados para personalizar o plano (volume, intensidade, progressão), medir suas corridas, permitir que seu treinador corrija sua execução, acompanhar sua evolução, gerenciar sua conta e assinatura, enviar avisos do app e permitir o funcionamento do ranking e da gamificação.</p>
+<p>Os demais dados são usados para personalizar o plano (volume, intensidade, progressão), medir suas corridas, permitir que seu treinador corrija sua execução, acompanhar sua evolução, gerenciar sua conta e assinatura, enviar avisos do app, permitir o funcionamento do ranking e da gamificação e saber quais anúncios trazem novos alunos.</p>
 
 <h2>4. Quem vê seus dados</h2>
 <ul>
@@ -119,7 +120,7 @@
 <p>Estes serviços processam dados em nosso nome, apenas para operar o aplicativo:</p>
 <ul>
   <li><strong>Supabase</strong> — banco de dados, autenticação de contas e armazenamento de fotos e vídeos</li>
-  <li><strong>Mercado Pago</strong> — processamento de pagamentos. Os dados do cartão ou do Pix são digitados na página do Mercado Pago e não passam pelo FitQuest.</li>
+  <li><strong>Mercado Pago</strong> — processamento de pagamentos feitos no site. Os dados do cartão ou do Pix são digitados na página do Mercado Pago e não passam pelo FitQuest.</li>
   <li><strong>EmailJS</strong> — envio de e-mails transacionais (boas-vindas e notificações)</li>
   <li><strong>GitHub Pages</strong> — hospedagem do aplicativo</li>
   <li><strong>Google Fonts, jsDelivr e cdnjs</strong> — entrega de fontes e bibliotecas do app. Esses serviços recebem o endereço IP do seu aparelho ao carregar os arquivos.</li>
@@ -129,6 +130,7 @@
 <h2>6. Pixel da Meta (só no site)</h2>
 <p>Quando você acessa o FitQuest pelo navegador (no celular ou no computador), usamos o <strong>Pixel da Meta</strong> (empresa dona do Facebook e do Instagram) para medir os resultados dos nossos anúncios. Ele registra a visita à página e a conclusão do cadastro, e a Meta recebe dados técnicos como seu endereço IP, o tipo de navegador e um cookie de identificação.</p>
 <p><strong>O Pixel não roda no app Android instalado pela Google Play</strong>, e nenhum dado de saúde, treino, foto, vídeo ou localização é enviado à Meta. No navegador, você pode bloquear ou apagar cookies nas configurações.</p>
+<p>A origem do cadastro descrita na seção 2 fica guardada só no FitQuest: não a enviamos à Meta, ao Google nem a outros anunciantes.</p>
 
 <h2>7. Onde os dados ficam armazenados</h2>
 <p>Os dados ficam armazenados em servidores do Supabase e também localmente no seu dispositivo (para que o aplicativo funcione mesmo com conexão instável). Fotos da avaliação postural, vídeos de correção e PDFs de avaliação ficam em áreas privadas, abertas apenas por links temporários. O acesso ao banco de dados é protegido por regras de segurança que garantem que <strong>cada aluno só consegue acessar os próprios dados</strong>.</p>
