@@ -3841,6 +3841,91 @@ function mfInfo(v){
   if(typeof v==='string') return {url:v, tipo:'gif'};
   return {url:v.url||null, tipo:v.tipo||'gif'};
 }
+// ══ MÍDIA PRIVADA (pasta 'exercicios-midia' do Supabase Storage) ══
+// As gravações e fotos dos alunos ficam numa pasta PRIVADA: o link guardado
+// no cadastro (formato antigo, "/object/public/...") não abre sozinho. Pra
+// mostrar, o app pede ao Supabase um link temporário (assinado) — e o
+// Supabase só entrega se quem pediu for o próprio aluno, o personal dele,
+// o admin, ou se o arquivo for uma demonstração oficial (gifs_extras).
+// Ver supabase/2026-12-14-midia-privada.sql.
+// Enquanto a pasta ainda for pública (antes de aplicar o SQL), se o link
+// temporário falhar o app usa o link antigo, que continua funcionando.
+const FQ_MIDIA_BUCKET = 'exercicios-midia';
+const FQ_MIDIA_VALIDADE_S = 3600; // 1 hora
+const FQ_MIDIA_ASSINADAS = {};    // caminho -> {url, expira}
+const FQ_MIDIA_PENDENTES = {};    // caminho -> Promise (evita pedir duas vezes)
+// Extrai o caminho do arquivo dentro da pasta a partir do link guardado.
+// Devolve null se o link não for dessa pasta (ex: gif do repositório).
+function fqMidiaCaminho(url){
+  if(typeof url!=='string' || !url) return null;
+  const m = url.split('?')[0].split('#')[0].match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/exercicios-midia\/(.+)$/);
+  if(!m) return null;
+  try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; }
+}
+// Versão síncrona: link pronto pra usar agora (o próprio link, se não for
+// da pasta privada; o temporário, se já estiver em cache e válido) ou null.
+function fqMidiaUrlPronta(url){
+  const caminho = fqMidiaCaminho(url);
+  if(!caminho) return url || null;
+  const c = FQ_MIDIA_ASSINADAS[caminho];
+  if(c && c.expira - 60000 > Date.now()) return c.url;
+  return null;
+}
+async function fqMidiaUrlAssinada(url){
+  const pronta = fqMidiaUrlPronta(url);
+  if(pronta) return pronta;
+  const caminho = fqMidiaCaminho(url);
+  if(!sb || !sb.storage) return url;
+  if(!FQ_MIDIA_PENDENTES[caminho]){
+    FQ_MIDIA_PENDENTES[caminho] = (async()=>{
+      try{
+        const{data,error} = await sb.storage.from(FQ_MIDIA_BUCKET).createSignedUrl(caminho, FQ_MIDIA_VALIDADE_S);
+        if(error || !data || !data.signedUrl) return url;
+        FQ_MIDIA_ASSINADAS[caminho] = {url:data.signedUrl, expira:Date.now()+FQ_MIDIA_VALIDADE_S*1000};
+        return data.signedUrl;
+      }catch(e){ return url; }
+      finally{ delete FQ_MIDIA_PENDENTES[caminho]; }
+    })();
+  }
+  return FQ_MIDIA_PENDENTES[caminho];
+}
+// Atributo pra <img>: src direto quando já dá, senão data-midia-src, que
+// fqHidratarMidias troca pelo link temporário assim que ele chega.
+function fqMidiaAttrSrc(url){
+  const pronta = fqMidiaUrlPronta(url);
+  if(pronta) return `src="${escUrl(pronta)}"`;
+  return `data-midia-src="${escUrl(url)}"`;
+}
+function fqMidiaPorSrc(el, url){
+  if(!el) return;
+  const pronta = fqMidiaUrlPronta(url);
+  if(pronta){ el.src = pronta; return; }
+  el.removeAttribute('src');
+  el.setAttribute('data-midia-alvo', url);
+  fqMidiaUrlAssinada(url).then(u=>{ if(u && el.getAttribute('data-midia-alvo')===url){ el.removeAttribute('data-midia-alvo'); el.src = u; } });
+}
+function fqHidratarMidias(scope){
+  const raiz = scope || (typeof document!=='undefined' ? document : null);
+  if(!raiz || typeof raiz.querySelectorAll!=='function') return;
+  const lista = [];
+  if(typeof raiz.hasAttribute==='function' && raiz.hasAttribute('data-midia-src')) lista.push(raiz);
+  raiz.querySelectorAll('[data-midia-src]').forEach(el=>lista.push(el));
+  lista.forEach(el=>{
+    const orig = el.getAttribute('data-midia-src');
+    el.removeAttribute('data-midia-src');
+    if(orig) fqMidiaUrlAssinada(orig).then(u=>{ if(u) el.setAttribute('src', u); });
+  });
+}
+// Qualquer pedaço de tela novo com data-midia-src é hidratado sozinho,
+// sem cada tela precisar lembrar de chamar.
+(function fqObservarMidias(){
+  try{
+    if(typeof MutationObserver!=='function' || typeof document==='undefined' || !document.documentElement) return;
+    new MutationObserver(muts=>{
+      muts.forEach(m=>m.addedNodes && m.addedNodes.forEach(n=>{ if(n && n.nodeType===1) fqHidratarMidias(n); }));
+    }).observe(document.documentElement, {childList:true, subtree:true});
+  }catch(e){}
+})();
 async function fqCarregarGifsExtras(){
   if(!sb) return;
   try{
@@ -12871,10 +12956,10 @@ function gifCanvasHTML(exId, style, containerSelector, opts){
   // (isso é só pra WebViews não animarem <img src=".gif">; uma foto já
   // funciona normal em qualquer <img>).
   if(info && info.tipo==='foto'){
-    return `<img src="${escUrl(info.url)}" alt="" loading="lazy" style="${style}" onerror="this.closest('${escJs(containerSelector)}') && (this.closest('${escJs(containerSelector)}').innerHTML=thumbReserva('${escJs(exId)}','${escJs(containerSelector)}'))"/>`;
+    return `<img ${fqMidiaAttrSrc(info.url)} alt="" loading="lazy" style="${style}" onerror="this.closest('${escJs(containerSelector)}') && (this.closest('${escJs(containerSelector)}').innerHTML=thumbReserva('${escJs(exId)}','${escJs(containerSelector)}'))"/>`;
   }
   const urlPersonal = info ? info.url : null;
-  return `<canvas class="gif-cv" data-gif="${urlPersonal||(GIF_SEARCH_PATHS[0]+exId+'.gif')}" data-personalizado="${urlPersonal?'1':'0'}" data-exid="${exId}" data-fallback="${containerSelector}" data-attempt="0" style="${style}"></canvas>`;
+  return `<canvas class="gif-cv" data-gif="${escUrl(urlPersonal||(GIF_SEARCH_PATHS[0]+exId+'.gif'))}" data-personalizado="${urlPersonal?'1':'0'}" data-exid="${exId}" data-fallback="${containerSelector}" data-attempt="0" style="${style}"></canvas>`;
 }
 function gifCanvasTentar(cv, exId, containerSelector, tentativa){
   tentativa = tentativa||0;
@@ -12893,7 +12978,15 @@ function gifCanvasTentar(cv, exId, containerSelector, tentativa){
     if(cont) cont.innerHTML = thumbReserva(exId, containerSelector);
     return;
   }
-  const url = personalizado ? cv.getAttribute('data-gif') : GIF_SEARCH_PATHS[tentativa]+exId+'.gif';
+  const urlBruta = personalizado ? cv.getAttribute('data-gif') : GIF_SEARCH_PATHS[tentativa]+exId+'.gif';
+  // Gravação na pasta privada: primeiro pega o link temporário.
+  if(personalizado && fqMidiaCaminho(urlBruta)){
+    fqMidiaUrlAssinada(urlBruta).then(u=>gifCanvasCarregar(cv, exId, containerSelector, tentativa, u||urlBruta));
+    return;
+  }
+  gifCanvasCarregar(cv, exId, containerSelector, tentativa, urlBruta);
+}
+function gifCanvasCarregar(cv, exId, containerSelector, tentativa, url){
   if(typeof gifler === 'undefined'){
     console.warn('GIF: gifler não carregou — usando <img> como alternativa.');
     // Lib não carregou (ex: sem internet no instante do load) — tenta o jeito
@@ -13704,7 +13797,7 @@ function renderMeusExercicios(){
   if(!el) return;
   el.innerHTML = lista.length ? lista.map(e=>`
     <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--b)">
-      <img src="${escUrl(e.gifUrl)}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#000"/>
+      <img ${fqMidiaAttrSrc(e.gifUrl)} style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#000"/>
       <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${e.name}</div><div style="font-size:10px;color:var(--mu)">${e.muscle}</div></div>
       <button onclick="gvAbrirAdicionarATreino('${escJs(e.id)}')" style="background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);border-radius:6px;padding:5px 9px;color:#2ecc71;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap">➕ Add a um treino</button>
       <button onclick="gvExcluirCustom('${escJs(e.id)}')" style="background:rgba(225,6,0,.08);border:1px solid rgba(225,6,0,.15);border-radius:6px;padding:5px 9px;color:var(--r);font-size:10px;cursor:pointer">🗑️</button>
@@ -16562,7 +16655,7 @@ function admAbrirVideosAluno(email){
     const jaEhOficial = EXERCICIOS_COM_GIF.has(exId) || (oficial && oficial.url===url);
     return `<div style="background:var(--s2);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:8px">
       <div style="display:flex;gap:10px;align-items:center">
-        <img src="${escUrl(url)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
+        <img ${fqMidiaAttrSrc(url)} style="width:64px;height:64px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
         <div style="flex:1;min-width:0">
           <div style="font-size:12.5px;font-weight:700">${escHtml(nome)}</div>
           <div style="font-size:10.5px;color:var(--mu);margin-top:2px">${tipo==='foto'?'📷 Foto pessoal':'GIF pessoal · sem áudio'}</div>
@@ -16893,7 +16986,7 @@ function renderDemonstracoesOficiais(){
     const ex = (typeof getExById==='function') ? getExById(exId) : null;
     const nome = ex?.name || exId;
     return `<div style="display:flex;align-items:center;gap:12px;background:var(--s);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:8px">
-      <img src="${escUrl(url)}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
+      <img ${fqMidiaAttrSrc(url)} style="width:48px;height:48px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0"/>
       <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:700">${escHtml(nome)}</div>
         <div style="font-size:10.5px;color:var(--mu)">Demonstração oficial${tipo==='foto'?' · 📷 foto':''} — vale pra todos os alunos</div></div>
       <button onclick="admRemoverGifOficial('${escJs(exId)}')" style="background:rgba(225,6,0,.12);color:var(--r);border:none;border-radius:8px;padding:8px 12px;font-size:11.5px;font-weight:800;cursor:pointer;flex-shrink:0">🗑️ Remover</button>
@@ -17888,7 +17981,7 @@ function renderListaBusca(termo){
         const urlGif = ehCustom ? e.gifUrl : (temGif ? `exercicios/${e.id}.gif` : null);
         h += `<div onclick="selecionarExercicioBusca('${escJs(e.id)}')" style="display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--b);cursor:pointer;font-size:13px;color:#fff">
           <div style="width:38px;height:38px;border-radius:7px;overflow:hidden;flex-shrink:0;background:#000;display:flex;align-items:center;justify-content:center">
-            ${urlGif ? `<img src="${escUrl(urlGif)}" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='<span style=&quot;font-size:16px&quot;>${escJs(escHtml(e.emoji||'🏋️'))}</span>'"/>` : `<span style="font-size:16px">${escHtml(e.emoji||'🏋️')}</span>`}
+            ${urlGif ? `<img ${fqMidiaAttrSrc(urlGif)} loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='<span style=&quot;font-size:16px&quot;>${escJs(escHtml(e.emoji||'🏋️'))}</span>'"/>` : `<span style="font-size:16px">${escHtml(e.emoji||'🏋️')}</span>`}
           </div>
           <div style="flex:1;min-width:0">${escHtml(e.name)}${ehCustom?' 🎬':''}</div>
         </div>`;
@@ -18948,7 +19041,7 @@ function egwThumbGif(exId,u){
   const info = mfInfo(u?.gifsPersonalizados?.[exId]) || mfInfo(GIFS_EXTRAS_CACHE[exId]);
   const url = info ? info.url : (EXERCICIOS_COM_GIF.has(exId)?(GIF_SEARCH_PATHS[0]+exId+'.gif'):null);
   if(url){
-    return `<img src="${escUrl(url)}" onclick="admEditarGifExercicio('${escJs(exId)}')" onerror="this.replaceWith(Object.assign(document.createElement('button'),{innerHTML:'📷',onclick:()=>admEditarGifExercicio('${escJs(exId)}')}))" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;cursor:pointer;background:#000;border:1px solid var(--b)" title="Toque pra ver ou trocar o gif"/>`;
+    return `<img ${fqMidiaAttrSrc(url)} onclick="admEditarGifExercicio('${escJs(exId)}')" onerror="this.replaceWith(Object.assign(document.createElement('button'),{innerHTML:'📷',onclick:()=>admEditarGifExercicio('${escJs(exId)}')}))" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;cursor:pointer;background:#000;border:1px solid var(--b)" title="Toque pra ver ou trocar o gif"/>`;
   }
   return `<button type="button" onclick="admEditarGifExercicio('${escJs(exId)}')" style="width:34px;height:34px;border-radius:7px;background:var(--s2);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:13px;color:var(--mu)" title="Sem demonstração — toque pra gravar">📷</button>`;
 }
@@ -18960,7 +19053,7 @@ function admEditarGifExercicio(exId){
   const url = infoEd ? infoEd.url : (EXERCICIOS_COM_GIF.has(exId)?(GIF_SEARCH_PATHS[0]+exId+'.gif'):null);
   const nomeEl=document.getElementById('gifed-nome'); if(nomeEl) nomeEl.textContent = ex?.name || exId;
   const img=document.getElementById('gifed-preview'), vazio=document.getElementById('gifed-sem-gif');
-  if(url){ img.src=url; img.style.display='block'; vazio.style.display='none'; }
+  if(url){ fqMidiaPorSrc(img, url); img.style.display='block'; vazio.style.display='none'; }
   else { img.style.display='none'; vazio.style.display='block'; }
   const hid=document.getElementById('gifed-exid'); if(hid) hid.value=exId;
   // Só mostra "remover" quando o vídeo é PESSOAL desse aluno — se for o gif
