@@ -1,151 +1,266 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AreaCard } from '@/components/AreaCard';
-import { ExerciseRow } from '@/components/ExerciseRow';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Icon } from '@/components/Icon';
-import { PrimaryButton } from '@/components/PrimaryButton';
 import { ProgressRing } from '@/components/ProgressRing';
-import { SetChips } from '@/components/SetChips';
-import { colors, radius, space, type } from '@/theme';
+import { StreakChip } from '@/components/StreakChip';
+import { homeSummary } from '@/mocks';
+import { countSets, useWorkoutHydrated, useWorkoutStore } from '@/store/workout';
+import { areaColor, cardShadow, colors, fonts, radius, space, type, withAlpha } from '@/theme';
+import { formatNumber, greeting, plural } from '@/utils/format';
 
-/**
- * Vitrine temporária dos componentes do novo layout.
- * Na próxima etapa esta rota vira a tela Início (P1).
- */
-export default function ComponentShowcase() {
-  const bottom = useTabBarSpace();
-  const [sets, setSets] = useState([true, true, false]);
-  const toggle = (i: number) => setSets((s) => s.map((v, j) => (j === i ? !v : v)));
-  const nextSet = sets.findIndex((v) => !v);
+/** Ao abrir o app com um treino pela metade, volta direto para a ficha (uma vez por abertura). */
+let resumeChecked = false;
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  const hydrated = useWorkoutHydrated();
+  const session = useWorkoutStore((s) => s.session);
+  const sets = session ? countSets(session) : null;
+  const { user, musculacao, corrida, kids, mission, lastActivity, workoutsLeftThisWeek } = homeSummary;
+
+  useEffect(() => {
+    if (!hydrated || resumeChecked) return;
+    resumeChecked = true;
+    if (session) router.push('/treino');
+  }, [hydrated, session, router]);
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom }]}>
-        <View style={{ gap: 4 }}>
-          <Text style={type.titleXL} accessibilityRole="header">
-            Componentes
-          </Text>
-          <Text style={type.bodyRegular}>Vitrine do novo layout, antes das telas.</Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: tabSpace }]}
+    >
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <View style={styles.avatar} accessible={false} importantForAccessibility="no-hide-descendants">
+            {user.avatarUrl ? (
+              <Image source={{ uri: user.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            ) : (
+              <Text maxFontSizeMultiplier={1.2} style={styles.avatarLetter}>
+                {user.name.charAt(0).toUpperCase()}
+              </Text>
+            )}
+          </View>
+          <View style={{ flexShrink: 1 }} accessible accessibilityLabel={`${greeting()}, ${user.name}. Nível ${user.level}, ${formatNumber(user.xp)} XP`}>
+            <Text style={type.caption}>
+              {greeting()}, {user.name}
+            </Text>
+            <Text style={type.body}>
+              Nível {user.level} · {formatNumber(user.xp)} XP
+            </Text>
+          </View>
         </View>
+        <StreakChip days={user.streakDays} />
+      </View>
 
-        <Section title="ProgressRing">
-          <View style={styles.ringsRow}>
-            <ProgressRing size={104} stroke={9} progress={0.75} label="3/4" labelSize={26} sublabel="treinos" glow accessibilityLabel="Musculação, 3 de 4 treinos" />
-            <ProgressRing size={50} stroke={5} progress={2 / 3} color={colors.areaCorrida} trackOpacity={0.18} label="2/3" labelSize={12} glow accessibilityLabel="Corrida, 2 de 3" />
-            <ProgressRing size={50} stroke={5} progress={5 / 7} color={colors.areaKids} trackOpacity={0.18} label="5/7" labelSize={12} glow accessibilityLabel="Kids, 5 de 7" />
-            <ProgressRing size={44} stroke={4} progress={0.6} color={colors.areaCorrida} trackOpacity={0.18} accessibilityLabel="Continuar treino">
-              <Icon name="play" size={16} color={colors.areaCorrida} />
-            </ProgressRing>
-          </View>
-          <View style={styles.redCard}>
-            <ProgressRing size={76} stroke={8} progress={0.75} color={colors.onBrand} trackColor="rgba(255,255,255,0.2)" label="3/4" labelSize={18} labelColor={colors.onBrand} accessibilityLabel="3 de 4 treinos da semana" />
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={[type.micro, { color: colors.onBrand, letterSpacing: 1.1 }]}>FICHA DE HOJE</Text>
-              <Text style={[type.titleM, { color: colors.onBrand, fontSize: 25, lineHeight: 28 }]}>Peito e tríceps</Text>
-            </View>
-          </View>
-          <View style={{ alignItems: 'center' }}>
-            <ProgressRing size={148} stroke={12} progress={1} glow accessibilityLabel="Treino concluído">
-              <Icon name="check" size={56} color={colors.text} strokeWidth={2.6} />
-            </ProgressRing>
-          </View>
-        </Section>
+      <View style={{ gap: 4, paddingTop: 4 }}>
+        <Text style={type.titleXL} accessibilityRole="header">
+          Sua semana
+        </Text>
+        <Text style={type.bodyRegular}>
+          {workoutsLeftThisWeek > 0
+            ? `Faltam ${plural(workoutsLeftThisWeek, 'treino', 'treinos')} para bater a meta`
+            : 'Meta da semana batida'}
+        </Text>
+      </View>
 
-        <Section title="AreaCard">
-          <View style={styles.grid}>
-            <View style={{ flex: 1 }}>
-              <AreaCard area="musculacao" variant="tall" title="Musculação" eyebrow="HOJE" subtitle="Peito e tríceps" progress={0.75} progressLabel="3/4" progressSublabel="treinos" onPress={() => {}} />
-            </View>
-            <View style={{ flex: 1, gap: space.grid }}>
-              <AreaCard area="corrida" title="Corrida" subtitle="8 de 12 km" progress={2 / 3} progressLabel="2/3" />
-              <AreaCard area="kids" title="Kids" subtitle="Missão nova" progress={5 / 7} progressLabel="5/7" locked />
-            </View>
-          </View>
-        </Section>
+      {session && sets ? (
+        <ContinueCard
+          title={`${session.workoutName} · ${sets.done} de ${sets.total} séries`}
+          progress={sets.total ? sets.done / sets.total : 0}
+          color={areaColor.musculacao}
+          onPress={() => router.push('/treino')}
+        />
+      ) : (
+        <ContinueCard title={lastActivity.title} progress={lastActivity.progress} color={areaColor[lastActivity.area]} />
+      )}
 
-        <Section title="ExerciseRow">
-          <Text style={type.caption}>Ficha do dia</Text>
-          <ExerciseRow variant="list" name="Supino reto" meta="4 × 10 · 40 kg" />
-          <Text style={[type.caption, { marginTop: 6 }]}>Ficha em andamento: feito, atual e pendente</Text>
-          <ExerciseRow state="done" name="Crucifixo" meta="3 × 12 · 12 kg" onPress={() => {}} />
-          <ExerciseRow state="current" name="Tríceps corda" meta="3 × 15 · 25 kg" headerRight={<SetChips total={3} done={sets} onToggle={toggle} />}>
-            <View style={styles.videoSlot}>
-              <Text style={type.caption}>Vídeo em loop</Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={styles.valueChip}>
-                <Text style={styles.valueText}>25 kg</Text>
-              </View>
-              <View style={styles.valueChip}>
-                <Text style={styles.valueText}>15 reps</Text>
-              </View>
-              <PrimaryButton
-                label={nextSet === -1 ? 'Séries completas' : `Marcar série ${nextSet + 1}`}
-                onPress={() => nextSet !== -1 && toggle(nextSet)}
-                disabled={nextSet === -1}
-                style={{ flex: 1, minHeight: 44, borderRadius: 14, paddingVertical: 8, boxShadow: 'none' }}
-              />
-            </View>
-          </ExerciseRow>
-          <ExerciseRow state="pending" name="Tríceps testa" meta="3 × 12 · 20 kg" onPress={() => {}} />
-        </Section>
+      <View style={styles.grid}>
+        <View style={styles.gridColumn}>
+          <AreaCard
+            area="musculacao"
+            variant="tall"
+            title="Musculação"
+            eyebrow="HOJE"
+            subtitle={musculacao.todayWorkoutName}
+            progress={musculacao.done / musculacao.goal}
+            progressLabel={`${musculacao.done}/${musculacao.goal}`}
+            progressSublabel="treinos"
+            onPress={() => router.push('/musculacao')}
+          />
+        </View>
+        <View style={[styles.gridColumn, { gap: space.grid }]}>
+          {/* Corrida e Kids ainda não têm telas: os blocos só mostram o progresso. */}
+          <AreaCard
+            area="corrida"
+            title="Corrida"
+            subtitle={`${corrida.distanceKm} de ${corrida.distanceGoalKm} km`}
+            progress={corrida.done / corrida.goal}
+            progressLabel={`${corrida.done}/${corrida.goal}`}
+          />
+          <AreaCard
+            area="kids"
+            title="Kids"
+            subtitle={kids.note}
+            progress={kids.done / kids.goal}
+            progressLabel={`${kids.done}/${kids.goal}`}
+            locked
+          />
+        </View>
+      </View>
 
-        <Section title="PrimaryButton">
-          <PrimaryButton label="Finalizar treino" icon="flag" onPress={() => {}} />
-          <View style={[styles.redCard, { flexDirection: 'column', alignItems: 'stretch' }]}>
-            <PrimaryButton label="Começar treino" icon="play" variant="dark" onPress={() => {}} />
-          </View>
-        </Section>
-
-        <Text style={type.caption}>A barra de baixo é a FloatingTabBar.</Text>
-      </ScrollView>
-    </SafeAreaView>
+      <View style={styles.mission} accessible accessibilityLabel={`${mission.title}: ${mission.description}. Vale ${mission.xp} XP`}>
+        <View style={styles.missionIcon}>
+          <Icon name="bolt" size={20} color={colors.brandBright} strokeWidth={2} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.body, { fontSize: 14 }]}>{mission.title}</Text>
+          <Text style={type.caption}>{mission.description}</Text>
+        </View>
+        <View style={styles.xpPill}>
+          <Text maxFontSizeMultiplier={1.3} style={styles.xpPillText}>
+            +{mission.xp} XP
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+type ContinueProps = {
+  title: string;
+  progress: number;
+  color: string;
+  /** Sem onPress o cartão só informa (Corrida ainda não tem telas). */
+  onPress?: () => void;
+};
+
+function ContinueCard({ title, progress, color, onPress }: ContinueProps) {
+  const content = (
+    <>
+      <ProgressRing size={44} stroke={4} progress={progress} color={color} trackOpacity={0.18} accessible={false}>
+        <Icon name="play" size={16} color={color} />
+      </ProgressRing>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.caption, { fontSize: 12 }]}>Continuar de onde parou</Text>
+        <Text style={type.body}>{title}</Text>
+      </View>
+      {onPress ? <Icon name="chevronRight" size={20} color={colors.textMuted} strokeWidth={2.2} /> : null}
+    </>
+  );
+  const label = `Continuar de onde parou: ${title}`;
+  if (!onPress) {
+    return (
+      <View style={styles.continue} accessible accessibilityLabel={label}>
+        {content}
+      </View>
+    );
+  }
   return (
-    <View style={{ gap: space.row }}>
-      <Text style={type.section} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.continue, pressed && { opacity: 0.85 }]}
+    >
+      {content}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: space.screen, paddingTop: 24, gap: 24 },
-  ringsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  redCard: {
+  content: {
+    paddingHorizontal: space.screen,
+    gap: space.block,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    padding: 18,
-    borderRadius: radius.block,
-    backgroundColor: colors.brand,
+    gap: 12,
+    flexShrink: 1,
   },
-  grid: { flexDirection: 'row', gap: space.grid },
-  videoSlot: {
-    height: 116,
-    borderRadius: radius.row,
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
     backgroundColor: colors.surfaceRaised,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  valueChip: {
-    minHeight: 44,
-    minWidth: 74,
-    paddingHorizontal: 10,
-    borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: colors.surfaceRaised,
+    borderColor: 'rgba(255,255,255,0.09)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  valueText: { ...type.body, fontSize: 14 },
+  avatarLetter: {
+    fontFamily: fonts.title,
+    fontSize: 18,
+    color: colors.brandBright,
+  },
+  continue: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingLeft: 14,
+    paddingRight: 16,
+    paddingVertical: 10,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...cardShadow,
+  },
+  grid: {
+    flexDirection: 'row',
+    gap: space.grid,
+  },
+  gridColumn: {
+    flex: 1,
+  },
+  mission: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 14,
+    paddingRight: 16,
+    paddingVertical: 10,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  missionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: withAlpha(colors.brandBright, 0.12),
+    borderWidth: 1,
+    borderColor: withAlpha(colors.brandBright, 0.28),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  xpPill: {
+    minHeight: 28,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.text,
+    justifyContent: 'center',
+  },
+  xpPillText: {
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    color: colors.onLight,
+  },
 });
