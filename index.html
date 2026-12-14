@@ -82,6 +82,7 @@ function closeEbook() {
 
 // ── PACOTE COMPLETO DE EBOOKS ──
 async function comprarPacoteEbooks() {
+  if(fqNoAppDaPlay()){ fqAvisoSemCompraNoApp(); return; } // sem compra dentro do app da Play
   const u = getU();
   if (!u) { show('sc-splash'); return; }
   const ok = await fqConfirm('📚 Pacote Completo de E-Books', t('msg.220c53fcb7'), t('msg.56221a59db'));
@@ -857,6 +858,9 @@ textarea.fi{resize:vertical;min-height:80px;}
 .nbtn.active .nlbl{color:var(--r);}
 .nbtn.active .ndot{opacity:1;}
 .nbtn.active .nico{filter:drop-shadow(0 0 6px var(--rg));}
+/* Dentro do app Android da Play não aparece preço nem botão de compra
+   (ver fqNoAppDaPlay). .fq-so-site marca o que só existe no site. */
+body.fq-app-play .fq-so-site{display:none!important;}
 
 /* ADMIN */
 #sc-adm{display:none;flex-direction:column;background:var(--bg);}
@@ -2310,7 +2314,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         </div>
 
         <!-- CONSULTORIA CTA Banner -->
-        <div style="padding:16px 16px 0">
+        <div class="fq-so-site" style="padding:16px 16px 0">
           <div style="background:linear-gradient(135deg,rgba(225,6,0,.12),#0d0d0d);border:1px solid rgba(225,6,0,.25);border-radius:16px;padding:18px;position:relative;overflow:hidden">
             <div style="position:absolute;top:-20px;right:-20px;font-size:90px;opacity:.05">⭐</div>
             <div style="font-size:10px;color:var(--r);font-weight:900;letter-spacing:2px;margin-bottom:6px">⭐ ACOMPANHAMENTO PREMIUM</div>
@@ -2321,7 +2325,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         </div>
 
         <!-- PACOTE EBOOKS COMPLETO -->
-        <div style="padding:12px 16px 0">
+        <div class="fq-so-site" style="padding:12px 16px 0">
           <div style="background:linear-gradient(135deg,#0a1a00,#051000);border:1px solid rgba(46,204,113,.25);border-radius:16px;padding:18px;position:relative;overflow:hidden">
             <!-- Glow -->
             <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(46,204,113,.15),transparent 70%);pointer-events:none"></div>
@@ -2435,9 +2439,9 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           </div>
         </div>
 
-        <!-- Planos -->
-        <div style="font-size:15px;font-weight:800;margin-bottom:12px" data-i18n="ui.91b42e69c3">📅 Planos disponíveis</div>
-        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px">
+        <!-- Planos (só no site: ver fqNoAppDaPlay) -->
+        <div class="fq-so-site" style="font-size:15px;font-weight:800;margin-bottom:12px" data-i18n="ui.91b42e69c3">📅 Planos disponíveis</div>
+        <div class="fq-so-site" style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px">
           <div onclick="selConsultPlan('Mensal',this)" class="consult-plan" style="background:#111;border:2px solid var(--b);border-radius:12px;padding:14px;cursor:pointer">
             <div style="display:flex;align-items:center;justify-content:space-between">
               <div><div style="font-size:14px;font-weight:800">Plano Mensal</div><div style="font-size:10px;color:var(--t2)" data-i18n="ui.2e21fff85d">Flexível · renove quando quiser</div></div>
@@ -2463,7 +2467,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         </div>
 
         <!-- Formulário de captura -->
-        <div style="background:#0d0d0d;border:1px solid var(--b);border-radius:16px;padding:18px;margin-bottom:18px">
+        <div class="fq-so-site" style="background:#0d0d0d;border:1px solid var(--b);border-radius:16px;padding:18px;margin-bottom:18px">
           <div style="font-size:15px;font-weight:800;margin-bottom:4px" data-i18n="ui.cc68e88084">📝 Quero começar agora</div>
           <div style="font-size:11px;color:var(--t2);margin-bottom:14px" data-i18n="ui.6f504ef9db">Preencha e o Rennan entra em contato com você!</div>
           <input id="cons-nome" placeholder="Seu nome completo" style="width:100%;background:#1a1a1a;border:1px solid var(--b);border-radius:10px;padding:12px;color:#fff;font-size:13px;margin-bottom:10px"/>
@@ -2475,7 +2479,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         </div>
 
         <!-- Botão WhatsApp direto -->
-        <div style="text-align:center">
+        <div class="fq-so-site" style="text-align:center">
           <div style="font-size:12px;color:var(--t2);margin-bottom:10px">Ou fale agora mesmo:</div>
           <a href="https://wa.me/5531995250330?text=Ol%C3%A1%20Rennan!%20Tenho%20interesse%20na%20consultoria." target="_blank" style="display:inline-flex;align-items:center;gap:8px;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.3);border-radius:10px;padding:12px 24px;color:#25D366;font-size:14px;font-weight:800;text-decoration:none">
             <span style="font-size:18px">💬</span> (31) 99525-0330
@@ -2781,7 +2785,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             </div>
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
-          <div onclick="abrirPaginaPagamento()" style="padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;border-bottom:1px solid var(--b)">
+          <div class="fq-so-site" onclick="abrirPaginaPagamento()" style="padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;border-bottom:1px solid var(--b)">
             <span style="font-size:20px">💳</span>
             <div style="flex:1">
               <div style="font-size:13px;font-weight:700">Formas de Pagamento</div>
@@ -2863,7 +2867,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
     <button class="nbtn active" data-tab="home" onclick="switchTab('home',this)"><span class="nico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="nlbl" data-i18n="nav.home">Início</span><div class="ndot"></div></button>
     <button class="nbtn" data-tab="treinos" onclick="switchTab('treinos',this)"><span class="nico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg></span><span class="nlbl" data-i18n="nav.train">Treinos</span><div class="ndot"></div></button>
     <button class="nbtn" data-tab="store" onclick="switchTab('store',this)"><span class="nico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span class="nlbl" data-i18n="nav.store">Loja</span><div class="ndot"></div></button>
-    <button class="nbtn" data-tab="consult" onclick="switchTab('consult',this)"><span class="nico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span class="nlbl" data-i18n="nav.coach">Coach</span><div class="ndot"></div></button>
+    <button class="nbtn fq-so-site" data-tab="consult" onclick="switchTab('consult',this)"><span class="nico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span class="nlbl" data-i18n="nav.coach">Coach</span><div class="ndot"></div></button>
     <button class="nbtn" data-tab="evo" onclick="switchTab('evo',this)"><span class="nico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg></span><span class="nlbl" data-i18n="nav.evolucao">Evolução</span><div class="ndot"></div></button>
     <button class="nbtn" data-tab="perfil" onclick="switchTab('perfil',this)"><span class="nico" id="nav-perfil-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span class="nlbl" data-i18n="nav.profile">Perfil</span><div class="ndot"></div></button>
   </div></button>
@@ -4042,6 +4046,59 @@ function fqBannerAndroidInit(){
 // aparelho), esse é o CTA principal da campanha de anúncio — por isso NÃO
 // olha pro fq_banner_android_fechado: mesmo quem já fechou o aviso no
 // passado continua vendo o botão de instalar na tela inicial.
+// ══ APP DA PLAY: SEM COMPRA DENTRO DO APP ══
+// A Play exige o faturamento dela para assinatura e conteúdo digital
+// vendidos dentro do app, e não deixa o app levar o aluno para pagar em
+// outro lugar. Por isso, dentro do app Android (o app da Play ou o atalho
+// instalado no Android), o FitQuest não mostra preço nem botão de compra.
+// A venda continua só no site aberto no navegador. Quem assina no site
+// entra no app com a mesma conta e já encontra o acesso liberado.
+// A marca fica no sessionStorage (por aba), e não no localStorage, porque
+// o app da Play divide o armazenamento com o Chrome do aparelho: uma marca
+// permanente esconderia a compra também no navegador.
+const FQ_PACOTE_PLAY='com.fitquest.meuapp';
+function fqNoAppDaPlay(){
+  try{
+    if(sessionStorage.getItem('fq_app_play')==='1') return true;
+    const ref=String(document.referrer||'');
+    if(ref.indexOf('android-app://'+FQ_PACOTE_PLAY)===0){
+      sessionStorage.setItem('fq_app_play','1');
+      return true;
+    }
+    if(!/Android/i.test(String(navigator.userAgent||''))) return false;
+    return fqBannerAndroidJaNoApp()===true;
+  }catch(e){ return false; }
+}
+function fqAplicarModoAppPlay(){
+  try{ if(fqNoAppDaPlay()) document.body.classList.add('fq-app-play'); }catch(e){}
+}
+// Aviso neutro no lugar da compra: não cita preço, site nem outra forma de
+// pagamento (a Play proíbe convidar a pagar fora do app).
+async function fqAvisoSemCompraNoApp(){
+  const ok=await fqDialog({
+    title:'Assinatura',
+    msg:'A compra de planos e conteúdos não está disponível neste app.\n\nSe você já tem assinatura ou já comprou algum conteúdo, toque em "Atualizar acesso".',
+    okText:'Atualizar acesso', cancelText:'Fechar', icon:'🔒'
+  });
+  if(ok) fqAtualizarAcesso();
+}
+// Busca a conta no banco de novo (ex.: o aluno assinou pelo site agora há
+// pouco) e reabre o app se o acesso estiver liberado.
+async function fqAtualizarAcesso(){
+  const u=getU();
+  if(!u){ fqToast(t('msg.9bca989b76'),'warn'); return; }
+  const fresh=await loadUDB(u.id);
+  if(!fresh){ fqToast('Não consegui verificar agora. Tente de novo em instantes.','warn',5000); return; }
+  const users=DB.get('fq_users')||{};
+  users[u.email]={...users[u.email],...fresh};
+  DB.set('fq_users',users);
+  if(temAcesso(users[u.email])){
+    fqToast('✅ Acesso atualizado!','ok');
+    loadApp(u.email); show('sc-app');
+  }else{
+    fqToast('Ainda não há assinatura ativa nesta conta.','info',5000);
+  }
+}
 function fqSplashAndroidInit(){
   try{
     if(!/Android/i.test(navigator.userAgent)) return;
@@ -6488,8 +6545,8 @@ async function renderKidsConteudo(){
       <div style="text-align:center;padding:10px 6px 4px">
         <div style="font-size:40px;margin-bottom:10px">🔒</div>
         <div style="font-size:15px;font-weight:800">Recurso de assinante</div>
-        <div style="font-size:12.5px;color:var(--t2);margin-top:6px;line-height:1.5">Os treinos Kids & Teens fazem parte do plano pago do FitQuest. Assine pra desbloquear os 11 treinos e o plano de corrida.</div>
-        <button onclick="abrirAssinatura()" style="margin-top:18px;width:100%;background:var(--r);color:#fff;border:none;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;cursor:pointer">⭐ Assinar FitQuest</button>
+        <div style="font-size:12.5px;color:var(--t2);margin-top:6px;line-height:1.5">Os treinos Kids & Teens fazem parte do plano pago do FitQuest.${fqNoAppDaPlay()?'':' Assine pra desbloquear os 11 treinos e o plano de corrida.'}</div>
+        ${fqNoAppDaPlay()?`<button onclick="fqAtualizarAcesso()" style="margin-top:18px;width:100%;background:var(--r);color:#fff;border:none;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;cursor:pointer">🔄 Atualizar acesso</button>`:`<button onclick="abrirAssinatura()" style="margin-top:18px;width:100%;background:var(--r);color:#fff;border:none;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;cursor:pointer">⭐ Assinar FitQuest</button>`}
       </div>`;
     return;
   }
@@ -6669,8 +6726,8 @@ async function renderMobRotinas(){
       <div style="text-align:center;padding:10px 6px 4px">
         <div style="font-size:40px;margin-bottom:10px">🔒</div>
         <div style="font-size:15px;font-weight:800">Recurso de assinante</div>
-        <div style="font-size:12.5px;color:var(--t2);margin-top:6px;line-height:1.5">As rotinas de Alongamento & Mobilidade fazem parte do plano pago do FitQuest. Assine pra desbloquear todas as 16 rotinas.</div>
-        <button onclick="abrirAssinatura()" style="margin-top:18px;width:100%;background:var(--r);color:#fff;border:none;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;cursor:pointer">⭐ Assinar FitQuest</button>
+        <div style="font-size:12.5px;color:var(--t2);margin-top:6px;line-height:1.5">As rotinas de Alongamento & Mobilidade fazem parte do plano pago do FitQuest.${fqNoAppDaPlay()?'':' Assine pra desbloquear todas as 16 rotinas.'}</div>
+        ${fqNoAppDaPlay()?`<button onclick="fqAtualizarAcesso()" style="margin-top:18px;width:100%;background:var(--r);color:#fff;border:none;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;cursor:pointer">🔄 Atualizar acesso</button>`:`<button onclick="abrirAssinatura()" style="margin-top:18px;width:100%;background:var(--r);color:#fff;border:none;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;cursor:pointer">⭐ Assinar FitQuest</button>`}
       </div>`;
     return;
   }
@@ -10038,6 +10095,7 @@ async function checkPay(){
 
 // Cria o checkout no servidor (Edge Function) — preço vem do banco, nunca do navegador
 async function fqCheckout(productId, fallbackLink){
+  if(fqNoAppDaPlay()){ fqAvisoSemCompraNoApp(); return; } // sem compra dentro do app da Play
   const u=getU();
   if(!u){show('sc-auth');switchAuth('login');return;}
   fqToast('Abrindo o pagamento seguro...','info',2500);
@@ -12133,7 +12191,8 @@ function renderBannerTrial(u){
     // o banner da tela inicial vira a PRÓPRIA chamada da promoção — é a
     // primeira coisa que o aluno vê, bem mais chamativo que o texto
     // genérico de "teste grátis" que estava passando despercebido.
-    if(pixFundadorAtiva()){
+    const appPlay = fqNoAppDaPlay(); // no app da Play: sem oferta, preço nem botão de assinar
+    if(!appPlay && pixFundadorAtiva()){
       const restantes = pixFundadorVagasRestantes();
       el.innerHTML = `
       <div onclick="abrirAssinatura()" style="margin:0 20px 12px;cursor:pointer;position:relative;overflow:hidden;
@@ -12157,14 +12216,15 @@ function renderBannerTrial(u){
         <div style="font-size:12px;font-weight:800;color:${urgente?'#f39c12':'#2ecc71'}">
           ${horas <= 1 ? 'Última hora grátis!' : `${horas}h de teste grátis`}
         </div>
-        <div style="font-size:10.5px;color:var(--t2)">Depois, a partir de ${PLANOS.anual.preco}/mês para continuar</div>
+        ${appPlay?'':`<div style="font-size:10.5px;color:var(--t2)">Depois, a partir de ${PLANOS.anual.preco}/mês para continuar</div>`}
       </div>
-      ${!urgente?`<button onclick="abrirAssinatura()" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);border-radius:7px;color:#2ecc71;font-size:11px;font-weight:800;padding:7px 12px;cursor:pointer;flex-shrink:0">Assinar</button>`:`<button onclick="abrirAssinatura()" style="background:#f39c12;border:none;border-radius:7px;color:#000;font-size:11px;font-weight:800;padding:7px 12px;cursor:pointer;flex-shrink:0">Assinar</button>`}
+      ${appPlay?'':!urgente?`<button onclick="abrirAssinatura()" style="background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.4);border-radius:7px;color:#2ecc71;font-size:11px;font-weight:800;padding:7px 12px;cursor:pointer;flex-shrink:0">Assinar</button>`:`<button onclick="abrirAssinatura()" style="background:#f39c12;border:none;border-radius:7px;color:#000;font-size:11px;font-weight:800;padding:7px 12px;cursor:pointer;flex-shrink:0">Assinar</button>`}
     </div>`;
   }
 }
 
 function abrirAssinatura(){
+  if(fqNoAppDaPlay()){ fqAvisoSemCompraNoApp(); return; } // sem compra dentro do app da Play
   abrirModal('modal-assinatura');
   renderModalAssinatura();
 }
@@ -12274,6 +12334,7 @@ function selecionarPlano(id){
 }
 
 async function irParaPagamento(planoId){
+  if(fqNoAppDaPlay()){ fqAvisoSemCompraNoApp(); return; } // sem compra dentro do app da Play
   const plano = PLANOS[planoId];
   if(!plano){ fqToast('Escolha um plano antes de continuar.','warn'); return; }
   const u = getU();
@@ -12326,6 +12387,7 @@ function urlPaginaPagamento(u){
 // Acesso manual (qualquer aluno, a qualquer momento, pelo menu do Perfil —
 // "Formas de Pagamento"), independente de estar ou não com acesso vencido.
 function abrirPaginaPagamento(){
+  if(fqNoAppDaPlay()){ fqAvisoSemCompraNoApp(); return; } // sem compra dentro do app da Play
   const u = getU();
   location.href = u ? urlPaginaPagamento(u) : 'pagamento.html';
 }
@@ -12335,7 +12397,23 @@ function abrirPaginaPagamento(){
 // mesma página usada no menu do Perfil e no site, com as mesmas opções
 // (Pix R$100 anual à vista ou cartão em até 12x).
 function mostrarTelaExpirada(u){
+  if(fqNoAppDaPlay()){ mostrarTelaExpiradaApp(u); return; }
   location.href = urlPaginaPagamento(u);
+}
+
+// Versão do app da Play: tela neutra, sem preço nem link de pagamento.
+function mostrarTelaExpiradaApp(u){
+  const el=document.getElementById('expirado-content');
+  if(el){
+    el.innerHTML=`<div style="padding:28px 22px;text-align:center">
+      <div style="font-size:46px;margin-bottom:12px">⏳</div>
+      <div style="font-size:20px;font-weight:900">Seu período de teste terminou</div>
+      <div style="font-size:13px;color:var(--t2);margin-top:8px;line-height:1.6">Esta conta ainda não tem assinatura ativa. Se você já assinou, toque em "Atualizar acesso".</div>
+      <button class="btn-p" style="margin-top:22px" onclick="fqAtualizarAcesso()">🔄 Atualizar acesso</button>
+      <button onclick="doLogout()" style="width:100%;margin-top:10px;background:transparent;border:1px solid var(--b);border-radius:12px;padding:12px;color:var(--t2);font-size:13px;font-weight:700;cursor:pointer">Sair da conta</button>
+    </div>`;
+  }
+  show('sc-expirado');
 }
 
 // Tela mostrada pro aplicante de personal enquanto o cadastro está
@@ -12554,8 +12632,8 @@ function renderPerfilPlano(u){
     el.innerHTML=`<div style="background:var(--s);border:1px solid var(--b);border-radius:14px;padding:16px">
       <div style="font-size:11px;color:var(--t2);font-weight:800;text-transform:uppercase;letter-spacing:.5px">Meu Plano</div>
       <div style="font-size:16px;font-weight:900;margin-top:4px">🎁 ${horas<=1?'Última hora':horas+'h'} de teste grátis</div>
-      <div style="font-size:11.5px;color:var(--t2);margin-top:4px">Depois, a partir de ${PLANOS.anual.preco}/mês</div>
-      <button onclick="abrirAssinatura()" style="width:100%;margin-top:12px;background:var(--r);color:#fff;border:none;border-radius:9px;padding:11px;font-size:12.5px;font-weight:800;cursor:pointer">⭐ Assinar agora</button>
+      ${fqNoAppDaPlay()?'':`<div style="font-size:11.5px;color:var(--t2);margin-top:4px">Depois, a partir de ${PLANOS.anual.preco}/mês</div>
+      <button onclick="abrirAssinatura()" style="width:100%;margin-top:12px;background:var(--r);color:#fff;border:none;border-radius:9px;padding:11px;font-size:12.5px;font-weight:800;cursor:pointer">⭐ Assinar agora</button>`}
     </div>`;
     return;
   }
@@ -12564,8 +12642,11 @@ function renderPerfilPlano(u){
   el.innerHTML=`<div style="background:rgba(243,156,18,.08);border:1px solid rgba(243,156,18,.3);border-radius:14px;padding:16px">
     <div style="font-size:11px;color:#f39c12;font-weight:800;text-transform:uppercase;letter-spacing:.5px">Meu Plano</div>
     <div style="font-size:16px;font-weight:900;margin-top:4px">⏳ Teste grátis encerrado</div>
-    <div style="font-size:11.5px;color:var(--t2);margin-top:4px">Assine pra continuar com acesso completo</div>
-    <button onclick="abrirAssinatura()" style="width:100%;margin-top:12px;background:#f39c12;color:#000;border:none;border-radius:9px;padding:11px;font-size:12.5px;font-weight:800;cursor:pointer">⭐ Assinar agora</button>
+    ${fqNoAppDaPlay()
+      ?`<div style="font-size:11.5px;color:var(--t2);margin-top:4px">Se você já assinou, toque abaixo para atualizar.</div>
+    <button onclick="fqAtualizarAcesso()" style="width:100%;margin-top:12px;background:#f39c12;color:#000;border:none;border-radius:9px;padding:11px;font-size:12.5px;font-weight:800;cursor:pointer">🔄 Atualizar acesso</button>`
+      :`<div style="font-size:11.5px;color:var(--t2);margin-top:4px">Assine pra continuar com acesso completo</div>
+    <button onclick="abrirAssinatura()" style="width:100%;margin-top:12px;background:#f39c12;color:#000;border:none;border-radius:9px;padding:11px;font-size:12.5px;font-weight:800;cursor:pointer">⭐ Assinar agora</button>`}
   </div>`;
 }
 function renderPerfil(u){
@@ -21765,7 +21846,7 @@ function posterCard(p, u){
   const badge = owned
     ? `<div class="poster-card-owned">${t('tpl.5254f646b5')}</div>`
     : `<div class="poster-card-new">${p.tag}</div>`;
-  const lock = owned ? '' : `<div class="poster-card-lock">🔒 ${p.priceLabel}</div>`;
+  const lock = owned ? '' : `<div class="poster-card-lock">🔒${fqNoAppDaPlay()?'':' '+p.priceLabel}</div>`;
 
   return `<div class="poster-card" onclick="openMovie('${escJs(p.id)}')">
     <img src="${escUrl(img)}" class="poster-card-img" alt="${p.title}"
@@ -22188,7 +22269,7 @@ function renderStore(u){try{
 
 function movieCard(p, u){
   const owned = (u?.purchases||[]).includes(p.id) || (u?.trainApproved && p.id==='free') || u?.pacoteEbooks;
-  const lock = owned ? '' : `<div class="movie-card-locked">🔒 ${p.priceLabel}</div>`;
+  const lock = owned ? '' : `<div class="movie-card-locked">🔒${fqNoAppDaPlay()?'':' '+p.priceLabel}</div>`;
   const badge = `<div class="movie-card-badge" style="background:${p.tagColor}">${p.tag}</div>`;
   return `<div class="movie-card" onclick="openMovie('${escJs(p.id)}')">
     <div class="movie-card-poster-bg" style="background:linear-gradient(135deg,${p.color}33,#000)">
@@ -22202,7 +22283,7 @@ function movieCard(p, u){
     <div class="movie-card-info">
       <div class="movie-card-title">${p.title}</div>
       <div class="movie-card-sub">${p.subtitle}</div>
-      <div class="movie-card-price">${owned?'✅ Disponível':p.priceLabel}</div>
+      <div class="movie-card-price">${owned?'✅ Disponível':(fqNoAppDaPlay()?'🔒':p.priceLabel)}</div>
     </div>
   </div>`;
 }
@@ -22273,6 +22354,11 @@ function openMovie(id){
     <!-- CTA -->
     ${owned
       ? `<button class="btn-p" onclick="openEbook('${escJs(p.id)}')">📖 Acessar E-Book</button>`
+      : fqNoAppDaPlay()
+      // No app da Play: sem preço nem botão de compra (ver fqNoAppDaPlay)
+      ? `<div style="background:var(--s);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:12px;text-align:center;font-size:12px;color:var(--t2);line-height:1.5">🔒 Este conteúdo não está liberado nesta conta.</div>
+        <button onclick="fqAtualizarAcesso()" class="btn-p">🔄 Atualizar acesso</button>
+        <button onclick="closeModal('modal-movie')" style="width:100%;padding:12px;background:transparent;border:1px solid var(--b);border-radius:12px;color:var(--t2);font-size:13px;font-weight:700;cursor:pointer;margin-top:8px">Continuar navegando</button>`
       : `<div style="background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.15);border-radius:12px;padding:14px;margin-bottom:12px;text-align:center">
           <div style="font-size:28px;font-weight:900;color:var(--r);margin-bottom:2px">${p.priceLabel}</div>
           <div style="font-size:11px;color:var(--mu)">${t('tpl.345586c4b0')}</div>
@@ -22794,6 +22880,7 @@ let intakeState = {
 };
 
 function openIntake(programId){
+  if(fqNoAppDaPlay()){ fqAvisoSemCompraNoApp(); return; } // sem compra dentro do app da Play
   const p = CATALOG.find(c=>c.id===programId);
   if(!p) return;
   const questions = INTAKE_QUESTIONS[programId]||[];
@@ -23251,6 +23338,7 @@ function dismissBanner(){
 // ══ INIT ══
 (async function init(){
   try{
+    fqAplicarModoAppPlay();
     fqBannerAndroidInit();
     fqSplashAndroidInit();
     // Session timeout: logout automático após 7 dias
