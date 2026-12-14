@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Workout } from '@/types/api';
@@ -177,12 +177,9 @@ export const useWorkoutStore = create<State>()(
 
 /** true depois que o estado salvo no aparelho foi lido. */
 export function useWorkoutHydrated(): boolean {
-  const [hydrated, setHydrated] = useState(() => useWorkoutStore.persist.hasHydrated());
-  useEffect(() => {
-    if (hydrated) return;
-    const unsub = useWorkoutStore.persist.onFinishHydration(() => setHydrated(true));
-    setHydrated(useWorkoutStore.persist.hasHydrated());
-    return unsub;
-  }, [hydrated]);
-  return hydrated;
+  return useSyncExternalStore(
+    (onChange) => useWorkoutStore.persist.onFinishHydration(onChange),
+    () => useWorkoutStore.persist.hasHydrated(),
+    () => false,
+  );
 }
