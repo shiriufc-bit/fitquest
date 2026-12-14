@@ -11,6 +11,21 @@
 <link rel="manifest" href="manifest.json"/>
 <!-- Meta Pixel Code -->
 <script>
+// O Pixel da Meta roda só no site aberto no navegador. Dentro do app
+// Android instalado (o app da Play Store ou o atalho instalado), ele não
+// carrega: o app é de saúde e a ficha de Segurança dos dados da Play
+// declara que nada é compartilhado com anunciantes. Sem o Pixel, fbq fica
+// indefinido, e as chamadas fbq(...) do app já checam isso antes de rodar.
+function fqPixelNoAppAndroid(){
+  try{
+    if(!/Android/i.test(navigator.userAgent)) return false;
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.matchMedia('(display-mode: fullscreen)').matches
+      || window.matchMedia('(display-mode: minimal-ui)').matches
+      || (document.referrer||'').indexOf('android-app://')===0;
+  }catch(e){ return false; }
+}
+if(!fqPixelNoAppAndroid()){
 !function(f,b,e,v,n,t,s)
 {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
 n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -21,6 +36,7 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
 fbq('init', '648732642720147');
 fbq('track', 'PageView');
+}
 </script>
 <noscript><img height="1" width="1" style="display:none"
 src="https://www.facebook.com/tr?id=648732642720147&ev=PageView&noscript=1"
@@ -13146,7 +13162,7 @@ async function gvSalvarResultado(){
 // ══ VÍDEO DE CORREÇÃO — o aluno grava e envia pro Rennan revisar ══
 // Diferente do "gravar meu vídeo" acima (que vira GIF de 8s, só pra
 // referência visual pessoal), aqui é um VÍDEO DE VERDADE (MediaRecorder,
-// até 20s, com áudio), guardado no Storage num bucket separado e privado
+// até 20s, sem áudio), guardado no Storage num bucket separado e privado
 // (link assinado, não público) — porque é execução real do aluno, mais
 // sensível que um GIF de demonstração genérico.
 // ══════════════════════════════════════════════════════════════════════
@@ -13169,10 +13185,10 @@ function vcSetEstado(idVisivel){
 let vcFacing='user';
 async function vcIniciarCamera(){
   try{
-    vcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:vcFacing}, audio:true});
+    vcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:vcFacing}, audio:false}); // sem som: o personal só precisa ver a execução
     const v=document.getElementById('vc-video'); if(v) v.srcObject=vcStream;
   }catch(e){
-    fqToast('Não consegui acessar a câmera (ou o microfone). Verifique a permissão do navegador.','warn',5500);
+    fqToast('Não consegui acessar a câmera. Verifique a permissão do navegador.','warn',5500);
     closeModal('modal-video-correcao');
   }
 }
@@ -13190,7 +13206,7 @@ function vcCancelar(){ vcPararCamera(); vcBlobPronto=null; closeModal('modal-vid
 function vcComecarGravacao(){
   if(!vcStream) return;
   vcChunks=[];
-  let mimeType='video/webm;codecs=vp8,opus';
+  let mimeType='video/webm;codecs=vp8';
   if(typeof MediaRecorder==='undefined'){
     fqToast('Seu navegador não sabe gravar vídeo. Tenta em outro aparelho/navegador.','warn',5500);
     return;
@@ -16251,7 +16267,7 @@ async function admResponderPostural(email, avId){
 // ══ PASTA DE VÍDEOS POR ALUNO (painel admin) ══
 // Junta num só lugar os 2 tipos de vídeo que um aluno pode gravar:
 // GIF pessoal do exercício (gifsPersonalizados — sem áudio, já no formato
-// usado como demonstração) e vídeo de correção (correcoesVideo — com áudio,
+// usado como demonstração) e vídeo de correção (correcoesVideo — sem áudio desde a v326,
 // pensado pra feedback individual). Só o primeiro tipo pode virar
 // demonstração OFICIAL (mesmo mecanismo de gifs_extras da v263); o de
 // correção fica só pra consulta, porque é outro formato de arquivo.
