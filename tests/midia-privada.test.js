@@ -193,7 +193,9 @@ teste('SQL: só aluno, personal, admin e demonstração oficial; pasta privada s
 
 teste('service worker com versão nova', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(/const CACHE_NAME = 'fitquest-v333';/.test(sw));
+  // v333 trouxe a mídia privada; versões depois dela também valem.
+  const m = sw.match(/const CACHE_NAME = 'fitquest-v(\d+)';/);
+  assert.ok(m && Number(m[1]) >= 333);
 });
 
 (async () => {
