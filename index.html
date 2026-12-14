@@ -11,6 +11,21 @@
 <link rel="manifest" href="manifest.json"/>
 <!-- Meta Pixel Code -->
 <script>
+// O Pixel da Meta roda só no site aberto no navegador. Dentro do app
+// Android instalado (o app da Play Store ou o atalho instalado), ele não
+// carrega: o app é de saúde e a ficha de Segurança dos dados da Play
+// declara que nada é compartilhado com anunciantes. Sem o Pixel, fbq fica
+// indefinido, e as chamadas fbq(...) do app já checam isso antes de rodar.
+function fqPixelNoAppAndroid(){
+  try{
+    if(!/Android/i.test(navigator.userAgent)) return false;
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.matchMedia('(display-mode: fullscreen)').matches
+      || window.matchMedia('(display-mode: minimal-ui)').matches
+      || (document.referrer||'').indexOf('android-app://')===0;
+  }catch(e){ return false; }
+}
+if(!fqPixelNoAppAndroid()){
 !function(f,b,e,v,n,t,s)
 {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
 n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -21,6 +36,7 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
 fbq('init', '648732642720147');
 fbq('track', 'PageView');
+}
 </script>
 <noscript><img height="1" width="1" style="display:none"
 src="https://www.facebook.com/tr?id=648732642720147&ev=PageView&noscript=1"
@@ -2183,6 +2199,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <div id="gym-modo-nosso" onclick="setModoTreino('nosso')" style="flex:1;text-align:center;padding:12px 8px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;transition:all .2s">🤖 Nosso Plano</div>
             <div id="gym-modo-meu" onclick="setModoTreino('meu')" style="flex:1;text-align:center;padding:12px 8px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;transition:all .2s" data-i18n="ui.29bc9f9672">✏️ Meu Treino</div>
           </div>
+          <div id="gym-saude-info"></div>
           <div class="wk-weeks" id="gym-wtabs"></div>
           <div class="wk-day-btns" id="gym-day-btns"></div>
           <div id="gym-turbo-btn" style="margin:0 16px 14px"></div>
@@ -8068,8 +8085,18 @@ function RD_perfil(an,semente){
   else if(/resist|condicion/.test(objs))objetivo='resistencia';
 
   // Idade e FC máxima (Tanaka: 208 - 0.7 × idade)
-  let idade=30;
-  if(an.nasc){const y=new Date(an.nasc).getFullYear();if(y>1900)idade=new Date().getFullYear()-y;}
+  // Data de nascimento fora do possível (futuro, digitação errada) não vira idade:
+  // antes um nascimento no futuro gerava idade -4 e FC máxima 211.
+  let idade=30, idadeInformada=false;
+  if(an.nasc){
+    const d=new Date(an.nasc);
+    if(!isNaN(d.getTime())){
+      const hoje=new Date();
+      let i=hoje.getFullYear()-d.getFullYear();
+      if(hoje.getMonth()<d.getMonth()||(hoje.getMonth()===d.getMonth()&&hoje.getDate()<d.getDate()))i--;
+      if(i>=14&&i<=100){idade=i;idadeInformada=true;}
+    }
+  }
   const fcMax=Math.round(208-0.7*idade);
 
   // Recuperação: sono, estresse e idade limitam volume
@@ -8123,6 +8150,9 @@ function RD_perfil(an,semente){
     const m=String(an.ritmoAtual).match(/(\d+)[:\.](\d+)/);
     if(m)ritmoAtual=parseInt(m[1])+parseInt(m[2])/60;
     else{const m2=String(an.ritmoAtual).match(/(\d+(?:[.,]\d+)?)/);if(m2)ritmoAtual=parseFloat(m2[1].replace(',','.'));}
+    // Ritmo confortável fora de 3:00 a 15:00 min/km é erro de digitação, não um
+    // ritmo real (2:00 virava tiros a 1:37/km). Ignora e estima pelo nível.
+    if(!(ritmoAtual>=3&&ritmoAtual<=15))ritmoAtual=null;
   }
 
   // Dias por semana disponíveis pra correr (2 a 5 — nunca 1) e data da prova, se informada
@@ -8171,17 +8201,121 @@ function RD_perfil(an,semente){
     obesidade:/obesidade/i.test(saudeTxt) || (imc!==null && imc>=30),
   };
 
-  return {nivel,dias,dur,objetivo,idade,fcMax,recup,ambiente,corrida,foco,
+  // Intensidade da dor informada (0 a 3). Só conta se o aluno marcou alguma região.
+  const temDor=/joelho|lombar|cervical|ombro|cotovelo|punho|quadril|tornozelo|h[ée]rni/i.test(lesTxt);
+  const dorTxt=String(an.dorInt||'').toLowerCase();
+  let dorNivel=0;
+  if(temDor){
+    if(/intensa|7-10/.test(dorTxt))dorNivel=3;
+    else if(/moderada|4-6/.test(dorTxt))dorNivel=2;
+    else if(/leve|1-3/.test(dorTxt))dorNivel=1;
+  }
+  // Dor lombar intensa recebe a mesma proteção de coluna da hérnia de disco.
+  if(flags.lombar&&dorNivel===3)flags.hernia=true;
+  // Betabloqueador muda a resposta da frequência cardíaca: as zonas de FC deixam de valer.
+  flags.betabloqueador=/atenolol|propranolol|metoprolol|carvedilol|bisoprolol|nebivolol|sotalol|nadolol|pindolol|betabloq/i.test(String(an.medDesc||''));
+  const sedentario=nivel==='destreinado'||/sedent/i.test(String(an.ativo||''));
+
+  const risco=RD_avaliarRisco({idade,imc,flags,dorNivel,sedentario});
+
+  // Teto de dificuldade técnica (escala do RD_nivelTecnico): quem está começando ou
+  // tem risco de saúde não recebe calistenia avançada nem olímpico; risco alto
+  // fica com máquina, halteres e peso corporal básico.
+  let tetoTecnico=99;
+  if(nivel==='destreinado'||nivel==='iniciante'||risco.nivel==='moderado')tetoTecnico=3;
+  if(risco.nivel==='alto')tetoTecnico=2.5;
+
+  return {nivel,dias,dur,objetivo,idade,idadeInformada,fcMax,recup,ambiente,corrida,foco,
     nivelCorrida,ritmoAtual,diasCorrida,dataProva,cargaSupino,cargaAgacho,evitar,
     seed:RD_hashSemente(semente),
     lesoes:flags, // todas as flags clínicas — RD_pool consulta cada uma delas
     flags,
     imc,
-    peso};
+    peso,
+    dorNivel,
+    sedentario,
+    risco,
+    fatorVolume:risco.nivel==='alto'?0.7:(risco.nivel==='moderado'?0.85:1),
+    tetoTecnico};
+}
+
+// ══════════════════════════════════════════════════════════════
+// RISCO DE SAÚDE DO ALUNO — decide o quanto o motor segura volume e
+// intensidade. Não é diagnóstico: só usa o que o aluno informou na anamnese.
+// alto: cardiopatia, 70+, IMC 40+, dor intensa, ou 60+ com outra condição.
+// moderado: 60+, hipertensão, diabetes, osteoporose, obesidade ou dor moderada.
+// ══════════════════════════════════════════════════════════════
+function RD_avaliarRisco({idade,imc,flags,dorNivel,sedentario}){
+  const motivos=[];
+  let nivel='baixo';
+  const sobe=n=>{if(n==='alto'||(n==='moderado'&&nivel==='baixo'))nivel=n;};
+  const condicoes=['hipertensao','diabetes','osteoporose','obesidade'].filter(k=>flags[k]);
+  if(flags.cardiaco){motivos.push('problema cardíaco');sobe('alto');}
+  if(idade>=70){motivos.push(idade+' anos');sobe('alto');}
+  else if(idade>=60){motivos.push(idade+' anos');sobe(condicoes.length?'alto':'moderado');}
+  if(imc!==null&&imc>=40){motivos.push('IMC '+imc.toFixed(0));sobe('alto');}
+  if(dorNivel===3){motivos.push('dor intensa');sobe('alto');}
+  else if(dorNivel===2){motivos.push('dor moderada');sobe('moderado');}
+  const nomes={hipertensao:'hipertensão',diabetes:'diabetes',osteoporose:'osteoporose/osteopenia',obesidade:'obesidade'};
+  condicoes.forEach(k=>{motivos.push(nomes[k]);sobe('moderado');});
+  if(condicoes.length>=2&&idade>=45)sobe('alto');
+  // Liberação médica: segue a lógica de triagem pré-participação (ACSM) — doença
+  // cardiovascular ou metabólica conhecida, principalmente em quem é sedentário.
+  const liberacaoMedica=!!(flags.cardiaco
+    ||(flags.diabetes&&(sedentario||idade>=45))
+    ||(flags.hipertensao&&(sedentario||idade>=60))
+    ||(idade>=70&&sedentario));
+  return {nivel,motivos,liberacaoMedica};
+}
+
+// Avisos de saúde que o aluno vê na tela do treino (musculação e corrida).
+// Calculados na hora a partir da anamnese — não precisam de coluna nova no banco.
+// Textos orientam e encaminham; nunca dizem que o aluno tem ou não tem algo.
+function RD_avisosSaude(p){
+  if(!p||!p.risco)return [];
+  const f=p.flags||{};
+  const out=[];
+  if(f.cardiaco){
+    out.push({tipo:'liberacao',texto:'Você informou problema cardíaco. Antes de começar, peça ao seu cardiologista a liberação para exercício. Seu treino está em intensidade leve a moderada, sem tiros nem esforço máximo.'});
+  }else if(p.risco.liberacaoMedica){
+    const cond=[f.hipertensao?'hipertensão':null,f.diabetes?'diabetes':null].filter(Boolean).join(' e ');
+    out.push({tipo:'liberacao',texto:cond
+      ?`Por causa da ${cond} que você informou, o ideal é passar por uma avaliação médica antes de aumentar a intensidade. Começamos com cargas moderadas.`
+      :`Como você está começando agora, aos ${p.idade} anos, vale uma consulta médica de rotina antes de evoluir as cargas.`});
+  }
+  if(p.dorNivel===3){
+    out.push({tipo:'liberacao',texto:'Você relatou dor intensa. Procure um médico ou fisioterapeuta para avaliar a região antes de treinar com carga. Tiramos do treino os exercícios que forçam essa área.'});
+  }
+  if(f.osteoporose)out.push({tipo:'ajuste',texto:'Por causa da osteoporose/osteopenia, tiramos exercícios de impacto, de flexão e de torção da coluna.'});
+  if(f.obesidade)out.push({tipo:'ajuste',texto:'Priorizamos exercícios sem impacto, para proteger joelhos, quadril e coluna.'});
+  if(f.betabloqueador)out.push({tipo:'ajuste',texto:'Seu remédio pode manter os batimentos mais baixos no esforço. Guie-se pelo cansaço (conseguir falar frases curtas) em vez das zonas de frequência cardíaca.'});
+  if(p.risco.nivel!=='baixo'){
+    out.push({tipo:'ajuste',texto:'Volume e intensidade foram ajustados à sua idade e saúde. Se sentir dor no peito, falta de ar fora do normal, tontura ou palpitação, pare o treino e procure atendimento.'});
+  }
+  return out;
+}
+
+// HTML dos avisos (textos fixos do próprio app; o único número vem da idade validada).
+function RD_avisosSaudeHtml(p){
+  return RD_avisosSaude(p).map(a=>{
+    const cor=a.tipo==='liberacao'?'231,76,60':'243,156,18';
+    const hex=a.tipo==='liberacao'?'#e74c3c':'#f39c12';
+    const ico=a.tipo==='liberacao'?'🩺':'⚠️';
+    return `<div style="background:rgba(${cor},.08);border:1px solid rgba(${cor},.3);border-radius:8px;padding:10px 12px;margin:0 20px 8px;font-size:11.5px;color:${hex};line-height:1.5">${ico} ${escHtml(a.texto)}</div>`;
+  }).join('');
 }
 
 // ─── 2. DIVISÃO INTELIGENTE (nível decide, não só os dias) ───
+// Quem tem risco de saúde ou problema cardíaco/pressão não recebe dia de HIIT
+// (intervalos em intensidade máxima): o dia vira um treino de corpo todo.
 function RD_divisao(p){
+  const base=RD_divisaoBase(p);
+  const semHIIT=(p.risco&&p.risco.nivel!=='baixo')||(p.lesoes&&(p.lesoes.cardiaco||p.lesoes.hipertensao));
+  if(!semHIIT||!base.includes('HIIT'))return base;
+  const trocas=['FullA','FullB','FullC','FuncC'].filter(k=>!base.includes(k));
+  return base.map(k=>k==='HIIT'?(trocas.shift()||'FullA'):k);
+}
+function RD_divisaoBase(p){
   const {nivel,dias,objetivo}=p;
   // Objetivo funcional/mobilidade: divisão própria
   if(objetivo==='funcional'){
@@ -8256,7 +8390,7 @@ const RD_ESTRUTURA={
 const RD_CONTRA={
   // ── JOELHO ── bloqueia carga em flexão profunda, impacto e unilateral extremo.
   // Libera: flexora, glúteo (hip thrust/ponte), abdutora, panturrilha, core.
-  joelho:/agachamento|squat|leg ?press|extensora|extensão de perna|avanço|passada|afundo|lunge|búlgaro|bulgaro|sissy|step.?up|subida no banco|hack|salto|jump|pliom|box|skater|pistol|burpee|thruster|wall ball|cossack|corrida|sprint|escada|stair|corda|skipping|polichinelo|mountain climber|wall sit|bear crawl|crab walk|man maker|devil press|clean|snatch|agachamento na parede/i,
+  joelho:/agachamento|squat|leg ?press|extensora|extensão de perna|avanço|passada|afundo|lunge|búlgaro|bulgaro|sissy|step.?up|subida no banco|hack|salto|jump|pliom|box|skater|pistol|burpee|thruster|wall ball|cossack|corrida|sprint|escada|stair|corda|skipping|polichinelo|mountain climber|wall sit|bear crawl|crab walk|man maker|devil press|clean|snatch|agachamento na parede|ajoelhado pr?a em p[ée]|ajoelhado para em p[ée]/i,
 
   // ── LOMBAR ── bloqueia carga axial, flexão/extensão de coluna sob carga e balísticos.
   // Libera: máquinas com apoio de tronco, isolados sentado/deitado, glúteo em ponte.
@@ -8294,40 +8428,79 @@ const RD_CONTRA={
 };
 const RD_EQUIP={
   completa:null, // tudo liberado
-  basica:/halteres|barra|banco|peso corporal|livre|el[áa]stico|m[áa]quina/i,
-  casa_equip:/halteres|peso corporal|el[áa]stico|banco|livre|kettlebell/i,
-  casa_livre:/peso corporal|livre|el[áa]stico/i,
-  rua:/peso corporal|livre/i
+  basica:/halteres|barra|banco|peso corporal|peso do corpo|livre|el[áa]stico|m[áa]quina/i,
+  casa_equip:/halteres|halter|peso corporal|peso do corpo|el[áa]stico|banco|livre|kettlebell|mini band|toalha|cadeira/i,
+  casa_livre:/peso corporal|peso do corpo|livre|toalha|cadeira/i,
+  rua:/peso corporal|peso do corpo|livre/i
 };
+// Equipamento disponível. Na academia basta uma das opções existir ("Halteres/Rack").
+// Em casa e na rua TODAS as partes precisam existir: antes "Barra + Elástico" passava
+// em "Casa sem equipamentos" só por citar elástico. "Peso do Corpo" (a maior parte do
+// banco) também não passava em casa/rua por ter outro nome que "Peso Corporal".
+function RD_equipOk(equip,ambiente){
+  const rx=RD_EQUIP[ambiente];
+  if(!rx)return true;
+  const txt=String(equip||'');
+  if(ambiente==='basica')return rx.test(txt);
+  const partes=txt.split(/[\/+,]/).map(x=>x.trim()).filter(Boolean);
+  return partes.length>0&&partes.every(x=>rx.test(x));
+}
 
-function RD_pool(grupo,p){
+// Lista única de contraindicações do aluno (lesões + condições + idade). Antes a
+// mesma lista era copiada em 3 lugares e podia divergir.
+function RD_contraLista(p){
+  const L=p.lesoes||{};
   const contra=[];
-  // Hérnia de disco usa a regra mais estrita (substitui, não soma, a de lombar comum
-  // — a de hérnia já é um superconjunto dela, evita filtrar duas vezes à toa).
-  if(p.lesoes.hernia)contra.push(RD_CONTRA.hernia);
-  else if(p.lesoes.lombar)contra.push(RD_CONTRA.lombar);
-  if(p.lesoes.joelho)contra.push(RD_CONTRA.joelho);
-  if(p.lesoes.ombro)contra.push(RD_CONTRA.ombro);
-  if(p.lesoes.cervical)contra.push(RD_CONTRA.cervical);
-  if(p.lesoes.cotovelo)contra.push(RD_CONTRA.cotovelo);
-  if(p.lesoes.punho)contra.push(RD_CONTRA.punho);
-  if(p.lesoes.quadril)contra.push(RD_CONTRA.quadril);
-  if(p.lesoes.tornozelo)contra.push(RD_CONTRA.tornozelo);
+  if(L.hernia)contra.push(RD_CONTRA.hernia);
+  else if(L.lombar)contra.push(RD_CONTRA.lombar);
+  if(L.joelho)contra.push(RD_CONTRA.joelho);
+  if(L.ombro)contra.push(RD_CONTRA.ombro);
+  if(L.cervical)contra.push(RD_CONTRA.cervical);
+  if(L.cotovelo)contra.push(RD_CONTRA.cotovelo);
+  if(L.punho)contra.push(RD_CONTRA.punho);
+  if(L.quadril)contra.push(RD_CONTRA.quadril);
+  if(L.tornozelo)contra.push(RD_CONTRA.tornozelo);
   // Obesidade (checkbox OU IMC≥30): reduz impacto e movimentos balísticos,
   // mesmo sem lesão articular reportada — protege a articulação por sobrecarga de peso.
-  if(p.lesoes.obesidade)contra.push(/salto|jump|pliom|box|skater|pistol|burpee|corrida|sprint|thruster|wall ball|man maker|devil press/i);
-  // Osteoporose/osteopenia: nunca flexão de coluna carregada nem alto impacto —
-  // fratura por compressão é o risco real aqui, regra clínica bem estabelecida.
-  if(p.lesoes.osteoporose)contra.push(/roda abdominal|ab ?wheel|rollout|abdominal|crunch|sit-?up|russian twist|toes to bar|windshield|salto|jump|pliom|box|skater|terra|deadlift|good ?morning/i);
-  const eq=RD_EQUIP[p.ambiente];
+  if(L.obesidade)contra.push(RD_CONTRA_SAUDE.impacto);
+  // Osteoporose/osteopenia: nunca flexão nem torção de coluna carregada, nem alto
+  // impacto — fratura por compressão é o risco real aqui.
+  if(L.osteoporose)contra.push(RD_CONTRA_SAUDE.osteoporose,RD_CONTRA_SAUDE.impacto);
+  // Coração e pressão: nada de cabeça abaixo do coração nem esforço máximo explosivo.
+  if(L.cardiaco||L.hipertensao)contra.push(RD_CONTRA_SAUDE.invertido);
+  if(L.cardiaco)contra.push(RD_CONTRA_SAUDE.esforcoMaximo);
+  const idade=p.idade||30;
+  if(idade>=55||L.osteoporose)contra.push(RD_CONTRA_SAUDE.atrasNuca);
+  if(idade>=65)contra.push(RD_CONTRA_SAUDE.impacto);
+  if(idade>=70)contra.push(RD_CONTRA_SAUDE.flexaoProfunda);
+  if(p.risco&&p.risco.nivel==='alto')contra.push(RD_CONTRA_SAUDE.esforcoMaximo);
+  return contra;
+}
+const RD_CONTRA_SAUDE={
+  impacto:/salto|jump|pliom|box|skater|pistol|burpee|corrida|sprint|thruster|wall ball|man maker|devil press|pular corda|polichinelo|jumping jack|squat jack|skipping|mountain climber|escalador|tuck|explosiv|palma|clap/i,
+  osteoporose:/roda abdominal|ab ?wheel|rollout|abdominal|crunch|sit-?up|russian twist|toes to bar|windshield|limpador|terra|deadlift|good ?morning|bom dia|rebatida|beisebol|lenhador|woodchop|twist|tor[çc][ãa]o|slam|arremesso|canivete|jackknife|v-?up|toque nos p[ée]s|toe touch|bicicleta no ch[ãa]o/i,
+  invertido:/cachorro olhando para baixo|downward dog|handstand|parada de m[ãa]o|\bpino\b|invertid/i,
+  esforcoMaximo:/sprint|hiit|corda naval|battle rope|burpee|devil press|man maker|thruster|slam|tiro|all.?out/i,
+  atrasNuca:/atr[áa]s da nuca|behind.?the.?neck/i,
+  flexaoProfunda:/profundo|deep squat|cossack|cossaco|sissy|pistol/i
+};
+// Filtro duro de segurança: contraindicação + equipamento + teto técnico.
+function RD_exercicioPermitido(e,p,contra){
+  if(contra.some(rx=>rx&&rx.test(e.name)))return false;
+  if(!RD_equipOk(e.equipment,p.ambiente))return false;
+  if(p.tetoTecnico&&RD_nivelTecnico(e)>p.tetoTecnico)return false;
+  return true;
+}
+
+function RD_pool(grupo,p){
+  // Hérnia de disco usa a regra mais estrita (substitui, não soma, a de lombar comum).
+  const contra=RD_contraLista(p);
   const g=grupo.toLowerCase();
   const evitar=p.evitar||[];
   let filtrado=EXERCISE_BANK.filter(e=>{
     if(!e.muscle)return false;
     if(!e.muscle.toLowerCase().includes(g))return false;
-    if(contra.some(rx=>rx&&rx.test(e.name)))return false;    // lesão/condição contraindica
-    if(eq&&!eq.test(e.equipment||''))return false;          // equipamento indisponível
-    return true;
+    return RD_exercicioPermitido(e,p,contra); // lesão/condição, equipamento e teto técnico
   });
   // Preferência do aluno (não é contraindicação de segurança — se filtrar tudo, ignora a preferência
   // pra não deixar o grupo muscular sem nenhum exercício disponível)
@@ -8359,6 +8532,10 @@ function RD_ehComposto(nome){
 function RD_nivelTecnico(ex){
   const n=ex.name.toLowerCase(), eq=(ex.equipment||'').toLowerCase();
   if(/clean|snatch|thruster|turkish get|man maker|devil press|muscle.?up|pistol/.test(n))return 4; // olímpico/alta coordenação
+  // Calistenia avançada: peso corporal, mas exige força relativa e técnica de quem já treina.
+  if(/planche|n[óo]rdic|archer|arqueiro|handstand|parada de m[ãa]o|dragon flag|front lever|back lever|human flag|bandeira humana|um bra[çc]o s[óo]|one.?arm/.test(n))return 4;
+  if(/diamante|diamond|pike|rel[óo]gio|clock|l-?sit|vela em l|typewriter|hindu|explosiv|palma|clap|windshield|limpador de para-brisa|toes to bar|hanging/.test(n))return 3.5;
+  if(/salto|jump|pliom|box|burpee|skater/.test(n))return 3;
   if(/livre|barra\b/.test(eq) && RD_ehComposto(ex.name))return 3; // composto com barra livre
   if(/halter|kettlebell/.test(eq))return 2.5;
   if(/máquina|maquina|cabo|polia/.test(eq))return 1.5; // trajetória guiada = mais fácil de executar com segurança
@@ -8409,24 +8586,8 @@ function RD_escolhe(grupo,n,p,semana,excluir,ancora){
   // Fallback 1: relaxa o grupo, MAS mantém equipamento e TODAS as lesões/condições
   // (nunca prescreve o que o aluno não pode fazer — mesmo filtro completo do RD_pool)
   if(!pool.length){
-    const eq=RD_EQUIP[p.ambiente];
-    const contra=[];
-    if(p.lesoes.hernia)contra.push(RD_CONTRA.hernia);
-    else if(p.lesoes.lombar)contra.push(RD_CONTRA.lombar);
-    if(p.lesoes.joelho)contra.push(RD_CONTRA.joelho);
-    if(p.lesoes.ombro)contra.push(RD_CONTRA.ombro);
-    if(p.lesoes.cervical)contra.push(RD_CONTRA.cervical);
-    if(p.lesoes.cotovelo)contra.push(RD_CONTRA.cotovelo);
-    if(p.lesoes.punho)contra.push(RD_CONTRA.punho);
-    if(p.lesoes.quadril)contra.push(RD_CONTRA.quadril);
-    if(p.lesoes.tornozelo)contra.push(RD_CONTRA.tornozelo);
-    if(p.lesoes.obesidade)contra.push(/salto|jump|pliom|box|skater|pistol|burpee|corrida|sprint|thruster|wall ball|man maker|devil press/i);
-    if(p.lesoes.osteoporose)contra.push(/roda abdominal|ab ?wheel|rollout|abdominal|crunch|sit-?up|russian twist|toes to bar|windshield|salto|jump|pliom|box|skater|terra|deadlift|good ?morning/i);
-    pool=EXERCISE_BANK.filter(e=>{
-      if(eq&&!eq.test(e.equipment||''))return false;
-      if(contra.some(rx=>rx&&rx.test(e.name)))return false;
-      return true;
-    });
+    const contra=RD_contraLista(p);
+    pool=EXERCISE_BANK.filter(e=>RD_exercicioPermitido(e,p,contra));
   }
   if(!pool.length)return [];
   const out=[];
@@ -8562,6 +8723,29 @@ function RD_prescricao(p,semana,ehDeload){
   // Duração curta: corta 1 série
   if(p.dur<=30)sets=Math.max(2,sets-1);
 
+  // Risco de saúde (idade, coração, pressão, diabetes, osteoporose, IMC, dor):
+  // limita séries, mantém repetições na reserva e tira cargas acima de 70-80% 1RM.
+  // A fase (nome do bloco) continua a mesma, só a dose muda.
+  const nivelRisco=p.risco?p.risco.nivel:'baixo';
+  if(nivelRisco!=='baixo'){
+    const rirMin=parseInt(String(rir))||0;
+    const pctMax=Math.max(0,...(String(carga).match(/\d+(?=%)/g)||[]).map(Number));
+    const repsMin=parseInt(String(reps))||0;
+    if(nivelRisco==='alto'){
+      // 2 séries por exercício (faixa de 1-3 recomendada para idosos e cardiopatas)
+      sets=Math.min(sets,2);
+      if(repsMin<10)reps='10-12';
+      if(rirMin<3)rir='3-4';
+      if(pctMax>70)carga='Moderada (60-70% 1RM) — sem chegar perto da falha';
+      rest=Math.max(rest,75);
+    }else{
+      sets=Math.min(sets,3);
+      if(repsMin<6)reps='6-8';
+      if(rirMin<2)rir='2-3';
+      if(pctMax>80)carga='Moderada-Alta (70-80% 1RM)';
+    }
+  }
+
   return {sets,reps,rir,rest,carga,fase};
 }
 
@@ -8588,26 +8772,12 @@ const RD_MOBILIDADE_FIM=['e161','e162','e157','e160'];
 
 function RD_bloco(ids,p,tipo,semana,excluir){
   const byId=Object.fromEntries(EXERCISE_BANK.map(e=>[e.id,e]));
-  const contra=[];
-  if(p.lesoes.hernia)contra.push(RD_CONTRA.hernia);
-  else if(p.lesoes.lombar)contra.push(RD_CONTRA.lombar);
-  if(p.lesoes.joelho)contra.push(RD_CONTRA.joelho);
-  if(p.lesoes.ombro)contra.push(RD_CONTRA.ombro);
-  if(p.lesoes.cervical)contra.push(RD_CONTRA.cervical);
-  if(p.lesoes.cotovelo)contra.push(RD_CONTRA.cotovelo);
-  if(p.lesoes.punho)contra.push(RD_CONTRA.punho);
-  if(p.lesoes.quadril)contra.push(RD_CONTRA.quadril);
-  if(p.lesoes.tornozelo)contra.push(RD_CONTRA.tornozelo);
-  if(p.lesoes.obesidade)contra.push(/salto|jump|pliom|box|skater|pistol|burpee|corrida|sprint|thruster|wall ball|man maker|devil press/i);
-  if(p.lesoes.osteoporose)contra.push(/roda abdominal|ab ?wheel|rollout|abdominal|crunch|sit-?up|russian twist|toes to bar|windshield|salto|jump|pliom|box|skater|terra|deadlift|good ?morning/i);
-  const eq=RD_EQUIP[p.ambiente];
+  const contra=RD_contraLista(p);
   const usados=new Set(excluir||[]);
   return ids.map(id=>byId[id]).filter(e=>{
     if(!e)return false;
     if(usados.has(e.id))return false;                 // já está no treino
-    if(contra.some(rx=>rx&&rx.test(e.name)))return false;
-    if(eq&&!eq.test(e.equipment||''))return false;
-    return true;
+    return RD_exercicioPermitido(e,p,contra);
   }).map(e=>({
     id:e.id,
     sets:tipo==='aquec'?1:2,
@@ -8636,7 +8806,9 @@ const RD_VOL_ALVO={
 function RD_auditarVolume(gym,p){
   const alvo=RD_VOL_ALVO[p.objetivo]||RD_VOL_ALVO.saude;
   const byId=Object.fromEntries(EXERCISE_BANK.map(e=>[e.id,e]));
-  const teto=Math.round(alvo.max*(p.recup||1)); // recuperação ruim reduz o teto
+  // Recuperação ruim e risco de saúde reduzem o teto (antes um aluno de 75 anos
+  // cardíaco tinha o mesmo teto de um jovem saudável).
+  const teto=Math.round(alvo.max*(p.recup||1)*(p.fatorVolume||1));
   Object.keys(gym).forEach(semKey=>{
     if(/DELOAD/.test(gym[semKey].fase||''))return; // deload não é auditado
     const contagem={};
@@ -8808,27 +8980,43 @@ function RD_gerarGym(p){
       // ── BLOCO 2: TREINO PRINCIPAL ──
       const jaUsados=exs.map(x=>x.id); // evita repetir o que já entrou no aquecimento
       let ultimoAcessorioElegivel=null; // rastreia o alvo pra técnica de intensidade
+      // Risco de saúde: menos exercícios por sessão (o foco extra não soma).
+      const nivelRisco=p.risco?p.risco.nivel:'baixo';
+      const maxPrincipais=nivelRisco==='alto'?5:(nivelRisco==='moderado'?6:99);
+      let principais=0;
       estrutura.forEach(([grupo,qtd],gi)=>{
         const temFoco=p.foco.some(f=>grupo.toLowerCase().includes(f)||f.includes(grupo.toLowerCase()));
-        const n=temFoco&&!ehDeload?qtd+1:qtd;
+        let n=temFoco&&!ehDeload&&nivelRisco!=='alto'?qtd+1:qtd;
+        n=Math.min(n,maxPrincipais-principais);
+        if(n<=0)return;
         const ehAncora=gi===0; // 1º grupo do treino carrega o composto principal (não rotaciona)
         RD_escolhe(grupo,n,p,s+di,jaUsados,ehAncora).forEach((e)=>{
           jaUsados.push(e.id);
+          principais++;
           const composto=/supino|agachamento|hack squat|terra|remada|desenvolvimento|puxada|barra fixa|leg press|stiff|thruster|burpee|clean|snatch|devil press|man maker/i.test(e.name);
           const pliom=/salto|jump|pliom|box|skater/i.test(e.name);
-          const cardio=/cardio|sprint|corda|rope|bike|remo|esteira|el[íi]ptico|escada/i.test(e.name+' '+(e.muscle||''));
+          // Cardio pelo grupo muscular ou por aparelho/modalidade de cardio. Antes
+          // "corda" no nome bastava, e "Remada Sentado com Corda" virava cardio forte.
+          const cardio=/cardio/i.test(e.muscle||'')||/sprint|pular corda|corda naval|battle rope|bike|bicicleta|remo ergômetro|esteira|el[íi]ptico|stairmaster/i.test(e.name);
           const isometria=/isometri|hold|wall sit|pausa|l-sit/i.test(e.name);
+          const pesoCorporal=/^\s*(peso corporal|peso do corpo|livre)\s*$/i.test(e.equipment||'');
           let sets=presc.sets,reps=presc.reps,rest=presc.rest,load=presc.carga;
           if(pliom){sets=Math.min(4,presc.sets);reps='6-8 (explosivo)';rest=presc.rest+30;load='Peso corporal — foco na potência';}
           else if(cardio){
             const ehDiaHIIT=/HIIT/i.test(tipo);
-            sets=ehDiaHIIT?1:2;
-            reps=ehDiaHIIT?'8 rounds (30s forte / 90s leve)':'40-60s (esforço alto)';
-            rest=ehDiaHIIT?0:60;
-            load=ehDiaHIIT?'Intensidade máxima nos 30s':'Ritmo forte e sustentável';
+            if(nivelRisco!=='baixo'){
+              sets=1;reps='5-8 min contínuos';rest=60;load='Ritmo moderado — dá pra conversar';
+            }else{
+              sets=ehDiaHIIT?1:2;
+              reps=ehDiaHIIT?'8 rounds (30s forte / 90s leve)':'40-60s (esforço alto)';
+              rest=ehDiaHIIT?0:60;
+              load=ehDiaHIIT?'Intensidade máxima nos 30s':'Ritmo forte e sustentável';
+            }
           }
-          else if(isometria){reps='20-40s (segure)';rest=60;load='Sustentação máxima com técnica';}
+          else if(isometria){reps='20-40s (segure)';rest=60;load=nivelRisco==='baixo'?'Sustentação máxima com técnica':'Sustentação confortável, respirando normalmente';}
           else if(composto)rest=presc.rest+15;
+          // Exercício de peso corporal não tem % de 1RM: a carga é o próprio corpo.
+          if(pesoCorporal&&!pliom&&!cardio&&!isometria)load='Peso corporal — controle total';
           // Se o aluno informou carga de referência (supino/agachamento), converte a faixa
           // de %1RM em kg reais e some ao lado do texto — muito mais acionável que só %
           const ehSupinoRef=/supino/i.test(e.name), ehAgachoRef=/agachamento/i.test(e.name);
@@ -8857,7 +9045,9 @@ function RD_gerarGym(p){
       // Cardiopatia/hipertensão: técnicas de falha envolvem esforço quase-máximo
       // e risco de manobra de Valsalva — contraindicado, mesmo em hipertrofia.
       const semRiscoCardiaco = !p.lesoes.cardiaco && !p.lesoes.hipertensao;
-      if(p.objetivo==='hipertrofia' && semRiscoCardiaco && !ehDeload && blocoAtual>=2 && ultimoAcessorioElegivel){
+      // Idem para 60+ e qualquer risco de saúde: técnica até a falha fica de fora.
+      const semRiscoSaude = nivelRisco==='baixo' && (p.idade||30)<60;
+      if(p.objetivo==='hipertrofia' && semRiscoCardiaco && semRiscoSaude && !ehDeload && blocoAtual>=2 && ultimoAcessorioElegivel){
         const tecnica=RD_TECNICAS[(s+di)%RD_TECNICAS.length]; // alterna pra variar entre semanas
         ultimoAcessorioElegivel.tecnica=tecnica.nome;
         ultimoAcessorioElegivel.tecnicaObs=tecnica.obs;
@@ -8865,7 +9055,7 @@ function RD_gerarGym(p){
 
       // ── BLOCO 3: FINALIZADOR METABÓLICO (não no deload) ──
       if(!ehDeload&&p.dur>=45){
-        const fin=RD_FINALIZADOR[p.objetivo]||RD_FINALIZADOR.saude;
+        const fin=nivelRisco==='baixo'?(RD_FINALIZADOR[p.objetivo]||RD_FINALIZADOR.saude):RD_FINALIZADOR.saude;
         const usados=exs.map(x=>x.id);
         const rot=[...fin.slice((s+di)%fin.length),...fin.slice(0,(s+di)%fin.length)];
         let bloco=RD_bloco(rot,p,'final',s,usados).slice(0,1);
@@ -9387,10 +9577,20 @@ function RD_gerarRun(p){
   // total E frequência de tiros ao mesmo tempo (os planos já são escalonados assim),
   // seguindo a lógica clínica de reduzir impacto e progredir mais devagar.
   let ajusteLesaoRun=false;
+  const escada=['avancado','intermediario','iniciante'];
   if(p.lesoes && (p.lesoes.joelho||p.lesoes.tornozelo||p.lesoes.quadril)){
-    const escada=['avancado','intermediario','iniciante'];
     const i=escada.indexOf(nivelParaPlano);
     if(i>=0 && i<escada.length-1){ nivelParaPlano=escada[i+1]; ajusteLesaoRun=true; }
+  }
+  // Saúde: problema cardíaco sempre começa no plano iniciante (sem tiros em Z5 de
+  // cara); 60+, hipertensão, diabetes, osteoporose ou obesidade descem um nível.
+  let ajusteSaudeRun=false;
+  const L=p.lesoes||{};
+  if(L.cardiaco||(p.risco&&p.risco.nivel==='alto')){
+    if(nivelParaPlano!=='iniciante'&&nivelParaPlano!=='destreinado'){nivelParaPlano='iniciante';ajusteSaudeRun=true;}
+  }else if((p.idade||30)>=60||L.hipertensao||L.diabetes||L.osteoporose||L.obesidade){
+    const i=escada.indexOf(nivelParaPlano);
+    if(i>=0 && i<escada.length-1){ nivelParaPlano=escada[i+1]; ajusteSaudeRun=true; }
   }
   const nivelKey=nivelMap[nivelParaPlano]||'int';
 
@@ -9450,7 +9650,8 @@ function RD_gerarRun(p){
   const fc=p.fcMax;
   const fcRep=p.nivel==='avancado'?55:p.nivel==='intermediario'?62:70;
   const res=fc-fcRep;
-  const zHR=(lo,hi)=>`${Math.round(fcRep+res*lo)}-${Math.round(fcRep+res*hi)}bpm`;
+  // Com betabloqueador a FC não sobe como o esperado: mostra esforço percebido no lugar.
+  const zHR=(lo,hi)=>(p.lesoes&&p.lesoes.betabloqueador)?'pelo esforço percebido':`${Math.round(fcRep+res*lo)}-${Math.round(fcRep+res*hi)}bpm`;
   const ZONA_HR={Z1:zHR(.50,.60),Z2:zHR(.60,.70),Z3:zHR(.70,.80),Z4:zHR(.80,.90),Z5:zHR(.90,1.0)};
 
   const semanasOrdenadas=Object.keys(planoReal).map(Number).sort((a,b)=>a-b);
@@ -9518,7 +9719,7 @@ function RD_gerarRun(p){
     run['Semana '+wn]={meta:metaTxt,sessions,volumeSemana};
   });
 
-  return {semanas:run,aviso};
+  return {semanas:run,aviso,ajusteSaude:ajusteSaudeRun};
 }
 // ─── 7. FUNÇÃO PÚBLICA — substitui o fallback antigo ───
 // tipo: 'gym' | 'run' | undefined (undefined = ambos, mantido por compatibilidade)
@@ -13042,7 +13243,7 @@ async function gvSalvarResultado(){
 // ══ VÍDEO DE CORREÇÃO — o aluno grava e envia pro Rennan revisar ══
 // Diferente do "gravar meu vídeo" acima (que vira GIF de 8s, só pra
 // referência visual pessoal), aqui é um VÍDEO DE VERDADE (MediaRecorder,
-// até 20s, com áudio), guardado no Storage num bucket separado e privado
+// até 20s, sem áudio), guardado no Storage num bucket separado e privado
 // (link assinado, não público) — porque é execução real do aluno, mais
 // sensível que um GIF de demonstração genérico.
 // ══════════════════════════════════════════════════════════════════════
@@ -13065,10 +13266,10 @@ function vcSetEstado(idVisivel){
 let vcFacing='user';
 async function vcIniciarCamera(){
   try{
-    vcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:vcFacing}, audio:true});
+    vcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:vcFacing}, audio:false}); // sem som: o personal só precisa ver a execução
     const v=document.getElementById('vc-video'); if(v) v.srcObject=vcStream;
   }catch(e){
-    fqToast('Não consegui acessar a câmera (ou o microfone). Verifique a permissão do navegador.','warn',5500);
+    fqToast('Não consegui acessar a câmera. Verifique a permissão do navegador.','warn',5500);
     closeModal('modal-video-correcao');
   }
 }
@@ -13086,7 +13287,7 @@ function vcCancelar(){ vcPararCamera(); vcBlobPronto=null; closeModal('modal-vid
 function vcComecarGravacao(){
   if(!vcStream) return;
   vcChunks=[];
-  let mimeType='video/webm;codecs=vp8,opus';
+  let mimeType='video/webm;codecs=vp8';
   if(typeof MediaRecorder==='undefined'){
     fqToast('Seu navegador não sabe gravar vídeo. Tenta em outro aparelho/navegador.','warn',5500);
     return;
@@ -13916,6 +14117,7 @@ function concluirTreinoProprio(){
 
 function renderGym(u){
   atualizarBarraModo(u);
+  { const elS=document.getElementById('gym-saude-info'); if(elS) elS.innerHTML=''; }
   if(getModoTreino(u)==='meu'){
     document.getElementById('gym-hero-tag').textContent='MEU TREINO';
     document.getElementById('gym-hero-title').textContent='Treino Personalizado';
@@ -13956,6 +14158,8 @@ function renderGym(u){
     document.getElementById('gym-complete-btn').innerHTML='';
     return;
   }
+  const elSaude=document.getElementById('gym-saude-info');
+  if(elSaude){ let h=''; try{ h=RD_avisosSaudeHtml(RD_perfil(u.anamnese||{},u.email)); }catch(e){} elSaude.innerHTML=h; }
   document.getElementById('gym-hero-tag').textContent=prog.fase||'PROGRAMA RENNAN DIAS';
   document.getElementById('gym-hero-title').textContent=curGymWeek;
   document.getElementById('gym-hero-sub').textContent=`${u.gymWeek||1} de ${wks.length} semanas completas`;
@@ -14034,7 +14238,9 @@ function renderGymDay(w,d,u){
     else if(/resist|condicion/.test(objRaw)) obj='resistencia';
     const lesoesRaw = ((an.lesoes && an.lesoes.join(' ')) || '').toLowerCase();
     const saudeRaw = ((an.saude && an.saude.join(' ')) || '').toLowerCase();
-    const riscoCardiaco = /card[íi]ac/.test(saudeRaw) || /hipertens[ãa]o/.test(saudeRaw) || /card[íi]ac|hipertens[ãa]o/.test(lesoesRaw);
+    let riscoCardiaco = /card[íi]ac/.test(saudeRaw) || /hipertens[ãa]o/.test(saudeRaw) || /card[íi]ac|hipertens[ãa]o/.test(lesoesRaw);
+    // Mesma trava do motor: qualquer risco de saúde ou 60+ não recebe técnica até a falha.
+    try{ const pr=RD_perfil(an,u.email); if(pr.risco.nivel!=='baixo'||pr.idade>=60) riscoCardiaco=true; }catch(e){}
     if(!riscoCardiaco){
       const lista = RD_TURBO_TECNICAS[obj] || RD_TURBO_TECNICAS.saude;
       exs.forEach((ed,i)=>{
@@ -14520,6 +14726,7 @@ function renderRun(u){
   const elAviso=document.getElementById('run-unlock-info');
   if(elAviso){
     let avisos='';
+    try{ avisos+=RD_avisosSaudeHtml(RD_perfil(u.anamnese||{},u.email)); }catch(e){}
     if(u.runAjusteLesao){
       avisos+=`<div style="background:rgba(243,156,18,.08);border:1px solid rgba(243,156,18,.3);border-radius:8px;padding:10px 12px;margin:0 20px 8px;font-size:11.5px;color:#f39c12;line-height:1.5">⚠️ Ajustamos seu plano de corrida (volume e frequência de tiros reduzidos) por causa da lesão que você reportou na anamnese — priorizando sua segurança.</div>`;
     }
@@ -16141,7 +16348,7 @@ async function admResponderPostural(email, avId){
 // ══ PASTA DE VÍDEOS POR ALUNO (painel admin) ══
 // Junta num só lugar os 2 tipos de vídeo que um aluno pode gravar:
 // GIF pessoal do exercício (gifsPersonalizados — sem áudio, já no formato
-// usado como demonstração) e vídeo de correção (correcoesVideo — com áudio,
+// usado como demonstração) e vídeo de correção (correcoesVideo — sem áudio desde a v326,
 // pensado pra feedback individual). Só o primeiro tipo pode virar
 // demonstração OFICIAL (mesmo mecanismo de gifs_extras da v263); o de
 // correção fica só pra consulta, porque é outro formato de arquivo.
