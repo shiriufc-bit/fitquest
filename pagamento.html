@@ -132,5 +132,24 @@ function copiarPix(){
   }
 }
 </script>
+<script>
+// Dentro do app Android da Play esta página não vende nada: a Play exige o
+// faturamento dela para compras feitas no app. O index.html marca a aba
+// (sessionStorage fq_app_play) quando abre no app; aqui só trocamos o
+// conteúdo por um aviso neutro, sem preço nem forma de pagamento.
+(function(){
+  try{
+    var noApp = sessionStorage.getItem('fq_app_play')==='1'
+      || String(document.referrer||'').indexOf('android-app://com.fitquest.meuapp')===0;
+    if(!noApp) return;
+    var w=document.querySelector('.wrap');
+    if(!w) return;
+    w.innerHTML='<div class="logo"><div class="mark">Fit<span>Quest</span></div></div>'
+      +'<h1>Assinatura</h1>'
+      +'<p class="lead">A compra de planos e conteúdos não está disponível neste app. Se você já tem assinatura, volte e toque em "Atualizar acesso".</p>'
+      +'<a class="btn" href="index.html" style="background:#e10600;color:#fff">Voltar ao app</a>';
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
