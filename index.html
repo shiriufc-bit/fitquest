@@ -6637,8 +6637,8 @@ async function abrirRotinaKids(id){
         <span class="ep-chv">▾</span>
       </div>
       <div class="ep-body">
-        <div class="ep-thumb" style="position:relative;overflow:hidden">
-          ${renderExThumb(ex)}
+        <div class="ep-thumb kids-thumb" style="position:relative;overflow:hidden">
+          ${renderKidsThumb(ex)}
         </div>
         <div class="ep-obs">💡 ${ex.obs||''}</div>
         <button onclick="event.stopPropagation();chkKidsEx('${escJs(r.id)}','${escJs(ex.id)}',${i})" style="width:100%;padding:11px;border-radius:8px;border:1px solid ${feito?'rgba(46,204,113,.3)':'var(--b)'};background:${feito?'rgba(46,204,113,.1)':'var(--s2)'};color:${feito?'#2ecc71':'var(--t2)'};font-size:12.5px;font-weight:800;cursor:pointer">${feito?'✅ Feito':'Marcar como feito'}</button>
@@ -12851,7 +12851,7 @@ function gifFallback(imgEl,exId,containerSelector){
     imgEl.dataset.gifAttempt=tentativa;
     imgEl.src=GIF_SEARCH_PATHS[tentativa]+exId+'.gif';
   } else {
-    imgEl.closest(containerSelector).innerHTML=renderExThumbFallback(exId);
+    imgEl.closest(containerSelector).innerHTML=thumbReserva(exId, containerSelector);
   }
 }
 
@@ -12861,8 +12861,9 @@ function gifFallback(imgEl,exId,containerSelector){
 // que varia por aparelho/versão. Pra não depender disso, desenhamos o gif
 // manualmente em <canvas> usando a lib gifler — funciona em qualquer WebView
 // que saiba desenhar canvas, o que é universal.
-function gifCanvasHTML(exId, style, containerSelector){
-  const u = (typeof getU==='function') ? getU() : null;
+function gifCanvasHTML(exId, style, containerSelector, opts){
+  const soOficial = !!(opts && opts.soOficial);
+  const u = soOficial ? null : ((typeof getU==='function') ? getU() : null);
   // Prioridade: gif pessoal do aluno (se gravou um) > demonstração extra
   // (admin preencheu a lacuna) > caminho padrão do repositório.
   const info = mfInfo(u?.gifsPersonalizados?.[exId]) || mfInfo(GIFS_EXTRAS_CACHE[exId]);
@@ -12870,7 +12871,7 @@ function gifCanvasHTML(exId, style, containerSelector){
   // (isso é só pra WebViews não animarem <img src=".gif">; uma foto já
   // funciona normal em qualquer <img>).
   if(info && info.tipo==='foto'){
-    return `<img src="${escUrl(info.url)}" alt="" loading="lazy" style="${style}" onerror="this.closest('${escJs(containerSelector)}') && (this.closest('${escJs(containerSelector)}').innerHTML=renderExThumbFallback('${escJs(exId)}'))"/>`;
+    return `<img src="${escUrl(info.url)}" alt="" loading="lazy" style="${style}" onerror="this.closest('${escJs(containerSelector)}') && (this.closest('${escJs(containerSelector)}').innerHTML=thumbReserva('${escJs(exId)}','${escJs(containerSelector)}'))"/>`;
   }
   const urlPersonal = info ? info.url : null;
   return `<canvas class="gif-cv" data-gif="${urlPersonal||(GIF_SEARCH_PATHS[0]+exId+'.gif')}" data-personalizado="${urlPersonal?'1':'0'}" data-exid="${exId}" data-fallback="${containerSelector}" data-attempt="0" style="${style}"></canvas>`;
@@ -12883,13 +12884,13 @@ function gifCanvasTentar(cv, exId, containerSelector, tentativa){
   if(personalizado){
     if(tentativa>0){
       const cont = cv.closest(containerSelector);
-      if(cont) cont.innerHTML = renderExThumbFallback(exId);
+      if(cont) cont.innerHTML = thumbReserva(exId, containerSelector);
       return;
     }
   } else if(tentativa >= GIF_SEARCH_PATHS.length){
     console.warn('GIF: esgotou as tentativas para', exId, '— usando ícone de reserva.');
     const cont = cv.closest(containerSelector);
-    if(cont) cont.innerHTML = renderExThumbFallback(exId);
+    if(cont) cont.innerHTML = thumbReserva(exId, containerSelector);
     return;
   }
   const url = personalizado ? cv.getAttribute('data-gif') : GIF_SEARCH_PATHS[tentativa]+exId+'.gif';
@@ -12930,6 +12931,42 @@ function initGifCanvases(scope){
     cv.setAttribute('data-init','1');
     gifCanvasTentar(cv, cv.getAttribute('data-exid'), cv.getAttribute('data-fallback'), 0);
   });
+}
+// ══ ÁREA KIDS: sem convite pra gravar ══
+// Na área Kids a imagem do exercício nunca abre a câmera: criança não deve
+// ser incentivada a se filmar, e a gravação iria pro bucket público
+// 'exercicios-midia'. Lá só aparece a demonstração OFICIAL (gif do
+// repositório ou demonstração extra do admin) — nunca a gravação pessoal
+// da conta — e, sem ela, um cartão neutro com o desenho do exercício.
+const KIDS_THUMB_SEL = '.kids-thumb';
+function kidsTemDemoOficial(exId){
+  return EXERCICIOS_COM_GIF.has(exId) || !!mfInfo(GIFS_EXTRAS_CACHE[exId]);
+}
+function renderKidsThumb(ex){
+  if(kidsTemDemoOficial(ex.id)){
+    return gifCanvasHTML(ex.id, 'width:100%;height:100%;object-fit:contain;background:#f6f2e4', KIDS_THUMB_SEL, {soOficial:true});
+  }
+  return renderKidsThumbNeutro(ex.id);
+}
+function renderKidsThumbNeutro(exId){
+  const ex = getExById(exId);
+  const emoji = (ex && ex.emoji) ? ex.emoji : '🎯';
+  const nome = ex ? (typeof exNome==='function' ? exNome(ex) : ex.name) : '';
+  return `<div class="kids-thumb-neutro" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,rgba(39,174,96,.14),rgba(243,156,18,.14))">
+      <div style="font-size:56px;line-height:1">${escHtml(emoji)}</div>
+      <div style="font-size:12.5px;font-weight:800;color:var(--t2);text-align:center;padding:0 24px;line-height:1.4">${escHtml(nome)}</div>
+      <div style="font-size:11px;color:var(--mu);text-align:center;padding:0 24px">Faça junto com um adulto</div>
+    </div>`;
+}
+// Reserva quando o gif não carrega: na área Kids, o cartão neutro; no resto
+// do app, o comportamento de sempre.
+function thumbReserva(exId, containerSelector){
+  return containerSelector === KIDS_THUMB_SEL ? renderKidsThumbNeutro(exId) : renderExThumbFallback(exId);
+}
+// Rotina Kids aberta na tela? (o modal de rotina é dividido com Mobilidade)
+function kidsRotinaAberta(){
+  const m = document.getElementById('modal-rotina');
+  return !!(m && m.classList.contains('open') && document.getElementById('kids-rotina-cards'));
 }
 function renderExThumb(ex){
   if(temGifDemo(ex.id)){
@@ -12973,6 +13010,8 @@ function gvSetEstado(nome){
 }
 let gvModoEditorAdmin=false;
 function gvAbrirParaExercicio(exId){
+  // Nunca abre a câmera a partir de uma rotina Kids (ver ÁREA KIDS).
+  if(typeof kidsRotinaAberta==='function' && kidsRotinaAberta()){ return; }
   gvExIdAlvo = exId; gvModoNovoExercicio = false; gvGifBlobPronto = null; gvTipoMidia='gif';
   gvCancelarArquivo(); // limpa seleção de arquivo de uma vez anterior, se houver
   const btn=document.getElementById('gv-btn-gravar'); if(btn){ btn.disabled=false; btn.style.opacity='1'; btn.textContent='⏺ Gravar (8s)'; }
