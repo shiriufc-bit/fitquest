@@ -197,3 +197,202 @@
     return false;
   };
 })();
+
+// ══════════════════════════════════════════════════════════════════════
+// INÍCIO
+// ══════════════════════════════════════════════════════════════════════
+(function(){
+  'use strict';
+  const NL = window.NL;
+  const esc = NL._esc, icone = NL._icone, anel = NL._anel, plural = NL._plural, num = NL._num;
+  const COR = { musc:'#FF4D5A', corrida:'#E4E4E7', kids:'#FF9AA2' };
+  const alfa = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
+
+  // Musculação da semana atual: dias feitos / dias do plano e o treino de hoje.
+  function resumoMusc(u){
+    const temPlano = NL._temPlanoGym(u);
+    if(!temPlano || !u.trainApproved || (typeof getModoTreino === 'function' && getModoTreino(u) === 'meu')){
+      return { temPlano, feitos:0, total:0, hoje:null };
+    }
+    const w = NL._semanaAtual(u);
+    const dias = NL._diasDaSemana(u, w);
+    const feitos = dias.filter(d => NL._diaFeito(u, w, d)).length;
+    const hoje = (typeof escolherTreinoDeHoje === 'function') ? escolherTreinoDeHoje(u, w) : dias[0];
+    return { temPlano, w, feitos, total:dias.length, hoje, hojeFeito: hoje ? NL._diaFeito(u, w, hoje) : false };
+  }
+  // Corrida da semana atual: sessões feitas / sessões do plano.
+  function resumoCorrida(u){
+    const temPlano = !!(u.aiPlan && u.aiPlan.run && Object.keys(u.aiPlan.run).length);
+    if(!temPlano || typeof getRP !== 'function') return { temPlano, feitos:0, total:0 };
+    const R = getRP(u); const w = `Semana ${u.runWeek || 1}`;
+    const sessoes = (R[w] && R[w].sessions) || [];
+    const feitos = sessoes.filter((_, i) => u.runDone && u.runDone[`run_${w}_${i}`]).length;
+    return { temPlano, feitos, total:sessoes.length };
+  }
+  // Kids: pontos rumo ao próximo marco da jornada.
+  function resumoKids(u){
+    const pontos = u.kidsXp || 0;
+    const marcos = (typeof KIDS_MARCOS !== 'undefined') ? KIDS_MARCOS : [{pontos:0,nome:''}];
+    let atual = marcos[0], prox = null;
+    for(let i = 0; i < marcos.length; i++){ if(pontos >= marcos[i].pontos){ atual = marcos[i]; prox = marcos[i+1] || null; } }
+    const progresso = prox ? (pontos - atual.pontos) / (prox.pontos - atual.pontos) : 1;
+    const pago = (typeof statusAssinatura === 'function') && statusAssinatura(u) === 'ativa';
+    return { pontos, atual, prox, progresso, bloqueado: !pago };
+  }
+  // Próxima missão da trilha de Jornadas (se o aluno escolheu uma).
+  function resumoMissao(u){
+    try{
+      const trilha = (typeof trilhaAtual === 'function') ? trilhaAtual(u) : null;
+      if(!trilha) return { titulo:'Jornadas', texto:'Escolha uma trilha de missões', xp:null };
+      const n = proximaMissao(u);
+      const m = n ? missoesDaTrilha(trilha).find(x => x.n === n) : null;
+      if(!m) return { titulo:'Missões em dia', texto:'Novas missões liberam toda semana', xp:null };
+      return { titulo:`Missão ${m.n}: ${m.nome}`, texto:`${m.dur} min · ${m.formato || 'Jornadas'}`, xp:m.xp };
+    }catch(e){ return { titulo:'Jornadas', texto:'Veja suas missões', xp:null }; }
+  }
+  NL._resumoMusc = resumoMusc; NL._resumoCorrida = resumoCorrida; NL._resumoKids = resumoKids; NL._resumoMissao = resumoMissao;
+
+  function aneisFundo(cor, alta){
+    const box = alta ? 190 : 130, raios = alta ? [44,66,88] : [30,48], alfas = alta ? [.16,.11,.07] : [.16,.1], off = alta ? -64 : -44;
+    const pos = alta ? `top:${off}px;right:${off}px` : `bottom:${off}px;right:${off}px`;
+    return `<svg class="nl-area-aneis" width="${box}" height="${box}" style="${pos}" aria-hidden="true">${
+      raios.map((r,i) => `<circle cx="${box/2}" cy="${box/2}" r="${r}" fill="none" stroke="${alfa(cor, alfas[i])}" stroke-width="1.5"/>`).join('')}</svg>`;
+  }
+
+  function blocoAlto(o){
+    const cor = o.cor;
+    return `<button type="button" class="nl-area alta" style="border-color:${alfa(cor,.28)}" onclick="${o.acao}" aria-label="${esc(o.aria)}">
+      ${aneisFundo(cor, true)}
+      <span class="nl-area-tile" style="background:${alfa(cor,.14)};border-color:${alfa(cor,.3)}">${icone(o.icone, 24, cor)}</span>
+      ${anel({ tam:104, traco:9, progresso:o.progresso, cor, rotulo:o.rotulo, rotuloTam:26, sub:o.sub, brilho:true })}
+      <span style="display:flex;flex-direction:column;gap:5px">
+        <span class="nl-titulo-m">${esc(o.titulo)}</span>
+        <span>
+          ${o.sobre ? `<span class="nl-micro" style="display:block;color:${cor}">${esc(o.sobre)}</span>` : ''}
+          ${o.legenda ? `<span class="nl-legenda" style="display:block">${esc(o.legenda)}</span>` : ''}
+        </span>
+      </span>
+    </button>`;
+  }
+  function blocoBaixo(o){
+    const cor = o.cor;
+    return `<button type="button" class="nl-area baixa" style="border-color:${alfa(cor,.25)}" onclick="${o.acao}" aria-label="${esc(o.aria)}">
+      ${aneisFundo(cor, false)}
+      <span class="nl-area-topo">
+        ${icone(o.icone, 26, cor)}
+        ${anel({ tam:50, traco:5, progresso:o.progresso, cor, trilhoOpacidade:.18, rotulo:o.rotulo, rotuloTam:12, brilho:true })}
+      </span>
+      <span class="nl-area-base">
+        <span style="min-width:0">
+          <span class="nl-titulo-s" style="display:block">${esc(o.titulo)}</span>
+          ${o.legenda ? `<span class="nl-legenda" style="display:block">${esc(o.legenda)}</span>` : ''}
+        </span>
+        ${o.cadeado ? icone('lock', 18, '#A1A1AA') : ''}
+      </span>
+    </button>`;
+  }
+
+  function renderInicio(u){
+    const el = document.getElementById('nl-inicio');
+    if(!el) return;
+    const nome = NL._primeiroNome(u);
+    const foto = u.avatar && u.avatar.photoData;
+    const nivel = u.level || 1, xp = u.xp || 0, seq = u.streak || 0;
+    const musc = resumoMusc(u), corr = resumoCorrida(u), kids = resumoKids(u), missao = resumoMissao(u);
+
+    // Meta da semana: treinos que ainda faltam nos planos que o aluno tem.
+    const faltam = Math.max(0, musc.total - musc.feitos) + Math.max(0, corr.total - corr.feitos);
+    const temMeta = (musc.total + corr.total) > 0;
+    const textoMeta = !temMeta ? 'Monte seu plano para começar'
+      : (faltam > 0 ? `Faltam ${plural(faltam, 'treino', 'treinos')} para bater a meta` : 'Meta da semana batida');
+
+    // Continuar de onde parou: treino de musculação começado e ainda não concluído.
+    let continuar = '';
+    const sessao = NL._lerSessao(u);
+    if(sessao && musc.temPlano && !NL._diaFeito(u, sessao.w, sessao.d)){
+      const dd = NL._dadosDia(u, sessao.w, sessao.d);
+      if(dd.exs.length){
+        const p = dd.totalSeries ? dd.seriesFeitas / dd.totalSeries : 0;
+        const titulo = `${sessao.d} · ${dd.seriesFeitas} de ${dd.totalSeries} séries`;
+        continuar = `<button type="button" class="nl-continuar" onclick="NL.abrirTreino()" aria-label="${esc('Continuar de onde parou: '+titulo)}">
+          ${anel({ tam:44, traco:4, progresso:p, cor:COR.musc, trilhoOpacidade:.18, centro: icone('play', 16, COR.musc) })}
+          <span class="nl-continuar-txt"><span class="nl-legenda" style="font-size:12px">Continuar de onde parou</span><span class="nl-corpo">${esc(titulo)}</span></span>
+          ${icone('chevronRight', 20, '#A1A1AA', 2.2)}
+        </button>`;
+      }
+    } else {
+      const hist = u.workoutHistory || [];
+      const ult = hist[hist.length - 1];
+      if(ult){
+        const titulo = `${ult.day} · ${ult.date}`;
+        continuar = `<div class="nl-continuar" role="group" aria-disabled="true" aria-label="${esc('Último treino: '+titulo)}">
+          ${anel({ tam:44, traco:4, progresso:1, cor:COR.musc, trilhoOpacidade:.18, centro: icone('check', 16, COR.musc, 2.4) })}
+          <span class="nl-continuar-txt"><span class="nl-legenda" style="font-size:12px">Último treino</span><span class="nl-corpo">${esc(titulo)}</span></span>
+        </div>`;
+      }
+    }
+
+    // Bloco de Musculação
+    let muscBloco;
+    if(musc.total){
+      const sobre = musc.hojeFeito ? 'SEMANA EM DIA' : 'HOJE';
+      const legenda = musc.hojeFeito ? 'Todos os treinos feitos' : (musc.hoje || '');
+      muscBloco = blocoAlto({ cor:COR.musc, icone:'dumbbell', titulo:'Musculação', sobre, legenda,
+        progresso: musc.feitos / musc.total, rotulo:`${musc.feitos}/${musc.total}`, sub:'treinos',
+        acao:"NL.irPara('gym')", aria:`Musculação, ${sobre.toLowerCase()}, ${legenda}, ${musc.feitos} de ${musc.total} treinos nesta semana` });
+    } else {
+      const legenda = !musc.temPlano ? (u.anamneseMuscDone ? 'Gere seu treino' : 'Monte seu treino')
+        : (!u.trainApproved ? 'Treino em preparação' : 'Meu treino');
+      const acao = (!musc.temPlano && !u.anamneseMuscDone && typeof iniciarAnamneseMusc === 'function') ? 'iniciarAnamneseMusc()' : "NL.irPara('gym')";
+      muscBloco = blocoAlto({ cor:COR.musc, icone:'dumbbell', titulo:'Musculação', sobre:'COMEÇAR', legenda,
+        progresso:0, rotulo:'0', sub:'treinos', acao, aria:`Musculação, ${legenda}` });
+    }
+    const corrBloco = blocoBaixo({ cor:COR.corrida, icone:'run', titulo:'Corrida',
+      legenda: corr.total ? `${plural(corr.feitos, 'treino', 'treinos')} de ${corr.total}` : 'Monte seu plano',
+      progresso: corr.total ? corr.feitos / corr.total : 0, rotulo: corr.total ? `${corr.feitos}/${corr.total}` : '0',
+      acao:"NL.irPara('run')", aria: corr.total ? `Corrida, ${corr.feitos} de ${corr.total} treinos nesta semana` : 'Corrida, monte seu plano' });
+    const kidsLeg = kids.prox ? `${num(kids.pontos)} pontos · ${kids.prox.nome}` : `${num(kids.pontos)} pontos`;
+    const kidsBloco = blocoBaixo({ cor:COR.kids, icone:'star', titulo:'Kids', legenda: kidsLeg, cadeado: kids.bloqueado,
+      progresso: kids.progresso, rotulo: `${Math.round(kids.progresso*100)}%`,
+      acao:"NL.irPara('kids')", aria:`Kids, ${kidsLeg}${kids.bloqueado ? ', disponível no plano Premium' : ''}` });
+
+    const xpPilula = missao.xp ? `<span class="nl-xp">+${num(missao.xp)} XP</span>` : icone('chevronRight', 20, '#A1A1AA', 2.2);
+
+    el.innerHTML = `
+      <div class="nl-cabeca">
+        <div class="nl-cabeca-esq">
+          <button type="button" class="nl-avatar" onclick="NL.irPara('perfil')" aria-label="Abrir meu perfil">${foto ? `<img src="${esc(typeof escUrl === 'function' ? escUrl(foto) : foto)}" alt=""/>` : esc(nome.charAt(0).toUpperCase())}</button>
+          <div class="nl-cabeca-txt" aria-label="${esc(`${NL._saudacao()}, ${nome}. Nível ${nivel}, ${num(xp)} XP`)}" role="group">
+            <div class="nl-legenda">${esc(NL._saudacao())}, ${esc(nome)}</div>
+            <div class="nl-corpo">Nível ${nivel} · ${num(xp)} XP</div>
+          </div>
+        </div>
+        <span class="nl-sequencia" role="img" aria-label="${esc(`Sequência de ${plural(seq,'dia','dias')}`)}">${icone('flame', 16, '#FF4D5A', 2)}${esc(plural(seq,'dia','dias'))}</span>
+      </div>
+      <div class="nl-semana">
+        <h1 class="nl-titulo-xl">Sua semana</h1>
+        <div class="nl-corpo-leve">${esc(textoMeta)}</div>
+      </div>
+      ${continuar}
+      <div class="nl-grade">
+        <div class="nl-col">${muscBloco}</div>
+        <div class="nl-col">${corrBloco}${kidsBloco}</div>
+      </div>
+      <button type="button" class="nl-missao" onclick="NL.irPara('missoes')" aria-label="${esc(missao.titulo+': '+missao.texto+(missao.xp ? `, vale ${missao.xp} XP` : ''))}">
+        <span class="nl-missao-ico">${icone('bolt', 20, '#FF4D5A', 2)}</span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span class="nl-corpo" style="font-size:14px">${esc(missao.titulo)}</span>
+          <span class="nl-legenda">${esc(missao.texto)}</span>
+        </span>
+        ${xpPilula}
+      </button>`;
+  }
+  NL._telas.home = renderInicio;
+
+  // Abre uma aba do app pelo novo layout (mesmo caminho dos botões antigos).
+  NL.irPara = function(aba){
+    const indice = { home:0, gym:1, run:1, kids:1, treinos:1, gymplano:1, perfil:5, evo:4, missoes:null }[aba];
+    const btn = indice == null ? null : NL._btnAba(indice);
+    if(typeof switchTab === 'function') switchTab(aba, btn);
+  };
+})();

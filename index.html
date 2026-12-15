@@ -1982,93 +1982,15 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
     </div>
   </nav>
   <div class="app-body">
-    <!-- HOME -->
+    <!-- HOME (novo layout: o conteúdo é montado por novo-layout.js, NL.render) -->
     <div class="tp active" id="tp-home">
-      <!-- HEADER: saudação, nome, nível, perfil, notificações -->
-      <div class="profile-card" style="margin:8px 0 0;" id="profile-card-home">
-        <div class="profile-av" onclick="openAvatarModal()" id="home-profile-av">
-          <span id="home-profile-emoji">💪</span>
-          <div class="profile-av-badge">✏️</div>
-        </div>
-        <div style="flex:1;min-width:0">
-          <div class="fq-saud" id="home-saudacao">Boa tarde,</div>
-          <div style="display:flex;align-items:center;gap:8px;min-width:0">
-            <div class="fq-nome" id="home-name">Atleta</div>
-            <span class="fq-pill"><span data-i18n="fx.nivel">Nível</span> <span id="app-lv">1</span></span>
-          </div>
-        </div>
-        <button class="fq-bell" id="home-bell" onclick="fqAlternarPush()" aria-label="Notificações"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg><span class="dot" id="home-bell-dot"></span></button>
-        <span id="app-co" style="display:none">0</span>
+      <div class="nl nl-tela" id="nl-inicio-tela">
+        <div id="nl-inicio" class="nl-pilha"></div>
+        <!-- Card pra gerar treino que ainda não existe (aluno novo) -->
+        <div id="home-plano-cards"></div>
+        <!-- BANNER DE TRIAL / assinatura -->
+        <div id="trial-banner"></div>
       </div>
-
-      <!-- DESTAQUE: próximo treino -->
-      <div class="hero-banner">
-        <div class="hero-banner-glow"></div>
-        <div class="hero-banner-content">
-          <div class="hero-tag" id="hero-tag" data-i18n="ui.b7c48521eb">TREINO DE HOJE</div>
-          <div id="hero-semana-tag" class="fq2-secundario" style="margin-bottom:3px">Semana 1</div>
-          <div class="hero-title" id="hero-title">Treino</div>
-          <div class="hero-sub" id="hero-sub">—</div>
-          <div id="hero-progresso-wrap" style="margin-bottom:16px">
-            <div style="margin-bottom:6px"><span id="hero-progresso-label" class="fq2-secundario" data-i18n="ui.6dbae8fb1b">Ainda não começou</span></div>
-            <div class="fq-bar" style="margin-top:0;height:6px">
-              <i id="hero-progresso-bar" style="width:0%"></i>
-            </div>
-          </div>
-          <div class="hero-btns">
-            <button class="btn-hero-play" id="hero-cta-btn" onclick="irParaTreinoDeHoje()" data-i18n="ui.5ddcc9d495">▶ Iniciar treino</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Card pra gerar treino que ainda não existe -->
-      <div id="home-plano-cards" style="margin:14px 20px 0"></div>
-
-      <!-- PROGRESSO: XP · nível · sequência · treinos -->
-      <div class="fq-sec"><h3 data-i18n="fx.progresso">Progresso</h3></div>
-      <div class="fq-stats" id="home-stats"></div>
-
-      <!-- FREQUÊNCIA da semana (dado real do workoutHistory) -->
-      <div class="fq-sec"><h3 data-i18n="ui.6f33416710">Frequência de Treinos</h3></div>
-      <div class="fq2-card" style="margin:0 20px">
-        <div style="display:flex;justify-content:space-between" id="home-freq-semana"></div>
-      </div>
-
-      <!-- PRÓXIMO TREINO -->
-      <div class="fq2-card" style="margin:12px 20px 0" id="home-proximo-card"></div>
-
-      <!-- EVOLUÇÃO (resumo) -->
-      <div class="fq-sec"><h3 data-i18n="fx.evolucao">Evolução</h3><a onclick="switchTab('prs',document.querySelectorAll('.nbtn')[4])" data-i18n="fx.ver_tudo">Ver tudo</a></div>
-      <div class="fq2-card fq2-card-hover" style="margin:0 20px;cursor:pointer" id="home-evo-card" onclick="switchTab('prs',document.querySelectorAll('.nbtn')[4])"></div>
-
-      <!-- RANKING / GAMIFICAÇÃO -->
-      <!-- ATALHOS -->
-      <div class="fq-sec"><h3 data-i18n="fx.atalhos">Atalhos</h3></div>
-      <div style="margin:0 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('treinos',document.querySelectorAll('.nbtn')[1])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.c403c524f8">Treinos</div>
-        </div>
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('run',document.querySelectorAll('.nbtn')[1])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2 1 4M11 15l-1-5 4-2 3 4 3 1M10 10l-3 2"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.dd0b530d3b">Corrida</div>
-        </div>
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('evo',document.querySelectorAll('.nbtn')[4])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.f91aa391b2">Avaliações</div>
-        </div>
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('prs',document.querySelectorAll('.nbtn')[4])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.5590649ad2">Meu Progresso</div>
-        </div>
-      </div>
-
-      <!-- HISTÓRICO RECENTE -->
-      <div class="fq-sec"><h3 data-i18n="ui.d41526faea">Histórico recente</h3></div>
-      <div style="margin:0 20px" id="home-historico-lista"></div>
-
-      <!-- BANNER DE TRIAL -->
-      <div id="trial-banner" style="margin-top:16px"></div>
-
-      <!-- CARD DE DESTAQUE: MISSÕES -->
-      <div id="home-missoes-card" style="margin:16px 20px 24px"></div>
-
     </div>
 
     <!-- TREINOS — seleção de tipo (Musculação / Corrida) -->
@@ -12666,6 +12588,8 @@ function loadApp(email){
   _safe(()=>renderHomePrograms(u),'programas');
   _safe(()=>renderHomeResumo(u),'homeResumo');
   _safe(()=>renderTreinosTab(u),'treinosTab');
+  // Novo layout (Início e Musculação), em novo-layout.js
+  if(typeof NL!=='undefined' && NL.render) _safe(()=>NL.render(u),'novoLayout');
 }
 
 // ══ HISTORY ══
@@ -15978,6 +15902,8 @@ window.addEventListener('popstate', function(){
     _fqNavegandoViaVoltar = false;
     return;
   }
+  // Prioridade 1b: telas do novo layout (Técnica volta pra ficha; durante o treino o Voltar não sai)
+  if(typeof NL!=='undefined' && NL.tratarVoltar && NL.tratarVoltar()){ _fqNavegandoViaVoltar = false; return; }
   // Prioridade 2: na tela de login/cadastro, o Voltar leva de volta pro site institucional
   const scAuth = document.getElementById('sc-auth');
   if(scAuth && scAuth.classList.contains('active')){
@@ -16077,6 +16003,8 @@ function switchTab(name,btn){
     if(badgeKids){badgeKids.style.display=pago?'none':'inline';}
     if(typeof renderTreinosTab==='function') renderTreinosTab(getU());
   }
+  // Novo layout (novo-layout.js): redesenha a tela aberta e esconde a barra de cima onde ela tem cabeçalho próprio
+  if(typeof NL!=='undefined' && NL.aoTrocarAba){ try{ NL.aoTrocarAba(name); }catch(e){ console.error('novo layout:',e); } }
 }
 
 // ══ ADMIN (dados vêm do Supabase — todos os alunos, de qualquer aparelho) ══
@@ -23318,7 +23246,7 @@ function fqIco(n,s){
 // (musculação, corrida, recordes...) acendem a aba "mãe".
 function fqNavAtiva(name){
   const mapa={home:'home',treinos:'treinos',gym:'treinos',run:'treinos',mobilidade:'treinos',kids:'treinos',
-              evo:'evo',prs:'evo',badges:'evo',perfil:'perfil',store:'store',consult:'consult',missoes:'home'};
+              evo:'evo',prs:'evo',badges:'evo',perfil:'perfil',store:'store',consult:'consult',missoes:'home',gymplano:'treinos'};
   const alvo=mapa[name]||'home';
   document.querySelectorAll('.bnav .nbtn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===alvo));
 }

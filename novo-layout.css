@@ -138,3 +138,57 @@ html[data-tema="claro"] #sc-app .bnav .nbtn:not(.adm-nbtn).active .nico{color:#E
 /* Durante o treino a barra some (a Ficha em andamento ocupa a tela inteira). */
 body.nl-treinando #sc-app .bnav,
 body.nl-treinando #sc-app .app-nav{display:none;}
+
+/* ══ INÍCIO ══ */
+#sc-app .nl-pilha{display:flex;flex-direction:column;gap:14px;}
+#sc-app #home-plano-cards:empty,#sc-app #trial-banner:empty{display:none;}
+#sc-app .nl-cabeca{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;}
+#sc-app .nl-cabeca-esq{display:flex;align-items:center;gap:12px;min-width:0;}
+#sc-app .nl-avatar{
+  width:44px;height:44px;min-width:44px;border-radius:999px;overflow:hidden;padding:0;cursor:pointer;
+  background:var(--nl-raised);border:1px solid rgba(255,255,255,.09);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--nl-titulo);font-weight:700;font-size:18px;color:var(--nl-bright);
+}
+#sc-app .nl-avatar img{width:100%;height:100%;object-fit:cover;}
+#sc-app .nl-cabeca-txt{min-width:0;}
+#sc-app .nl-cabeca-txt .nl-legenda,#sc-app .nl-cabeca-txt .nl-corpo{overflow-wrap:anywhere;}
+#sc-app .nl-semana{display:flex;flex-direction:column;gap:4px;padding-top:4px;}
+#sc-app .nl-semana .nl-corpo-leve{font-size:15px;line-height:20px;}
+
+/* Continuar de onde parou (72) */
+#sc-app .nl-continuar{
+  min-height:72px;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 14px;
+  border-radius:var(--nl-r-card);background:var(--nl-surface);border:1px solid var(--nl-border);box-shadow:var(--nl-sombra);
+  width:100%;text-align:left;cursor:pointer;
+}
+#sc-app .nl-continuar[aria-disabled="true"]{cursor:default;}
+#sc-app .nl-continuar-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+
+/* Grade de áreas: Musculação alta à esquerda, Corrida e Kids à direita */
+#sc-app .nl-grade{display:flex;gap:10px;}
+#sc-app .nl-grade > .nl-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}
+#sc-app .nl-area{
+  position:relative;overflow:hidden;border-radius:var(--nl-r-block);border:1px solid;background:var(--nl-surface);
+  box-shadow:var(--nl-sombra);display:flex;flex-direction:column;justify-content:space-between;
+  width:100%;text-align:left;cursor:pointer;color:var(--nl-text);
+}
+#sc-app .nl-area:active{opacity:.9;}
+#sc-app .nl-area.alta{min-height:282px;padding:18px;gap:12px;}
+#sc-app .nl-area.baixa{min-height:136px;padding:16px;gap:8px;flex:1;}
+#sc-app .nl-area-aneis{position:absolute;pointer-events:none;}
+#sc-app .nl-area > *:not(.nl-area-aneis){position:relative;}
+#sc-app .nl-area-tile{width:44px;height:44px;border-radius:14px;border:1px solid;display:flex;align-items:center;justify-content:center;}
+#sc-app .nl-area-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;}
+#sc-app .nl-area-base{display:flex;justify-content:space-between;align-items:flex-end;gap:6px;}
+#sc-app .nl-area .nl-legenda{font-size:12px;line-height:16px;}
+#sc-app .nl-area.alta .nl-legenda{font-size:13px;line-height:17px;}
+
+/* Missão (68) */
+#sc-app .nl-missao{
+  min-height:68px;display:flex;align-items:center;gap:12px;padding:10px 16px 10px 14px;
+  border-radius:var(--nl-r-card);background:var(--nl-surface);border:1px solid var(--nl-border);
+  width:100%;text-align:left;cursor:pointer;
+}
+#sc-app .nl-missao-ico{width:40px;height:40px;min-width:40px;border-radius:12px;background:rgba(255,77,90,.12);border:1px solid rgba(255,77,90,.28);display:flex;align-items:center;justify-content:center;}
+#sc-app .nl-xp{min-height:28px;padding:0 10px;border-radius:999px;background:#FAFAFA;color:#0A0A0B;font-weight:700;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap;}
