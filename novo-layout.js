@@ -87,8 +87,13 @@
     try{ if(typeof fqAplicarTurbo === 'function') fqAplicarTurbo(u, w, todos); }catch(e){}
     const express = (typeof fqExpressOn === 'function') && fqExpressOn();
     const exs = (typeof fqExerciciosExibidos === 'function') ? fqExerciciosExibidos(todos, express) : todos;
+    // Exercício que saiu do banco fica fora da tela, como na tela clássica. Os
+    // índices continuam os da lista exibida, para as séries salvas baterem.
+    const existe = exs.map(ed => !!exPorId(ed.id, u));
+    const visiveis = exs.filter((ed, ei) => existe[ei]);
     let totalSeries = 0, seriesFeitas = 0, exFeitos = 0;
     exs.forEach((ed, ei) => {
+      if(!existe[ei]) return;
       const n = Number(ed.sets) || 1;
       let todas = true;
       for(let si = 0; si < n; si++){
@@ -97,7 +102,7 @@
       }
       if(todas) exFeitos++;
     });
-    return { w, d, exs, todos, express, totalSeries, seriesFeitas, exFeitos, feito: diaFeito(u, w, d) };
+    return { w, d, exs, todos, existe, visiveis, express, totalSeries, seriesFeitas, exFeitos, feito: diaFeito(u, w, d) };
   }
 
   // Duração estimada: cada série ~45 s + o descanso prescrito.
@@ -129,6 +134,7 @@
   // Índice do exercício atual: o primeiro com série pendente.
   function indiceAtual(u, dd){
     return dd.exs.findIndex((ed, ei) => {
+      if(dd.existe && !dd.existe[ei]) return false;
       for(let si = 0; si < (Number(ed.sets) || 1); si++){ if(!serieFeita(u, dd.w, dd.d, ei, si)) return true; }
       return false;
     });
@@ -311,7 +317,7 @@
     const sessao = NL._lerSessao(u);
     if(sessao && musc.temPlano && !NL._diaFeito(u, sessao.w, sessao.d)){
       const dd = NL._dadosDia(u, sessao.w, sessao.d);
-      if(dd.exs.length){
+      if(dd.visiveis.length){
         const p = dd.totalSeries ? dd.seriesFeitas / dd.totalSeries : 0;
         const titulo = `${sessao.d} · ${dd.seriesFeitas} de ${dd.totalSeries} séries`;
         continuar = `<button type="button" class="nl-continuar" onclick="NL.abrirTreino()" aria-label="${esc('Continuar de onde parou: '+titulo)}">
@@ -453,8 +459,7 @@
     const turbo = ed.tecnica ? '<span class="nl-etiqueta">Turbo</span>' : '';
     return `<button type="button" class="nl-linha" onclick="NL.abrirTecnica(${ei})" aria-label="${esc(`${nome}, ${meta}. Ver técnica`)}">
       <span class="nl-miniatura" aria-hidden="true">${esc((ex && ex.emoji) || '🏋️')}</span>
-      <span class="nl-linha-nome">${esc(nome)}${biset}${turbo}</span>
-      <span class="nl-linha-meta">${esc(meta)}</span>
+      <span class="nl-linha-txt"><span class="nl-linha-nome">${esc(nome)}${biset}${turbo}</span><span class="nl-linha-meta">${esc(meta)}</span></span>
     </button>`;
   }
 
@@ -484,7 +489,7 @@
     const dias = NL._diasDaSemana(u, fd.w);
     const diasFeitos = dias.filter(d => NL._diaFeito(u, fd.w, d)).length;
     const deHoje = fd.w === semanaAtual && fd.d === ((typeof escolherTreinoDeHoje === 'function') ? escolherTreinoDeHoje(u, semanaAtual) : fd.d);
-    const min = NL._minutosEstimados(dd.exs);
+    const min = NL._minutosEstimados(dd.visiveis);
     const sessao = NL._lerSessao(u);
     const emAndamento = !dd.feito && (dd.seriesFeitas > 0 || (sessao && sessao.w === fd.w && sessao.d === fd.d));
     const rotuloBotao = dd.feito ? 'Treino concluído' : (emAndamento ? 'Continuar treino' : 'Começar treino');
@@ -493,7 +498,7 @@
     try{ saude = RD_avisosSaudeHtml(RD_perfil(u.anamnese || {}, u.email)) || ''; }catch(e){}
 
     const turboOn = (typeof fqTurboOn === 'function') && fqTurboOn();
-    const turboN = dd.exs.filter(ed => ed.turbo).length;
+    const turboN = dd.visiveis.filter(ed => ed.turbo).length;
     const cortados = dd.todos.length - dd.exs.length;
 
     caixa.innerHTML = `
@@ -527,9 +532,9 @@
       <div class="nl-saude">${saude}</div>
       <div class="nl-cabeca-secao">
         <h2 class="nl-secao">Exercícios</h2>
-        <span class="nl-legenda">${plural(dd.exs.length, 'exercício', 'exercícios')} · ${plural(dd.totalSeries, 'série', 'séries')}</span>
+        <span class="nl-legenda">${plural(dd.visiveis.length, 'exercício', 'exercícios')} · ${plural(dd.totalSeries, 'série', 'séries')}</span>
       </div>
-      <div class="nl-lista">${dd.exs.map((ed, ei) => linhaExercicio(u, dd, ed, ei)).join('')}</div>
+      <div class="nl-lista">${dd.exs.map((ed, ei) => dd.existe[ei] ? linhaExercicio(u, dd, ed, ei) : '').join('')}</div>
       <div class="nl-lista" style="margin-top:4px">
         <button type="button" class="nl-alternar" role="switch" aria-checked="${turboOn}" onclick="NL.alternar('turbo')">
           <span class="nl-alternar-txt"><span class="nl-corpo">Modo Turbo</span>
@@ -614,9 +619,9 @@
     const linhas = dias.map((d, i) => {
       const feito = NL._diaFeito(u, w, d);
       const dd = NL._dadosDia(u, w, d);
-      const min = NL._minutosEstimados(dd.exs);
+      const min = NL._minutosEstimados(dd.visiveis);
       const ehHoje = !feito && d === hojeDia;
-      const detalhe = feito ? `Concluído · ${min} min` : `${plural(dd.exs.length, 'exercício', 'exercícios')} · ${min} min`;
+      const detalhe = feito ? `Concluído · ${min} min` : `${plural(dd.visiveis.length, 'exercício', 'exercícios')} · ${min} min`;
       const fim = ehHoje ? icone('chevronRight', 20, '#FF4D5A', 2.2) : (feito ? icone('check', 20, '#FF4D5A', 2.6) : icone('chevronRight', 20, '#A1A1AA', 2.2));
       return `<button type="button" class="nl-treino-linha ${ehHoje ? 'hoje' : ''}" onclick="NL.abrirDia('${jsStr(w)}','${jsStr(d)}')" aria-label="${esc(`${ehHoje ? 'Hoje: ' : ''}${d}, ${detalhe}. Abrir ficha`)}">
         <span class="nl-dia-tile" aria-hidden="true">${esc(rotuloDia(d, i))}</span>
@@ -755,7 +760,7 @@
   };
 
   function exercicioAtual(u, dd){
-    if(est.expandido != null && dd.exs[est.expandido]) return est.expandido;
+    if(est.expandido != null && dd.exs[est.expandido] && dd.existe[est.expandido]) return est.expandido;
     const i = NL._indiceAtual(u, dd);
     return i >= 0 ? i : null;
   }
@@ -782,7 +787,7 @@
       ? `<span class="nl-check" aria-hidden="true">${icone('check', 14, '#FFFFFF', 3.2)}</span>`
       : `<span class="nl-miniatura" aria-hidden="true">${esc((ex && ex.emoji) || '🏋️')}</span>`;
     return `<button type="button" class="nl-linha ${feita ? 'feita' : 'pendente'}" onclick="NL.expandir(${ei})" aria-label="${esc(`${nome}, ${meta}, ${feita ? 'feito' : 'pendente'}. Abrir exercício`)}">
-      ${inicio}<span class="nl-linha-nome">${esc(nome)}</span><span class="nl-linha-meta">${esc(meta)}</span>
+      ${inicio}<span class="nl-linha-txt"><span class="nl-linha-nome">${esc(nome)}</span><span class="nl-linha-meta">${esc(meta)}</span></span>
     </button>`;
   }
 
@@ -834,6 +839,7 @@
     const atual = exercicioAtual(u, dd);
     const pct = dd.totalSeries ? Math.round(dd.seriesFeitas / dd.totalSeries * 100) : 0;
     const itens = dd.exs.map((ed, ei) => {
+      if(!dd.existe[ei]) return '';
       if(ei === atual) return cartaoAtual(u, dd, ed, ei);
       return linhaFechada(u, dd, ed, ei, seriesDoEx(u, dd, ei).every(Boolean));
     }).join('');
@@ -919,7 +925,7 @@
     }
     const antes = { xp: u.xp || 0, level: u.level || 1 };
     const s = NL._lerSessao(u);
-    const minutos = s ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : NL._minutosEstimados(dd.exs);
+    const minutos = s ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : NL._minutosEstimados(dd.visiveis);
     const exFeitos = NL._dadosDia(u, w, d).exFeitos;
     if(typeof completeWk === 'function') completeWk(w, d);   // XP, sequência, histórico e servidor, como sempre
     const depois = NL._usuario();
