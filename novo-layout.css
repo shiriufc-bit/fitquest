@@ -270,3 +270,96 @@ body.nl-treinando #sc-app .app-nav{display:none;}
 }
 #sc-app .nl-botao-sec[disabled]{opacity:.55;cursor:default;}
 #sc-app [hidden]{display:none!important;}
+
+/* ══ CAMADA POR CIMA: Ficha em andamento, Técnica, Treino concluído ══
+   Fica abaixo dos modais do app (z-index 100), para o cronômetro de descanso e
+   as confirmações aparecerem por cima. */
+#sc-app #nl-camada{
+  position:fixed;inset:0;z-index:90;background:var(--nl-bg);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+body.nl-treinando{overflow:hidden;}
+#sc-app .nl-fixo{padding:max(16px,env(safe-area-inset-top)) var(--nl-margem) 14px;display:flex;flex-direction:column;gap:14px;}
+#sc-app .nl-rolagem{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px var(--nl-margem) 16px;display:flex;flex-direction:column;gap:8px;}
+#sc-app .nl-rodape{padding:10px var(--nl-margem) max(24px,env(safe-area-inset-bottom));}
+@media (min-width:768px){
+  #sc-app .nl-fixo,#sc-app .nl-rolagem,#sc-app .nl-rodape{width:100%;max-width:560px;margin:0 auto;}
+}
+#sc-app .nl-andamento-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+#sc-app .nl-andamento-titulo{flex:1;text-align:center;letter-spacing:-.2px;overflow-wrap:anywhere;}
+#sc-app .nl-cronometro{
+  min-height:36px;padding:0 12px;border-radius:999px;background:var(--nl-surface);border:1px solid rgba(255,255,255,.08);
+  display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#sc-app .nl-cronometro i{width:8px;height:8px;border-radius:999px;background:var(--nl-brand);}
+#sc-app .nl-progresso-linha{display:flex;justify-content:space-between;align-items:baseline;}
+
+/* Linhas da ficha em andamento */
+#sc-app .nl-linha.pendente{min-height:56px;padding-left:8px;}
+#sc-app .nl-linha.pendente .nl-miniatura{width:40px;height:40px;min-width:40px;border-radius:12px;}
+#sc-app .nl-linha.feita{min-height:48px;padding:5px 14px;border-color:rgba(255,255,255,.05);}
+#sc-app .nl-linha.feita .nl-linha-nome{color:var(--nl-muted);}
+#sc-app .nl-check{width:24px;height:24px;min-width:24px;border-radius:999px;background:var(--nl-brand);display:flex;align-items:center;justify-content:center;}
+#sc-app .nl-atual{
+  background:var(--nl-surface);border:1.5px solid var(--nl-bright);border-radius:var(--nl-r-card);padding:12px;
+  display:flex;flex-direction:column;gap:10px;box-shadow:0 0 0 4px rgba(255,77,90,.1),var(--nl-sombra);
+}
+#sc-app .nl-atual-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px;flex-wrap:wrap;}
+#sc-app .nl-chips{display:flex;gap:6px;flex-wrap:wrap;}
+#sc-app .nl-chip{
+  min-width:40px;height:28px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:3px;background:transparent;
+  border:2px solid var(--nl-track);color:var(--nl-muted);position:relative;
+}
+/* área de toque de 44 sem mudar o desenho */
+#sc-app .nl-chip::before{content:"";position:absolute;inset:-8px -2px;}
+#sc-app .nl-chip.proxima{border-color:#FAFAFA;color:#FAFAFA;}
+#sc-app .nl-chip.feita{background:var(--nl-brand);border-color:var(--nl-brand);color:#fff;cursor:default;}
+#sc-app .nl-midia{position:relative;height:116px;border-radius:16px;overflow:hidden;background:var(--nl-raised);}
+#sc-app .nl-midia canvas,#sc-app .nl-midia img{display:block;}
+#sc-app .nl-midia.grande{height:220px;border-radius:24px;}
+#sc-app .nl-loop{position:absolute;top:8px;left:8px;min-height:24px;padding:0 9px;border-radius:999px;background:rgba(10,10,11,.85);font-size:11px;font-weight:600;display:flex;align-items:center;}
+#sc-app .nl-ver-tecnica{
+  position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 14px;border-radius:999px;border:none;cursor:pointer;
+  background:#FAFAFA;color:#0A0A0B !important;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;
+}
+#sc-app .nl-acoes{display:flex;gap:8px;}
+#sc-app .nl-valor{
+  width:74px;min-width:74px;min-height:44px;border-radius:14px;background:var(--nl-raised);border:1px solid rgba(255,255,255,.08);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 4px;cursor:text;
+}
+#sc-app .nl-valor input{
+  width:100%;background:transparent;border:none;outline:none;text-align:center;color:var(--nl-text);
+  font-family:var(--nl-titulo);font-weight:700;font-size:16px;line-height:20px;padding:0;font-variant-numeric:tabular-nums;
+}
+#sc-app .nl-valor input::placeholder{color:var(--nl-muted);}
+#sc-app .nl-valor small{font-size:11px;line-height:13px;color:var(--nl-muted);font-weight:600;}
+#sc-app .nl-valor:focus-within{border-color:var(--nl-bright);}
+#sc-app .nl-marcar{
+  flex:1;min-height:44px;border-radius:14px;border:none;background:var(--nl-brand);color:#fff;font-weight:700;font-size:14px;cursor:pointer;padding:0 8px;
+}
+#sc-app .nl-marcar[disabled]{background:var(--nl-raised);color:var(--nl-muted);cursor:default;}
+#sc-app .nl-combo{font-size:12px;line-height:16px;color:var(--nl-muted);padding:0 2px;}
+
+/* Técnica */
+#sc-app .nl-tecnica-titulo{font-family:var(--nl-titulo);font-weight:700;font-size:30px;line-height:33px;letter-spacing:-.6px;margin:0;overflow-wrap:anywhere;}
+#sc-app .nl-passo{display:flex;align-items:flex-start;gap:12px;min-height:50px;padding:12px 14px 12px 12px;border-radius:var(--nl-r-row);background:var(--nl-surface);border:1px solid rgba(255,255,255,.06);}
+#sc-app .nl-passo-num{width:26px;height:26px;min-width:26px;border-radius:999px;background:var(--nl-brand);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;}
+#sc-app .nl-passo-txt{font-size:14px;line-height:20px;color:var(--nl-text);padding-top:3px;}
+#sc-app .nl-caixa-alerta{border-radius:var(--nl-r-row);padding:12px 14px;background:rgba(255,77,90,.1);border:1px solid rgba(255,77,90,.26);display:flex;flex-direction:column;gap:4px;}
+#sc-app .nl-caixa-alerta strong{color:var(--nl-bright);font-size:14px;}
+#sc-app .nl-caixa-alerta span{font-size:13px;line-height:18px;color:var(--nl-text);}
+
+/* Treino concluído */
+#sc-app .nl-concluido{gap:18px;padding-top:56px;position:relative;}
+#sc-app .nl-confete{position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none;}
+#sc-app .nl-concluido-topo{display:flex;flex-direction:column;align-items:center;gap:18px;position:relative;}
+#sc-app .nl-concluido-titulo{font-family:var(--nl-titulo);font-weight:700;font-size:36px;line-height:39px;letter-spacing:-.72px;text-align:center;margin:0;}
+#sc-app .nl-stats{display:flex;gap:10px;position:relative;}
+#sc-app .nl-stat{flex:1;min-width:0;min-height:84px;border-radius:20px;background:var(--nl-surface);border:1px solid var(--nl-border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 6px;}
+#sc-app .nl-stat b{font-family:var(--nl-titulo);font-weight:700;font-size:24px;line-height:28px;}
+#sc-app .nl-stat.destaque{border-color:rgba(255,77,90,.3);}
+#sc-app .nl-stat.destaque b{color:var(--nl-bright);}
+#sc-app .nl-nivel{border-radius:var(--nl-r-card);background:var(--nl-surface);border:1px solid var(--nl-border);padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;}
+#sc-app .nl-sem-midia{position:absolute;inset:0;background:var(--nl-raised);}
+#sc-app .nl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}

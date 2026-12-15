@@ -663,3 +663,434 @@
     const u = NL._usuario(); if(u) NL.render(u);
   };
 })();
+
+// ══════════════════════════════════════════════════════════════════════
+// FICHA EM ANDAMENTO, TÉCNICA e TREINO CONCLUÍDO (camada por cima do app)
+// ══════════════════════════════════════════════════════════════════════
+(function(){
+  'use strict';
+  const NL = window.NL;
+  const esc = NL._esc, icone = NL._icone, anel = NL._anel, plural = NL._plural, num = NL._num, jsStr = NL._jsStr;
+  const SEIS_HORAS = 6 * 60 * 60 * 1000;
+
+  // Estado da camada: tela aberta e o treino a que ela se refere.
+  let est = null;
+  let relogio = null;
+  NL._estadoCamada = () => est;
+
+  function camada(){ return document.getElementById('nl-camada'); }
+  function aberta(){ const el = camada(); return !!(el && !el.hidden && est); }
+
+  function empilharVoltar(rotulo){ if(typeof _pushNavState === 'function') _pushNavState(rotulo); }
+  // Tira a entrada do histórico que a camada criou (como o closeModal faz),
+  // a não ser que quem fechou tenha sido o próprio botão Voltar.
+  function consumirVoltar(viaVoltar){
+    if(viaVoltar) return;
+    try{ _fqConsumindoHistorico = true; history.back(); }catch(e){ try{ _fqConsumindoHistorico = false; }catch(_){} }
+  }
+
+  function mostrar(){
+    const el = camada(); if(!el) return;
+    el.hidden = false;
+    document.body.classList.add('nl-treinando');
+    desenhar();
+  }
+  function fechar(viaVoltar){
+    const el = camada();
+    if(el){ el.hidden = true; el.innerHTML = ''; }
+    document.body.classList.remove('nl-treinando');
+    if(relogio){ clearInterval(relogio); relogio = null; }
+    est = null;
+    consumirVoltar(viaVoltar);
+    const u = NL._usuario(); if(u) NL.render(u);
+  }
+  NL._fecharCamada = fechar;
+
+  function desenhar(){
+    const el = camada(); const u = NL._usuario();
+    if(!el || !est || !u) return;
+    if(relogio){ clearInterval(relogio); relogio = null; }
+    if(est.tela === 'andamento') el.innerHTML = telaAndamento(u);
+    else if(est.tela === 'tecnica') el.innerHTML = telaTecnica(u);
+    else if(est.tela === 'concluido') el.innerHTML = telaConcluido(u);
+    try{ if(typeof initGifCanvases === 'function') initGifCanvases(el); }catch(e){}
+    if(est.tela === 'andamento'){
+      atualizarRelogio();
+      relogio = setInterval(atualizarRelogio, 1000);
+    }
+  }
+
+  // ── Ficha em andamento ──────────────────────────────────────────
+  function relogioTexto(inicio){
+    const s = Math.max(0, Math.floor((Date.now() - inicio) / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    const dois = n => String(n).padStart(2, '0');
+    return h ? `${h}:${dois(m)}:${dois(ss)}` : `${dois(m)}:${dois(ss)}`;
+  }
+  NL._relogioTexto = relogioTexto;
+  function atualizarRelogio(){
+    const u = NL._usuario(); const s = u && NL._lerSessao(u);
+    const el = document.getElementById('nl-cron-txt'); const caixa = document.getElementById('nl-cron');
+    if(!el || !s) return;
+    el.textContent = relogioTexto(s.inicio);
+    if(caixa){ const min = Math.floor((Date.now() - s.inicio) / 60000); caixa.setAttribute('aria-label', `Tempo de treino: ${plural(min, 'minuto', 'minutos')}`); }
+  }
+
+  NL.abrirTreino = function(w, d){
+    const u = NL._usuario(); if(!u) return;
+    if(!w){
+      const s = NL._lerSessao(u);
+      const fd = (s && !NL._diaFeito(u, s.w, s.d)) ? s : NL._diaDaFicha(u);
+      if(!fd) return;
+      w = fd.w; d = fd.d;
+    }
+    if(NL._diaFeito(u, w, d)){ NL.irPara('gym'); return; }
+    const antiga = NL._lerSessao(u);
+    const manter = antiga && antiga.w === w && antiga.d === d && (Date.now() - antiga.inicio) < SEIS_HORAS;
+    NL._gravarSessao({ email: u.email, w, d, inicio: manter ? antiga.inicio : Date.now() });
+    const jaAberta = aberta();
+    est = { tela: 'andamento', w, d, expandido: null };
+    if(!jaAberta) empilharVoltar('nl:treino');
+    mostrar();
+  };
+
+  function exercicioAtual(u, dd){
+    if(est.expandido != null && dd.exs[est.expandido]) return est.expandido;
+    const i = NL._indiceAtual(u, dd);
+    return i >= 0 ? i : null;
+  }
+  function seriesDoEx(u, dd, ei){
+    const n = Number(dd.exs[ei].sets) || 1, feitas = [];
+    for(let si = 0; si < n; si++) feitas.push(NL._serieFeita(u, dd.w, dd.d, ei, si));
+    return feitas;
+  }
+
+  function midia(ex, grande){
+    const nome = ex ? ex.name : '';
+    if(ex && typeof temGifDemo === 'function' && temGifDemo(ex.id) && typeof gifCanvasHTML === 'function'){
+      return gifCanvasHTML(ex.id, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f6f2e4', '.nl-midia');
+    }
+    // Sem demonstração: só o espaço cinza.
+    return `<span class="nl-sem-midia" role="img" aria-label="${esc(`Demonstração de ${nome} ainda não disponível`)}"></span>`;
+  }
+
+  function linhaFechada(u, dd, ed, ei, feita){
+    const ex = NL._exPorId(ed.id, u);
+    const nome = ex ? NL._nomeEx(u, ex) : ed.id;
+    const meta = NL._metaExercicio(u, dd.w, dd.d, ed);
+    const inicio = feita
+      ? `<span class="nl-check" aria-hidden="true">${icone('check', 14, '#FFFFFF', 3.2)}</span>`
+      : `<span class="nl-miniatura" aria-hidden="true">${esc((ex && ex.emoji) || '🏋️')}</span>`;
+    return `<button type="button" class="nl-linha ${feita ? 'feita' : 'pendente'}" onclick="NL.expandir(${ei})" aria-label="${esc(`${nome}, ${meta}, ${feita ? 'feito' : 'pendente'}. Abrir exercício`)}">
+      ${inicio}<span class="nl-linha-nome">${esc(nome)}</span><span class="nl-linha-meta">${esc(meta)}</span>
+    </button>`;
+  }
+
+  function cartaoAtual(u, dd, ed, ei){
+    const ex = NL._exPorId(ed.id, u);
+    const nome = ex ? NL._nomeEx(u, ex) : ed.id;
+    const meta = NL._metaExercicio(u, dd.w, dd.d, ed);
+    const feitas = seriesDoEx(u, dd, ei);
+    const prox = feitas.indexOf(false);
+    const todas = prox < 0;
+    const si = todas ? feitas.length - 1 : prox;
+    const carga = String(NL._cargaSerie(u, dd.w, dd.d, ed, si) || '').replace(/\s*kg$/i, '');
+    const reps = String(NL._repsSerie(u, dd.w, dd.d, ed, si) || '');
+    const chips = feitas.map((f, i) => {
+      const classe = f ? 'feita' : (i === prox ? 'proxima' : '');
+      return `<button type="button" class="nl-chip ${classe}" role="checkbox" aria-checked="${f}" ${f ? 'aria-disabled="true"' : `onclick="NL.marcarSerie(${ei},${i})"`} aria-label="Série ${i + 1}${f ? ', feita' : ''}">
+        ${f ? icone('check', 11, '#FFFFFF', 3.2) : ''}${i + 1}</button>`;
+    }).join('');
+    const seguinte = dd.exs[ei + 1];
+    let combo = '';
+    if(ed.comboId && seguinte && seguinte.comboId === ed.comboId){
+      const exS = NL._exPorId(seguinte.id, u);
+      combo = `<div class="nl-combo">Bi-set: siga direto para ${esc(exS ? NL._nomeEx(u, exS) : seguinte.id)}, sem descanso.</div>`;
+    }
+    const turbo = ed.tecnica ? `<div class="nl-combo"><strong style="color:#FF4D5A">Turbo:</strong> ${esc(ed.tecnica)}${ed.tecnicaObs ? ' · ' + esc(ed.tecnicaObs) : ''}</div>` : '';
+    const temDemo = ex && typeof temGifDemo === 'function' && temGifDemo(ex.id);
+    return `<section class="nl-atual" aria-label="${esc(`${nome}, ${meta}, em andamento`)}">
+      <div class="nl-atual-topo">
+        <h2 class="nl-secao" style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(nome)}</h2>
+        <div class="nl-chips" role="group" aria-label="Séries">${chips}</div>
+      </div>
+      ${combo}${turbo}
+      <div class="nl-midia">
+        ${midia(ex)}
+        ${temDemo ? '<span class="nl-loop" aria-hidden="true">Em loop</span>' : ''}
+        <button type="button" class="nl-ver-tecnica" onclick="NL.abrirTecnica(${ei})" aria-label="${esc('Ver técnica de ' + nome)}">${icone('play', 14, '#0A0A0B')}Ver técnica</button>
+      </div>
+      <div class="nl-acoes">
+        <label class="nl-valor"><input id="nl-kg" inputmode="decimal" autocomplete="off" value="${esc(carga)}" placeholder="corpo" aria-label="Peso em quilos, série ${si + 1}" onchange="NL.salvarValor(${ei},${si},'carga',this.value)"/><small aria-hidden="true">kg</small></label>
+        <label class="nl-valor"><input id="nl-reps" inputmode="numeric" autocomplete="off" value="${esc(reps)}" placeholder="${esc(ed.reps || '')}" aria-label="Repetições, série ${si + 1}" onchange="NL.salvarValor(${ei},${si},'reps',this.value)"/><small aria-hidden="true">reps</small></label>
+        <button type="button" class="nl-marcar" ${todas ? 'disabled' : `onclick="NL.marcarSerie(${ei},${si})"`}>${todas ? 'Séries feitas' : `Marcar série ${si + 1}`}</button>
+      </div>
+    </section>`;
+  }
+
+  function telaAndamento(u){
+    const dd = NL._dadosDia(u, est.w, est.d);
+    const s = NL._lerSessao(u);
+    const atual = exercicioAtual(u, dd);
+    const pct = dd.totalSeries ? Math.round(dd.seriesFeitas / dd.totalSeries * 100) : 0;
+    const itens = dd.exs.map((ed, ei) => {
+      if(ei === atual) return cartaoAtual(u, dd, ed, ei);
+      return linhaFechada(u, dd, ed, ei, seriesDoEx(u, dd, ei).every(Boolean));
+    }).join('');
+    return `
+      <div class="nl-fixo">
+        <div class="nl-andamento-topo">
+          <button type="button" class="nl-redondo" onclick="NL.sairDoTreino()" aria-label="Sair do treino">${icone('close', 20, '#FAFAFA', 2.2)}</button>
+          <h1 class="nl-titulo-s nl-andamento-titulo">${esc(est.d)}</h1>
+          <span class="nl-cronometro" id="nl-cron" role="timer" aria-label="Tempo de treino"><i aria-hidden="true"></i><span id="nl-cron-txt" aria-hidden="true">${s ? relogioTexto(s.inicio) : '00:00'}</span></span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="nl-progresso-linha"><span class="nl-corpo" style="font-size:13px">${dd.seriesFeitas} de ${plural(dd.totalSeries, 'série', 'séries')}</span><span class="nl-legenda">${pct}%</span></div>
+          <div class="nl-barra" role="progressbar" aria-label="${esc(`${dd.seriesFeitas} de ${dd.totalSeries} séries feitas`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+        </div>
+      </div>
+      <div class="nl-rolagem">${itens}</div>
+      <div class="nl-rodape">
+        <button type="button" class="nl-botao" onclick="NL.finalizarTreino()">${icone('flag', 18, '#FFFFFF', 2.2)}Finalizar treino</button>
+      </div>`;
+  }
+
+  NL.expandir = function(ei){ if(!est) return; est.expandido = ei; desenhar(); };
+
+  // Guarda peso ou repetições da série (os mesmos campos da tela antiga).
+  NL.salvarValor = function(ei, si, campo, valor){
+    if(!est) return;
+    const email = DB.get('fq_cur'); const users = DB.get('fq_users') || {}; const u = users[email]; if(!u) return;
+    const dd = NL._dadosDia(u, est.w, est.d); const ed = dd.exs[ei]; if(!ed) return;
+    const chave = `${est.w}_${est.d}_${ed.id}_s${si}`;
+    const v = String(valor == null ? '' : valor).trim();
+    if(campo === 'carga'){ if(!u.loadHistory) u.loadHistory = {}; u.loadHistory[chave] = v; }
+    else { if(!u.repsHistory) u.repsHistory = {}; u.repsHistory[chave] = v; }
+    DB.set('fq_users', users);
+    if(typeof syncU === 'function') syncU(u).catch(() => {});
+  };
+
+  // Marca a série com o chkSet de sempre: salva no aparelho, sincroniza com o
+  // servidor e abre o descanso. O treino fica salvo a cada série.
+  NL.marcarSerie = function(ei, si){
+    if(!est) return;
+    const u = NL._usuario(); if(!u) return;
+    const dd = NL._dadosDia(u, est.w, est.d); const ed = dd.exs[ei]; if(!ed) return;
+    const feitas = seriesDoEx(u, dd, ei);
+    if(feitas[si]) return;
+    const daVez = si === feitas.indexOf(false);
+    const kg = daVez ? document.getElementById('nl-kg') : null;
+    const rp = daVez ? document.getElementById('nl-reps') : null;
+    let carga = kg ? String(kg.value || '').trim() : String(NL._cargaSerie(u, est.w, est.d, ed, si) || '');
+    if(rp && String(rp.value || '').trim()) NL.salvarValor(ei, si, 'reps', rp.value);
+    const lk = `${est.w}_${est.d}_${ed.id}`;
+    if(typeof chkSet === 'function') chkSet(est.w, est.d, ei, si, Number(ed.sets) || 0, Number(ed.rest) || 60, lk, carga);
+    const s = NL._lerSessao(NL._usuario());
+    if(s) NL._gravarSessao(s);
+    // Terminou o exercício: o próximo pendente abre sozinho.
+    if(seriesDoEx(NL._usuario(), dd, ei).every(Boolean)) est.expandido = null;
+    desenhar();
+    const u2 = NL._usuario(); if(u2){ if(NL._telas.home) NL._telas.home(u2); if(NL._telas.gym) NL._telas.gym(u2); }
+  };
+
+  function confirmar(titulo, msg, ok, cancelar){
+    if(typeof fqDialog === 'function') return fqDialog({ title: titulo, msg, okText: ok, cancelText: cancelar, icon: '' });
+    if(typeof fqConfirm === 'function') return fqConfirm(titulo, msg, ok, '');
+    return Promise.resolve(true);
+  }
+  NL._confirmar = confirmar;
+
+  NL.sairDoTreino = async function(){
+    const ok = await confirmar('Sair do treino?', 'As séries marcadas ficam salvas. Você continua pela Início ou pela Ficha do dia.', 'Sair', 'Continuar treinando');
+    if(ok) fechar(false);
+  };
+
+  NL.finalizarTreino = async function(){
+    if(!est) return;
+    const u = NL._usuario(); if(!u) return;
+    const { w, d } = est;
+    const dd = NL._dadosDia(u, w, d);
+    const faltam = dd.totalSeries - dd.seriesFeitas;
+    if(faltam > 0){
+      const ok = await confirmar('Finalizar treino?',
+        `${faltam === 1 ? 'Ainda falta 1 série' : `Ainda faltam ${faltam} séries`}. O treino conta como feito do mesmo jeito.`,
+        'Finalizar', 'Continuar treinando');
+      if(!ok) return;
+    }
+    const antes = { xp: u.xp || 0, level: u.level || 1 };
+    const s = NL._lerSessao(u);
+    const minutos = s ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : NL._minutosEstimados(dd.exs);
+    const exFeitos = NL._dadosDia(u, w, d).exFeitos;
+    if(typeof completeWk === 'function') completeWk(w, d);   // XP, sequência, histórico e servidor, como sempre
+    const depois = NL._usuario();
+    if(!depois || !NL._diaFeito(depois, w, d)){ fechar(false); return; }
+    const nivel = depois.level || 1, xpAgora = depois.xp || 0;
+    const ganho = nivel > antes.level ? (antes.level * 1000 - antes.xp) + xpAgora : xpAgora - antes.xp;
+    NL._apagarSessao();
+    est = { tela: 'concluido', w, d, resultado: { dia: d, minutos, xp: Math.max(0, ganho), exercicios: exFeitos, seq: depois.streak || 1, nivel, xpAgora, subiu: nivel > antes.level } };
+    mostrar();
+    try{ if(typeof dispararConfete === 'function') dispararConfete(30); }catch(e){}
+  };
+  NL._calcularGanho = (antes, nivel, xpAgora) => nivel > antes.level ? (antes.level * 1000 - antes.xp) + xpAgora : xpAgora - antes.xp;
+
+  // ── Técnica ─────────────────────────────────────────────────────
+  // Passos de "Como fazer": a dica de execução do exercício, frase por frase.
+  function passos(texto){
+    return String(texto || '')
+      .replace(/([.!?])\s+/g, '$1\n')
+      .split(/\s*[;\n•]\s*|\s+\|\s+/)
+      .map(p => p.replace(/^[-–\s]+/, '').trim())
+      .filter(p => p.length > 2);
+  }
+  NL._passos = passos;
+
+  NL.abrirTecnica = function(ei){
+    const u = NL._usuario(); if(!u) return;
+    if(aberta() && est.tela === 'andamento'){
+      est = { tela: 'tecnica', w: est.w, d: est.d, ei, origem: 'andamento', expandido: est.expandido };
+      empilharVoltar('nl:tecnica');
+      desenhar();
+      return;
+    }
+    const fd = NL._diaDaFicha(u); if(!fd) return;
+    est = { tela: 'tecnica', w: fd.w, d: fd.d, ei, origem: 'ficha' };
+    empilharVoltar('nl:tecnica');
+    mostrar();
+  };
+  NL.fecharTecnica = function(viaVoltar){
+    if(!est || est.tela !== 'tecnica') return;
+    if(est.origem === 'andamento'){
+      est = { tela: 'andamento', w: est.w, d: est.d, expandido: est.expandido };
+      consumirVoltar(viaVoltar);
+      desenhar();
+    } else {
+      fechar(viaVoltar);
+    }
+  };
+
+  function telaTecnica(u){
+    const dd = NL._dadosDia(u, est.w, est.d);
+    const ed = dd.exs[est.ei];
+    const ex = ed ? NL._exPorId(ed.id, u) : null;
+    const nome = ex ? NL._nomeEx(u, ex) : 'Exercício';
+    const sobre = ex ? [ex.muscle, ex.equipment].filter(Boolean).join(' · ').toUpperCase() : '';
+    const texto = ex ? ((typeof exObs === 'function') ? exObs(ex, ed.obs || ex.obs) : (ed.obs || ex.obs)) : '';
+    const lista = passos(texto);
+    // Atenção só quando o exercício pede cuidado com uma lesão que o aluno marcou na anamnese.
+    let atencao = '';
+    try{
+      const lesoes = [];
+      const am = u.anamneseMusculacao || {}, ac = u.anamneseCorrida || {};
+      if(am.temOmbro || ac.temOmbro) lesoes.push('ombro');
+      if(am.temJoelho || ac.temJoelho) lesoes.push('joelho');
+      if(am.temLombar || ac.temLombar) lesoes.push('lombar');
+      const colide = (ex && typeof fichaContraindicacoes === 'function') ? fichaContraindicacoes(ex).filter(c => lesoes.includes(c.id)) : [];
+      if(colide.length) atencao = `<div class="nl-caixa-alerta" role="note"><strong>Atenção</strong><span>Você marcou cuidado com ${esc(colide.map(c => c.label.toLowerCase()).join(' e '))}. Use carga leve e pare se sentir dor.</span></div>`;
+    }catch(e){}
+    const turbo = ed && ed.tecnica ? `<div class="nl-caixa-alerta" role="note"><strong>Técnica Turbo: ${esc(ed.tecnica)}</strong>${ed.tecnicaObs ? `<span>${esc(ed.tecnicaObs)}</span>` : ''}</div>` : '';
+    return `
+      <div class="nl-fixo">
+        <div class="nl-barra-topo">
+          <button type="button" class="nl-redondo pilula" onclick="NL.fecharTecnica()" aria-label="Voltar à ficha">${icone('chevronLeft', 20, '#FAFAFA', 2.2)}Ficha</button>
+          <span class="nl-corpo" style="font-size:14px;color:#A1A1AA">Técnica</span>
+        </div>
+      </div>
+      <div class="nl-rolagem" style="gap:14px">
+        <div class="nl-midia grande">${midia(ex, true)}</div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          ${sobre ? `<span class="nl-micro" style="letter-spacing:1.1px">${esc(sobre)}</span>` : ''}
+          <h1 class="nl-tecnica-titulo">${esc(nome)}</h1>
+        </div>
+        ${atencao}${turbo}
+        <h2 class="nl-secao" style="font-size:17px">Como fazer</h2>
+        ${lista.length ? `<ol class="nl-lista" style="list-style:none;margin:0;padding:0">${lista.map((p, i) => `<li class="nl-passo"><span class="nl-passo-num" aria-hidden="true">${i + 1}</span><span class="nl-passo-txt"><span class="nl-sr">Passo ${i + 1}: </span>${esc(p)}</span></li>`).join('')}</ol>`
+          : '<div class="nl-aviso">Ainda não há instruções escritas para este exercício.</div>'}
+        ${ex && typeof abrirFichaExercicio === 'function' ? `<button type="button" class="nl-botao claro" onclick="NL.fichaCompleta('${jsStr(ex.id)}')">Ficha completa do exercício</button>` : ''}
+      </div>
+      <div class="nl-rodape">
+        <button type="button" class="nl-botao" onclick="NL.fecharTecnica()">Voltar à ficha</button>
+      </div>`;
+  }
+  // A ficha completa (gravar execução, correção por vídeo) é o modal de sempre, que abre por cima.
+  NL.fichaCompleta = function(exId){ if(typeof abrirFichaExercicio === 'function') abrirFichaExercicio(exId); };
+
+  // ── Treino concluído ────────────────────────────────────────────
+  function confete(){
+    return `<svg class="nl-confete" width="390" height="360" viewBox="0 0 390 360" aria-hidden="true">
+      <circle cx="195" cy="170" r="110" fill="none" stroke="rgba(255,77,90,.12)" stroke-width="1.5"/>
+      <circle cx="195" cy="170" r="150" fill="none" stroke="rgba(255,77,90,.08)" stroke-width="1.5"/>
+      <circle cx="195" cy="170" r="190" fill="none" stroke="rgba(255,77,90,.05)" stroke-width="1.5"/>
+      <circle cx="48" cy="86" r="5" fill="#FF4D5A"/><circle cx="338" cy="64" r="4" fill="#E4E4E7"/>
+      <circle cx="318" cy="210" r="5" fill="#FF9AA2"/><circle cx="64" cy="232" r="4" fill="#FF4D5A"/>
+      <circle cx="110" cy="40" r="3" fill="#FF9AA2"/><circle cx="276" cy="30" r="3" fill="#FF4D5A"/>
+      <rect x="30" y="150" width="14" height="4" rx="2" fill="#E4E4E7" transform="rotate(-30 37 152)"/>
+      <rect x="346" y="140" width="14" height="4" rx="2" fill="#FF4D5A" transform="rotate(35 353 142)"/>
+      <rect x="92" y="290" width="14" height="4" rx="2" fill="#FF4D5A" transform="rotate(20 99 292)"/>
+      <rect x="290" y="296" width="14" height="4" rx="2" fill="#FF9AA2" transform="rotate(-25 297 298)"/></svg>`;
+  }
+  function telaConcluido(u){
+    const r = est.resultado;
+    const meta = r.nivel * 1000;
+    const pode = typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function';
+    return `
+      <div class="nl-rolagem nl-concluido">
+        ${confete()}
+        <div class="nl-concluido-topo">
+          ${anel({ tam:148, traco:12, progresso:1, cor:'#FF4D5A', brilho:true, centro: icone('check', 64, '#FF4D5A', 2.4) })}
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+            <h1 class="nl-concluido-titulo">Treino concluído!</h1>
+            <div class="nl-corpo-leve" style="font-size:15px;text-align:center">${esc(r.dia)} · ${r.minutos} min</div>
+          </div>
+        </div>
+        <div class="nl-stats">
+          <div class="nl-stat destaque" role="group" aria-label="Mais ${r.xp} XP"><b>+${num(r.xp)}</b><span class="nl-legenda" style="font-size:12px">XP</span></div>
+          <div class="nl-stat" role="group" aria-label="${esc(plural(r.exercicios, 'exercício completo', 'exercícios completos'))}"><b>${r.exercicios}</b><span class="nl-legenda" style="font-size:12px;text-align:center">${r.exercicios === 1 ? 'exercício' : 'exercícios'}</span></div>
+          <div class="nl-stat" role="group" aria-label="${esc(plural(r.seq, 'dia seguido', 'dias seguidos'))}"><b>${r.seq}</b><span class="nl-legenda" style="font-size:12px;text-align:center">${r.seq === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
+        </div>
+        <div class="nl-nivel">
+          <div class="nl-plano-linha"><span class="nl-corpo" style="font-size:14px">${r.subiu ? `Você chegou ao nível ${r.nivel}! Rumo ao ${r.nivel + 1}` : `Rumo ao nível ${r.nivel + 1}`}</span><span class="nl-legenda">${num(r.xpAgora)} / ${num(meta)} XP</span></div>
+          <div class="nl-barra grossa" role="progressbar" aria-label="${esc(`${num(r.xpAgora)} de ${num(meta)} XP para o nível ${r.nivel + 1}`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.xpAgora / meta * 100)}"><i style="width:${Math.min(100, r.xpAgora / meta * 100)}%"></i></div>
+        </div>
+      </div>
+      <div class="nl-rodape" style="display:flex;flex-direction:column;gap:8px">
+        <button type="button" class="nl-botao" onclick="NL.voltarAoInicio()">Voltar ao início</button>
+        ${pode ? `<button type="button" class="nl-botao claro" onclick="NL.compartilhar()">Compartilhar resultado</button>` : ''}
+      </div>`;
+  }
+  NL.voltarAoInicio = function(){ fechar(false); NL.irPara('home'); };
+  NL.compartilhar = function(){
+    if(!est || !est.resultado || !navigator.share) return;
+    const r = est.resultado;
+    navigator.share({ title: 'FitQuest', text: `Treino concluído no FitQuest: ${r.dia}, ${r.minutos} min, +${r.xp} XP.` }).catch(() => {});
+  };
+
+  // ── Voltar do aparelho ──────────────────────────────────────────
+  // Técnica: volta para a ficha. Ficha em andamento e Treino concluído: o
+  // gesto de voltar não sai (sai pelo X, que pede confirmação, ou pelos botões).
+  NL._voltar.push(function(){
+    if(!aberta()) return false;
+    if(est.tela === 'tecnica'){ NL.fecharTecnica(true); return true; }
+    empilharVoltar('nl:' + est.tela);
+    return true;
+  });
+
+  // ── Retomar o treino ao abrir o app ─────────────────────────────
+  // Se o app fechou no meio do treino (até 6 horas antes), a ficha em
+  // andamento abre de novo uma vez, como no app novo.
+  let retomadaFeita = false;
+  const renderOriginal = NL.render;
+  NL.render = function(u){
+    renderOriginal(u);
+    if(retomadaFeita) return;
+    retomadaFeita = true;
+    try{
+      u = u || NL._usuario();
+      const s = u && NL._lerSessao(u);
+      if(!s || aberta()) return;
+      if(NL._diaFeito(u, s.w, s.d)){ NL._apagarSessao(); return; }
+      if(Date.now() - s.inicio > SEIS_HORAS) return;
+      if(!NL._novoLayoutGym(u)) return;
+      NL.abrirTreino(s.w, s.d);
+    }catch(e){ console.error('novo layout, retomar treino:', e); }
+  };
+})();

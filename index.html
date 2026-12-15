@@ -14715,10 +14715,12 @@ function saveRepsRealizados(lk,ei,si){
   DB.set('fq_users',users);
   if(typeof syncU==='function') syncU(u).catch(()=>{});
 }
-function chkSet(w,d,ei,si,total,rest,lk){
+// `carga` é opcional: o novo layout (novo-layout.js) passa a carga direto,
+// porque a Ficha em andamento não tem os campos ci-ei-si da tela antiga.
+function chkSet(w,d,ei,si,total,rest,lk,carga){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};const u=users[email];if(!u)return;
   const sk=`${w}_${d}_${ei}_s${si}`;if(!u.gymDone)u.gymDone={};if(u.gymDone[sk])return;
-  u.gymDone[sk]=true;const v=document.getElementById(`ci-${ei}-${si}`)?.value||'';
+  u.gymDone[sk]=true;const v=(carga!==undefined&&carga!==null)?String(carga):(document.getElementById(`ci-${ei}-${si}`)?.value||'');
   if(!u.loadHistory)u.loadHistory={};if(v)u.loadHistory[`${lk}_s${si}`]=v;DB.set('fq_users',users);
   const chk=document.getElementById(`sc-${ei}-${si}`);if(chk){chk.classList.add('ck');chk.textContent='✓';}
   const row=document.getElementById(`sr-${ei}-${si}`);if(row)row.classList.add('done');

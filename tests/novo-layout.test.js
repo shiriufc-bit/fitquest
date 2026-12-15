@@ -178,6 +178,87 @@ async function teste(nome, fn) {
     assert.strictEqual((h.match(/class="nl-tira-dia"/g) || []).length, 7);
   });
 
+  // O resto do app (cronômetro de descanso, recarregar telas) não existe aqui.
+  ctx.startTimer = () => {};
+  ctx.loadApp = () => {};
+  ctx.switchTab = () => {};
+  ctx.fqDialog = async () => true;
+  ctx.dispararConfete = () => {};
+
+  await teste('Começar treino abre a ficha em andamento e guarda a sessão no aparelho', () => {
+    const u = aluno();
+    NL.render(u);
+    const P = fq.getGP(u); const d = Object.keys(P['Semana 1'].days)[0];
+    NL.abrirTreino('Semana 1', d);
+    const h = els['nl-camada'].innerHTML;
+    assert.strictEqual(els['nl-camada'].hidden, false);
+    assert.match(h, /Sair do treino/);
+    assert.match(h, /Marcar série 1/);
+    assert.match(h, /Finalizar treino/);
+    assert.match(h, /role="checkbox" aria-checked="false"/);
+    const s = JSON.parse(guardado.fq_nl_treino);
+    assert.strictEqual(s.d, d);
+    assert.strictEqual(s.email, u.email);
+  });
+
+  await teste('Marcar série salva a série e a carga do aluno', () => {
+    const st = NL._estadoCamada();
+    NL.marcarSerie(0, 0);
+    const u = JSON.parse(guardado.fq_users)['aluno@teste.com'];
+    assert.strictEqual(u.gymDone[`${st.w}_${st.d}_0_s0`], true);
+    assert.match(els['nl-camada'].innerHTML, /1 de \d+ séries/);
+    assert.match(els['nl-camada'].innerHTML, /Marcar série 2/);
+  });
+
+  await teste('Peso digitado fica salvo na série', () => {
+    const st = NL._estadoCamada();
+    const P = fq.getGP(JSON.parse(guardado.fq_users)['aluno@teste.com']);
+    const ed = P[st.w].days[st.d][0];
+    NL.salvarValor(0, 1, 'carga', '42,5');
+    const u = JSON.parse(guardado.fq_users)['aluno@teste.com'];
+    assert.strictEqual(u.loadHistory[`${st.w}_${st.d}_${ed.id}_s1`], '42,5');
+  });
+
+  await teste('O Voltar do aparelho não sai da ficha em andamento', () => {
+    assert.strictEqual(NL.tratarVoltar(), true);
+    assert.strictEqual(els['nl-camada'].hidden, false);
+    assert.strictEqual(NL._estadoCamada().tela, 'andamento');
+  });
+
+  await teste('Técnica abre por cima e o Voltar leva de volta à ficha', () => {
+    NL.abrirTecnica(0);
+    assert.match(els['nl-camada'].innerHTML, /Como fazer/);
+    assert.match(els['nl-camada'].innerHTML, /Voltar à ficha/);
+    assert.strictEqual(NL.tratarVoltar(), true);
+    assert.strictEqual(NL._estadoCamada().tela, 'andamento');
+  });
+
+  await teste('Finalizar treino conclui o dia, dá o XP e mostra Treino concluído', async () => {
+    const st = NL._estadoCamada();
+    await NL.finalizarTreino();
+    const u = JSON.parse(guardado.fq_users)['aluno@teste.com'];
+    assert.strictEqual(u.gymDone[`${st.w}_${st.d}`], true);
+    assert.strictEqual(u.xp, 500);
+    const h = els['nl-camada'].innerHTML;
+    assert.match(h, /Treino concluído!/);
+    assert.match(h, /\+80/);
+    assert.match(h, /Voltar ao início/);
+    assert.strictEqual(guardado.fq_nl_treino, undefined);
+    assert.strictEqual(NL.tratarVoltar(), true, 'o voltar não sai do Treino concluído');
+    NL.voltarAoInicio();
+    assert.strictEqual(els['nl-camada'].hidden, true);
+  });
+
+  await teste('Ganho de XP conta a subida de nível', () => {
+    assert.strictEqual(NL._calcularGanho({ xp: 950, level: 1 }, 2, 30), 80);
+    assert.strictEqual(NL._calcularGanho({ xp: 100, level: 2 }, 2, 380), 280);
+  });
+
+  await teste('Como fazer separa a dica em passos', () => {
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(NL._passos('Desça devagar. Suba rápido! Mantenha o core firme'))), ['Desça devagar.', 'Suba rápido!', 'Mantenha o core firme']);
+    assert.strictEqual(NL._passos('').length, 0);
+  });
+
   if (erros.length) { falhas++; process.stdout.write('FALHOU sem erros no console\n  ' + erros.join('\n  ') + '\n'); }
   process.stdout.write(falhas ? `\n${falhas} teste(s) falharam\n` : '\nTodos os testes passaram\n');
   process.exit(falhas ? 1 : 0);
