@@ -259,6 +259,34 @@ async function teste(nome, fn) {
     assert.strictEqual(NL._passos('').length, 0);
   });
 
+  await teste('Exercício que saiu do banco não aparece nem conta, como na tela clássica', () => {
+    const u = aluno();
+    const d = Object.keys(fq.getGP(u)['Semana 1'].days)[0];
+    const plano = u.aiPlan.gym;
+    const sem = plano['Semana 1'] ? plano['Semana 1'] : null;
+    const lista = (sem ? sem.days[d] : fq.getGP(u)['Semana 1'].days[d]);
+    const n = lista.length;
+    lista.unshift({ id: 'e158', sets: 1, reps: '30-45s', load: 'Sem carga', rest: 30 });
+    guardado.fq_users = JSON.stringify({ [u.email]: u });
+    const P = fq.getGP(u);
+    assert.strictEqual(P['Semana 1'].days[d][0].id, 'e158', 'plano de teste com o exercício removido');
+    NL.render(u);
+    const h = els['nl-ficha'].innerHTML;
+    assert.doesNotMatch(h, /e158/);
+    assert.match(h, new RegExp(`${n} exercícios`));
+    NL.abrirTreino('Semana 1', d);
+    const c = els['nl-camada'].innerHTML;
+    assert.doesNotMatch(c, /e158/);
+    assert.match(c, /onclick="NL\.marcarSerie\(1,0\)"/, 'primeiro exercício que existe vira o atual');
+    NL.sairDoTreinoAgora && NL.sairDoTreinoAgora();
+  });
+
+  await teste('Na lista, nome e detalhe ficam um embaixo do outro', () => {
+    const u = aluno();
+    NL.render(u);
+    assert.match(els['nl-ficha'].innerHTML, /<span class="nl-linha-txt"><span class="nl-linha-nome">/);
+  });
+
   if (erros.length) { falhas++; process.stdout.write('FALHOU sem erros no console\n  ' + erros.join('\n  ') + '\n'); }
   process.stdout.write(falhas ? `\n${falhas} teste(s) falharam\n` : '\nTodos os testes passaram\n');
   process.exit(falhas ? 1 : 0);
