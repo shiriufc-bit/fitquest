@@ -127,8 +127,10 @@ body.nl-sem-topo #sc-app #tp-home{padding-top:0;}
 #sc-app .bnav .nbtn:not(.adm-nbtn).active .nico{color:#FF4D5A;}
 #sc-app .bnav .nbtn:not(.adm-nbtn) .ndot{display:none;}
 /* Espaço no fim da rolagem para o último item passar da barra e dos botões
-   flutuantes (WhatsApp e Voltar ao Painel), contando a área segura do iPhone. */
-#sc-app .app-body{padding-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);}
+   flutuantes (WhatsApp e Voltar ao Painel), contando a área segura do iPhone.
+   O WhatsApp fica 94px acima da borda e tem 54px de altura, então o fim da
+   rolagem precisa de uns 175px para o último botão não ficar embaixo dele. */
+#sc-app .app-body{padding-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 176px);}
 /* Os botões flutuantes ficam logo acima da barra de abas, sem cobrir ela. */
 body #wa-float,body #adm-return-float{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 82px);}
 body.nl-treinando #wa-float,body.nl-treinando #adm-return-float{display:none!important;}
@@ -251,7 +253,7 @@ body.nl-treinando #sc-app .app-nav{display:none;}
 #sc-app .nl-semanas{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
 #sc-app .nl-semanas::-webkit-scrollbar{display:none;}
 #sc-app .nl-semana-chip{
-  min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--nl-border);background:var(--nl-surface);
+  flex:0 0 auto;min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--nl-border);background:var(--nl-surface);
   color:var(--nl-muted);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;
 }
 #sc-app .nl-semana-chip[aria-pressed="true"]{background:#FAFAFA;color:#0A0A0B;border-color:#FAFAFA;}
@@ -339,6 +341,7 @@ body.nl-treinando{overflow:hidden;}
 #sc-app .nl-valor input{
   width:100%;background:transparent;border:none;outline:none;text-align:center;color:var(--nl-text);
   font-family:var(--nl-titulo);font-weight:700;font-size:16px;line-height:20px;padding:0;font-variant-numeric:tabular-nums;
+  text-overflow:ellipsis;
 }
 #sc-app .nl-valor input::placeholder{color:var(--nl-muted);}
 #sc-app .nl-valor small{font-size:11px;line-height:13px;color:var(--nl-muted);font-weight:600;}

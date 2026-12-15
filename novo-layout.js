@@ -18,6 +18,11 @@
   const num = n => Number(n || 0).toLocaleString('pt-BR');
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   NL._esc = esc;
+  // Nomes de dia como "Upper A — Peito/Costas/Braços" não têm espaço depois da
+  // barra, então o navegador quebrava a linha no meio da palavra ("Braç/os").
+  // Aqui o texto escapado ganha um ponto de quebra opcional depois de cada "/".
+  // Só para texto visível, nunca dentro de atributos.
+  NL._quebra = s => esc(s).replace(/\//g, '/<wbr>');
 
   // Ícones do protótipo (mesmos traços do app novo, mobile/src/components/Icon.tsx).
   const ICONES = {
@@ -517,7 +522,7 @@
             rotulo:`${diasFeitos}/${dias.length}`, rotuloTam:18, rotuloCor:'#FFFFFF', aria:`${diasFeitos} de ${dias.length} treinos nesta semana` })}
           <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
             <span class="nl-micro">${deHoje ? 'FICHA DE HOJE' : esc('FICHA DO DIA · ' + fd.w.toUpperCase())}</span>
-            <h2 class="nl-hoje-nome" style="margin:0">${esc(fd.d)}</h2>
+            <h2 class="nl-hoje-nome" style="margin:0">${NL._quebra(fd.d)}</h2>
             <div class="nl-hoje-meta">
               <span aria-label="${min} minutos, estimado">${icone('clock', 14, '#FFFFFF', 2.4)}${min} min</span>
               <span aria-label="Vale 80 XP">${icone('bolt', 14, '#FFFFFF', 2.4)}+80 XP</span>
@@ -626,7 +631,7 @@
       return `<button type="button" class="nl-treino-linha ${ehHoje ? 'hoje' : ''}" onclick="NL.abrirDia('${jsStr(w)}','${jsStr(d)}')" aria-label="${esc(`${ehHoje ? 'Hoje: ' : ''}${d}, ${detalhe}. Abrir ficha`)}">
         <span class="nl-dia-tile" aria-hidden="true">${esc(rotuloDia(d, i))}</span>
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
-          <span class="nl-corpo">${esc(d)}</span><span class="nl-legenda">${esc(detalhe)}${ehHoje ? ' · HOJE' : ''}</span>
+          <span class="nl-corpo">${NL._quebra(d)}</span><span class="nl-legenda">${esc(detalhe)}${ehHoje ? ' · HOJE' : ''}</span>
         </span>${fim}
       </button>`;
     }).join('');
@@ -800,6 +805,17 @@
     const todas = prox < 0;
     const si = todas ? feitas.length - 1 : prox;
     const carga = String(NL._cargaSerie(u, dd.w, dd.d, ed, si) || '').replace(/\s*kg$/i, '');
+    // A caixa de kg tem uns 60px. Quando a carga vem da prescrição como texto
+    // ("Sem carga — preparação", "Moderada"), ela aparecia cortada ("Sem carg").
+    // Só número ou o que o próprio aluno digitou vai como valor; texto da
+    // prescrição vira dica curta (ele já aparece completo na linha do exercício).
+    const lh = u.loadHistory || {}, lk = `${dd.w}_${dd.d}_${ed.id}`;
+    const doAluno = !!(lh[`${lk}_s${si}`] || (si > 0 && lh[`${lk}_s${si-1}`]) || lh[lk]);
+    const ehNumero = /^\d+([.,]\d+)?$/.test(carga.trim());
+    const kgValor = (ehNumero || doAluno) ? carga : '';
+    const kgDica = kgValor ? 'corpo'
+      : (!carga || /sem carga|corp|peso do corpo/i.test(carga)) ? 'corpo'
+      : (carga.length <= 6 ? carga : '—');
     const reps = String(NL._repsSerie(u, dd.w, dd.d, ed, si) || '');
     const chips = feitas.map((f, i) => {
       const classe = f ? 'feita' : (i === prox ? 'proxima' : '');
@@ -826,7 +842,7 @@
         <button type="button" class="nl-ver-tecnica" onclick="NL.abrirTecnica(${ei})" aria-label="${esc('Ver técnica de ' + nome)}">${icone('play', 14, '#0A0A0B')}Ver técnica</button>
       </div>
       <div class="nl-acoes">
-        <label class="nl-valor"><input id="nl-kg" inputmode="decimal" autocomplete="off" value="${esc(carga)}" placeholder="corpo" aria-label="Peso em quilos, série ${si + 1}" onchange="NL.salvarValor(${ei},${si},'carga',this.value)"/><small aria-hidden="true">kg</small></label>
+        <label class="nl-valor"><input id="nl-kg" inputmode="decimal" autocomplete="off" value="${esc(kgValor)}" placeholder="${esc(kgDica)}" aria-label="Peso em quilos, série ${si + 1}" onchange="NL.salvarValor(${ei},${si},'carga',this.value)"/><small aria-hidden="true">kg</small></label>
         <label class="nl-valor"><input id="nl-reps" inputmode="numeric" autocomplete="off" value="${esc(reps)}" placeholder="${esc(ed.reps || '')}" aria-label="Repetições, série ${si + 1}" onchange="NL.salvarValor(${ei},${si},'reps',this.value)"/><small aria-hidden="true">reps</small></label>
         <button type="button" class="nl-marcar" ${todas ? 'disabled' : `onclick="NL.marcarSerie(${ei},${si})"`}>${todas ? 'Séries feitas' : `Marcar série ${si + 1}`}</button>
       </div>
@@ -847,7 +863,7 @@
       <div class="nl-fixo">
         <div class="nl-andamento-topo">
           <button type="button" class="nl-redondo" onclick="NL.sairDoTreino()" aria-label="Sair do treino">${icone('close', 20, '#FAFAFA', 2.2)}</button>
-          <h1 class="nl-titulo-s nl-andamento-titulo">${esc(est.d)}</h1>
+          <h1 class="nl-titulo-s nl-andamento-titulo">${NL._quebra(est.d)}</h1>
           <span class="nl-cronometro" id="nl-cron" role="timer" aria-label="Tempo de treino"><i aria-hidden="true"></i><span id="nl-cron-txt" aria-hidden="true">${s ? relogioTexto(s.inicio) : '00:00'}</span></span>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
@@ -1045,7 +1061,7 @@
           ${anel({ tam:148, traco:12, progresso:1, cor:'#FF4D5A', brilho:true, centro: icone('check', 64, '#FF4D5A', 2.4) })}
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
             <h1 class="nl-concluido-titulo">Treino concluído!</h1>
-            <div class="nl-corpo-leve" style="font-size:15px;text-align:center">${esc(r.dia)} · ${r.minutos} min</div>
+            <div class="nl-corpo-leve" style="font-size:15px;text-align:center">${NL._quebra(r.dia)} · ${r.minutos} min</div>
           </div>
         </div>
         <div class="nl-stats">
