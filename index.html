@@ -153,6 +153,10 @@ function liberarPacoteEbooks(u) {
    de editar uma a uma, neutralizamos por regra aqui. O tema escuro
    continua sendo o padrão e não é afetado por nada disto.
    ════════════════════════════════════════════════════════════════════ */
+/* Campos nativos (listas de opção, calendário, barras de rolagem) seguem o
+   tema do app em vez de aparecerem brancos no meio da tela escura. */
+:root{color-scheme:dark;}
+html[data-tema="claro"]{color-scheme:light;}
 html[data-tema="claro"]{
   --bg:#f5f6f8;
   --bg2:#ffffff;
@@ -580,7 +584,9 @@ input,button,select,textarea{font-family:"Inter",system-ui,sans-serif;}
 .auth-box{width:100%;max-width:400px;background:rgba(0,0,0,.75);border:1px solid var(--b);border-radius:8px;padding:28px 24px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);}
 .auth-title{font-size:22px;font-weight:800;margin-bottom:22px;}
 .auth-tabs{display:flex;gap:0;background:rgba(255,255,255,.06);border-radius:6px;padding:3px;margin-bottom:22px;border:1px solid var(--b);}
-.auth-tab{flex:1;padding:10px;border:none;background:transparent;color:var(--mu);font-size:13px;font-weight:700;border-radius:4px;cursor:pointer;transition:all .2s;}
+/* Menos folga lateral e letra um pouco menor em celular estreito: em 360px
+   "Criar conta" quebrava em duas linhas entre as três abas. */
+.auth-tab{flex:1;min-width:0;padding:10px 4px;border:none;background:transparent;color:var(--mu);font-size:clamp(12px,3.4vw,13px);font-weight:700;border-radius:4px;cursor:pointer;transition:all .2s;}
 .auth-tab.active{background:var(--r);color:#fff;box-shadow:0 2px 10px var(--rg);}
 .fg{margin-bottom:14px;}
 .fg.anam-err{animation:anamShake .35s;}
@@ -1052,8 +1058,8 @@ body.fq-app-play .fq-so-site{display:none!important;}
 /* MOVIE CARD */
 .movie-card{flex-shrink:0;width:140px;border-radius:10px;overflow:hidden;cursor:pointer;position:relative;transition:transform .2s;background:#111}
 .movie-card:hover{transform:scale(1.04)}
-.movie-card-poster{width:150px;height:215px;object-fit:cover;display:block;filter:brightness(.8) saturate(1.1)}
-.movie-card-poster-bg{width:150px;height:215px;display:flex;align-items:center;justify-content:center;font-size:64px;position:relative}
+.movie-card-poster{width:100%;height:215px;object-fit:cover;display:block;filter:brightness(.8) saturate(1.1)}
+.movie-card-poster-bg{width:100%;height:215px;display:flex;align-items:center;justify-content:center;font-size:64px;position:relative}
 /* nome do produto sobreposto ao pôster — classe própria (em vez de estilo
    embutido) pra não ser capturado pelas regras de conversão do tema claro */
 .movie-poster-nome{font-size:11.5px;font-weight:900;color:#fff;padding:0 10px;text-align:center;line-height:1.25;text-shadow:0 1px 6px rgba(0,0,0,.9);}
@@ -1473,7 +1479,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v336</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v337</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -1970,7 +1976,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="nav-logo"><span class="r">FIT</span>QUEST</div>
     </div>
     <div class="nav-right">
-      <div class="nav-streak">🔥 <span id="streak-val">1</span>d</div>
+      <div class="nav-streak">🔥 <span id="streak-val">1d</span></div>
       <div class="nav-av" id="nav-av" onclick="toggleMenu()">?</div>
     </div>
     <div class="nav-menu" id="nav-menu">
@@ -2227,11 +2233,10 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       </div>
       </div>
     </div>
-  </div>
 
     <!-- STORE -->
     <div class="tp" id="tp-missoes">
-  <div id="missoes-content"></div>
+  <div id="missoes-content" style="padding-top:56px"></div>
 </div>
 
 <div class="tp" id="tp-store">
@@ -2798,9 +2803,10 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v336</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v337</span></div>
       </div>
     </div>
+  </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
 
   <!-- Novo layout: Ficha em andamento, Técnica e Treino concluído abrem por cima de tudo (novo-layout.js) -->
   <div id="nl-camada" class="nl" hidden></div>
@@ -7766,7 +7772,7 @@ function anamMontarQuiz(tipo){
   // mesmo texto a cada pergunta — então a caixa com o cabeçalho repetido
   // dentro fica só no caminho: tira o visual de "cartão" e esconde o texto
   // duplicado, sobrando só a pergunta em si.
-  root.querySelectorAll('.an-sec').forEach(sec=>{ sec.style.background='transparent'; sec.style.border='none'; sec.style.padding='0'; sec.style.margin='0'; });
+  root.querySelectorAll('.an-sec').forEach(sec=>{ sec.style.background='transparent'; sec.style.border='none'; sec.style.padding='0'; sec.style.margin='0 14px'; });
   root.querySelectorAll('.an-stt').forEach(stt=>{ stt.style.display='none'; });
   anamQuiz[tipo]={fgs,kickers,idx:0};
 }
@@ -12551,7 +12557,7 @@ function loadApp(email){
   BADGES.forEach(b=>{if(b.c(u)&&!u.badges.includes(b.id))u.badges.push(b.id);});
   DB.set('fq_users',users);
   // Nav
-  document.getElementById('streak-val').textContent=(u.streak||1)+streakFlame(u.streak||1);
+  document.getElementById('streak-val').textContent=(u.streak||1)+'d'+streakFlame(u.streak||1);
   // Home profile card
   const homeName=document.getElementById('home-name');if(homeName)homeName.textContent=u.name||'Atleta';
   _safe(()=>updateAvatarDisplays(u),'avatar');
@@ -16275,8 +16281,8 @@ function renderSolicitacoesPersonal(all){
     const dataF=u.createdAt?new Date(u.createdAt).toLocaleDateString('pt-BR'):'';
     const temCref = u.crefFotoFrente || u.crefFotoVerso;
     return `<div style="background:#0f0f0f;border:1px solid rgba(243,156,18,.3);border-radius:12px;padding:14px;margin-bottom:8px">
-      <div style="font-size:13px;font-weight:800;margin-bottom:2px">👔 ${escHtml(u.name||'Sem nome')}</div>
-      <div style="font-size:11px;color:var(--t2);margin-bottom:2px">${escHtml(u.email)}</div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:2px;overflow-wrap:anywhere">👔 ${escHtml(u.name||'Sem nome')}</div>
+      <div style="font-size:11px;color:var(--t2);margin-bottom:2px;overflow-wrap:anywhere">${escHtml(u.email)}</div>
       ${u.telefone?`<div style="font-size:11px;color:var(--t2);margin-bottom:2px">📱 ${escHtml(u.telefone)}</div>`:''}
       <div style="font-size:10px;color:var(--mu);margin-bottom:10px">Solicitado em ${dataF}</div>
       ${temCref?`<div style="display:flex;gap:8px;margin-bottom:10px">
@@ -18840,7 +18846,7 @@ function openEditSt(email, semanaInicial){
       ${admSeletorSemanaLiberada('gym',u,GP)}
       <div style="font-size:10.5px;color:var(--mu);margin-bottom:6px">📦 Adicionar pacote pronto como <b>dia novo</b> (pra substituir um dia já existente, use o seletor "Usar pronto..." dentro de cada dia, mais abaixo):</div>
       <div style="display:flex;gap:6px;margin-bottom:10px">
-        <select id="pack-novo-dia-sel" style="flex:1;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:9px 10px;color:#fff;font-size:12px">
+        <select id="pack-novo-dia-sel" style="flex:1;min-width:0;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:9px 10px;color:#fff;font-size:12px">
           <option value="">Escolher um pacote pronto...</option>
           ${renderPackOptions()}
         </select>
@@ -22368,7 +22374,9 @@ function renderStore(u){try{
 
 function movieCard(p, u){
   const owned = (u?.purchases||[]).includes(p.id) || (u?.trainApproved && p.id==='free') || u?.pacoteEbooks;
-  const lock = owned ? '' : `<div class="movie-card-locked">🔒${fqNoAppDaPlay()?'':' '+p.priceLabel}</div>`;
+  // Só o cadeado no canto: o preço já aparece embaixo do pôster, e com ele
+  // aqui o selo ("MAIS VENDIDO") e o preço ficavam um por cima do outro.
+  const lock = owned ? '' : `<div class="movie-card-locked">🔒</div>`;
   const badge = `<div class="movie-card-badge" style="background:${p.tagColor}">${p.tag}</div>`;
   return `<div class="movie-card" onclick="openMovie('${escJs(p.id)}')">
     <div class="movie-card-poster-bg" style="background:linear-gradient(135deg,${p.color}33,#000)">
