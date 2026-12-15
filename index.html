@@ -14417,18 +14417,12 @@ async function alunoRenomearDia(w, day){
   fqToast(`Dia renomeado pra "${nomeFinal}".`,'ok',3000);
 }
 function selGD(w,d,el){const u=getU();if(!u)return;curGymDay=d;document.querySelectorAll('#gym-day-btns .wk-day-btn').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderGymDay(w,d,u);}
-function renderGymDay(w,d,u){
-  // Rede de segurança: sem aprovação e sem plano real, não desenha exercício
-  // nenhum aqui — evita mostrar o molde padrão (DG) como se fosse o treino
-  // de verdade do aluno, não importa por qual caminho a função foi chamada.
-  const temPlanoReal=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
-  if(!u.trainApproved || !temPlanoReal){ const el=document.getElementById('gym-exercises'); if(el) el.innerHTML=''; return; }
-  const P=getGP(u);const exs=P[w].days[d];const dk=`${w}_${d}`;const dayDone=u.gymDone&&u.gymDone[dk];
-  // ── MODO TURBO ──
-  // Aplicado na exibição (não no plano salvo), então ligar/desligar é instantâneo
-  // e não regera nem altera o treino que o Rennan montou.
-  // Segurança: reaproveita as mesmas travas do motor — nada de técnica de falha em
-  // composto pesado, pliometria, cardio ou isometria, e nada para quem tem risco cardíaco.
+// ── MODO TURBO e TREINO EXPRESS, separados de renderGymDay para que a tela
+// antiga e o novo layout (novo-layout.js) mostrem exatamente o mesmo treino.
+// Mesma lógica de antes, só mudou de lugar.
+// Turbo: aplicado na exibição (não no plano salvo). Devolve quantas técnicas
+// foram aplicadas nos objetos de `exs`.
+function fqAplicarTurbo(u, w, exs){
   const turbo = fqTurboOn();
   let turboAplicados = 0;
   if(turbo){
@@ -14474,6 +14468,28 @@ function renderGymDay(w,d,u){
       });
     }
   }
+  return turboAplicados;
+}
+// Express: só os exercícios principais (os primeiros da lista). Nunca mexe no
+// plano salvo, e os índices dos exibidos são os mesmos do plano completo.
+function fqExerciciosExibidos(exs, expressOn){
+  return expressOn ? exs.slice(0, Math.max(1, Math.ceil(exs.length*0.6))) : exs;
+}
+function renderGymDay(w,d,u){
+  // Rede de segurança: sem aprovação e sem plano real, não desenha exercício
+  // nenhum aqui — evita mostrar o molde padrão (DG) como se fosse o treino
+  // de verdade do aluno, não importa por qual caminho a função foi chamada.
+  const temPlanoReal=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
+  if(!u.trainApproved || !temPlanoReal){ const el=document.getElementById('gym-exercises'); if(el) el.innerHTML=''; return; }
+  const P=getGP(u);const exs=P[w].days[d];const dk=`${w}_${d}`;const dayDone=u.gymDone&&u.gymDone[dk];
+  // ── MODO TURBO ──
+  // Aplicado na exibição (não no plano salvo), então ligar/desligar é instantâneo
+  // e não regera nem altera o treino que o Rennan montou.
+  // Segurança: reaproveita as mesmas travas do motor — nada de técnica de falha em
+  // composto pesado, pliometria, cardio ou isometria, e nada para quem tem risco cardíaco.
+  const turbo = fqTurboOn();
+  const turboAplicados = fqAplicarTurbo(u, w, exs);
+
   const btnTurbo = document.getElementById('gym-turbo-btn');
   if(btnTurbo){
     btnTurbo.innerHTML = `<button onclick="toggleTurbo()" style="width:100%;background:${turbo?'linear-gradient(135deg,#E10600,#B80500)':'var(--s)'};color:${turbo?'#fff':'var(--t2)'};border:1px solid ${turbo?'transparent':'var(--b)'};border-radius:12px;padding:13px;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
@@ -14493,7 +14509,7 @@ function renderGymDay(w,d,u){
   // intactos, pra próxima vez que o modo Express estiver desligado.
   const expressOn = fqExpressOn();
   const exsTodos = exs;
-  const exsExibidos = expressOn ? exsTodos.slice(0, Math.max(1, Math.ceil(exsTodos.length*0.6))) : exsTodos;
+  const exsExibidos = fqExerciciosExibidos(exsTodos, expressOn);
   const cortados = exsTodos.length - exsExibidos.length;
   const btnExpress = document.getElementById('gym-express-btn');
   if(btnExpress){
