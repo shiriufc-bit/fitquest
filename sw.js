@@ -1,6 +1,6 @@
 // ══ FitQuest Service Worker v101 ══
 // Gerado em: 09/08/2026 
-const CACHE_NAME = 'fitquest-v334';
+const CACHE_NAME = 'fitquest-v335';
 
 const ASSETS = [
   '/fitquest/',
@@ -21,7 +21,13 @@ const ASSETS = [
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(()=>{})
+    // cache:'reload' busca cada arquivo direto do servidor. Sem isso, o
+    // navegador podia entregar uma cópia antiga do seu próprio cache HTTP (o
+    // GitHub Pages guarda por 10 minutos) e a versão nova do app nascia com o
+    // index.html velho dentro.
+    caches.open(CACHE_NAME).then(cache =>
+      cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))
+    ).catch(()=>{})
   );
   self.skipWaiting();
 });
