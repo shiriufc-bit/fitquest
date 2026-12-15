@@ -126,7 +126,12 @@ body.nl-sem-topo #sc-app #tp-home{padding-top:0;}
 #sc-app .bnav .nbtn:not(.adm-nbtn).active .nlbl{color:#FAFAFA;}
 #sc-app .bnav .nbtn:not(.adm-nbtn).active .nico{color:#FF4D5A;}
 #sc-app .bnav .nbtn:not(.adm-nbtn) .ndot{display:none;}
-#sc-app .app-body{padding-bottom:110px;}
+/* Espaço no fim da rolagem para o último item passar da barra e dos botões
+   flutuantes (WhatsApp e Voltar ao Painel), contando a área segura do iPhone. */
+#sc-app .app-body{padding-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);}
+/* Os botões flutuantes ficam logo acima da barra de abas, sem cobrir ela. */
+body #wa-float,body #adm-return-float{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 82px);}
+body.nl-treinando #wa-float,body.nl-treinando #adm-return-float{display:none!important;}
 html[data-tema="claro"] #sc-app .bnav{background:rgba(255,255,255,.97);border:1px solid rgba(0,0,0,.08);box-shadow:0 14px 30px rgba(0,0,0,.14);}
 html[data-tema="claro"] #sc-app .bnav .nbtn:not(.adm-nbtn).active{background:rgba(0,0,0,.06);}
 html[data-tema="claro"] #sc-app .bnav .nbtn:not(.adm-nbtn) .nlbl{color:#52525B;}
