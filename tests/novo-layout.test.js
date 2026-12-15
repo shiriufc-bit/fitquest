@@ -129,6 +129,55 @@ async function teste(nome, fn) {
     assert.doesNotMatch(els['nl-inicio'].innerHTML, /<img src=x/);
   });
 
+  await teste('Ficha do dia mostra o treino de hoje, exercícios e séries', () => {
+    const u = aluno();
+    NL.render(u);
+    const h = els['nl-ficha'].innerHTML;
+    assert.strictEqual(els['nl-ficha'].hidden, false);
+    assert.strictEqual(els['gym-classico'].hidden, true);
+    const P = fq.getGP(u); const d = Object.keys(P['Semana 1'].days)[0];
+    assert.match(h, /FICHA DE HOJE/);
+    assert.ok(h.includes(d), 'nome do dia');
+    assert.match(h, /Começar treino/);
+    const n = P['Semana 1'].days[d].length;
+    assert.match(h, new RegExp(`${n} exercícios`));
+    assert.match(h, /role="switch" aria-checked="false"/);
+  });
+
+  await teste('Ficha do dia diz "Continuar treino" com série marcada', () => {
+    const u = aluno({ gymDone: {} });
+    const d = Object.keys(fq.getGP(u)['Semana 1'].days)[0];
+    u.gymDone[`Semana 1_${d}_0_s0`] = true;
+    guardado.fq_users = JSON.stringify({ [u.email]: u });
+    NL.render(u);
+    assert.match(els['nl-ficha'].innerHTML, /Continuar treino/);
+  });
+
+  await teste('Sem treino liberado, a tela antiga continua aparecendo', () => {
+    const u = aluno({ trainApproved: false });
+    NL.render(u);
+    assert.strictEqual(els['nl-ficha'].hidden, true);
+    assert.strictEqual(els['gym-classico'].hidden, false);
+  });
+
+  await teste('No modo "Meu treino", a tela antiga continua aparecendo', () => {
+    const u = aluno({ modoTreino: 'meu' });
+    NL.render(u);
+    assert.strictEqual(els['nl-ficha'].hidden, true);
+  });
+
+  await teste('Meu plano lista os treinos da semana e as semanas futuras bloqueadas', () => {
+    const u = aluno();
+    NL.render(u);
+    const h = els['nl-plano'].innerHTML;
+    assert.match(h, /Meu plano/);
+    const P = fq.getGP(u);
+    Object.keys(P['Semana 1'].days).forEach(d => assert.ok(h.includes(d), d));
+    if (Object.keys(P).length > 1) assert.match(h, /ainda bloqueada/);
+    assert.match(h, /Trocar de plano/);
+    assert.strictEqual((h.match(/class="nl-tira-dia"/g) || []).length, 7);
+  });
+
   if (erros.length) { falhas++; process.stdout.write('FALHOU sem erros no console\n  ' + erros.join('\n  ') + '\n'); }
   process.stdout.write(falhas ? `\n${falhas} teste(s) falharam\n` : '\nTodos os testes passaram\n');
   process.exit(falhas ? 1 : 0);

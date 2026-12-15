@@ -2107,6 +2107,15 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
     <!-- GYM -->
     <div class="tp" id="tp-gym">
+      <!-- Novo layout: Ficha do dia (novo-layout.js). A tela antiga continua
+           abaixo para "Meu treino", treino ainda não liberado e para quem
+           escolher a tela clássica em Meu plano. -->
+      <div id="nl-ficha" class="nl nl-tela" hidden></div>
+      <div id="gym-classico">
+      <div id="nl-aviso-classica" hidden style="margin:12px 16px 0;padding:12px 14px;border-radius:12px;background:var(--s);border:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--t2)">
+        <span>Você está na tela clássica.</span>
+        <button onclick="NL.usarNovoLayout()" style="background:#E11D2E;color:#fff;border:none;border-radius:10px;min-height:44px;padding:0 14px;font-weight:700;font-size:13px;cursor:pointer">Voltar ao novo layout</button>
+      </div>
       <div class="wk-page">
         <div class="wk-hero" id="gym-hero">
           <img src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&q=80" alt="Treino" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.4);z-index:0"/>
@@ -2133,6 +2142,12 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           <div id="gym-complete-btn"></div>
         </div>
       </div>
+      </div>
+    </div>
+
+    <!-- MEU PLANO (novo layout, novo-layout.js) -->
+    <div class="tp" id="tp-gymplano">
+      <div id="nl-plano" class="nl nl-tela"></div>
     </div>
 
     <!-- RUN -->
@@ -2786,6 +2801,9 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v322</span></div>
       </div>
     </div>
+
+  <!-- Novo layout: Ficha em andamento, Técnica e Treino concluído abrem por cima de tudo (novo-layout.js) -->
+  <div id="nl-camada" class="nl" hidden></div>
 
   <!-- BOTTOM NAV -->
   <div class="bnav">

@@ -39,7 +39,7 @@
 /* Tela inteira do novo layout (sem a barra de cima antiga). */
 #sc-app .nl-tela{
   min-height:100vh;
-  padding:max(16px,env(safe-area-inset-top)) var(--nl-margem) 132px;
+  padding:max(16px,env(safe-area-inset-top)) var(--nl-margem) 24px;
   display:flex;flex-direction:column;gap:14px;
 }
 @media (min-width:768px){
@@ -192,3 +192,81 @@ body.nl-treinando #sc-app .app-nav{display:none;}
 }
 #sc-app .nl-missao-ico{width:40px;height:40px;min-width:40px;border-radius:12px;background:rgba(255,77,90,.12);border:1px solid rgba(255,77,90,.28);display:flex;align-items:center;justify-content:center;}
 #sc-app .nl-xp{min-height:28px;padding:0 10px;border-radius:999px;background:#FAFAFA;color:#0A0A0B;font-weight:700;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap;}
+
+/* ══ FICHA DO DIA ══ */
+#sc-app .nl-barra-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;}
+#sc-app .nl-titulo-linha{display:flex;align-items:center;gap:12px;}
+#sc-app .nl-titulo-ico{width:48px;height:48px;min-width:48px;border-radius:16px;background:rgba(255,77,90,.14);border:1px solid rgba(255,77,90,.3);display:flex;align-items:center;justify-content:center;}
+#sc-app .nl-hoje{
+  position:relative;overflow:hidden;border-radius:var(--nl-r-block);background:var(--nl-brand);
+  padding:18px;display:flex;flex-direction:column;gap:14px;color:#fff;
+  box-shadow:0 18px 40px rgba(255,77,90,.22);
+}
+#sc-app .nl-hoje-aneis{position:absolute;right:-70px;top:-80px;pointer-events:none;}
+#sc-app .nl-hoje > *:not(.nl-hoje-aneis){position:relative;}
+#sc-app .nl-hoje-topo{display:flex;align-items:center;gap:16px;}
+#sc-app .nl-hoje-nome{font-family:var(--nl-titulo);font-weight:700;font-size:25px;line-height:28px;letter-spacing:-.25px;color:#fff;overflow-wrap:anywhere;}
+#sc-app .nl-hoje-meta{display:flex;flex-wrap:wrap;gap:12px;margin-top:2px;font-size:13px;font-weight:600;}
+#sc-app .nl-hoje-meta span{display:inline-flex;align-items:center;gap:4px;}
+#sc-app .nl-hoje .nl-micro{color:#fff;letter-spacing:1.1px;}
+#sc-app .nl-lista{display:flex;flex-direction:column;gap:6px;}
+#sc-app .nl-linha{
+  display:flex;align-items:center;gap:12px;background:var(--nl-surface);border:1px solid rgba(255,255,255,.06);
+  border-radius:var(--nl-r-row);padding:5px 14px 5px 6px;min-height:50px;width:100%;text-align:left;cursor:pointer;color:var(--nl-text);
+}
+#sc-app .nl-linha:active{opacity:.8;}
+#sc-app .nl-miniatura{
+  width:38px;height:38px;min-width:38px;border-radius:11px;background:var(--nl-raised);
+  display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;
+}
+#sc-app .nl-linha-nome{flex:1;min-width:0;font-weight:600;font-size:15px;line-height:20px;overflow-wrap:anywhere;}
+#sc-app .nl-linha-meta{text-align:right;flex-shrink:1;font-size:13px;line-height:17px;color:var(--nl-muted);}
+#sc-app .nl-etiqueta{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:middle;background:rgba(255,77,90,.12);color:var(--nl-bright);border:1px solid rgba(255,77,90,.3);}
+#sc-app .nl-alternar{
+  display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-radius:var(--nl-r-row);
+  background:var(--nl-surface);border:1px solid var(--nl-border);width:100%;text-align:left;cursor:pointer;color:var(--nl-text);
+}
+#sc-app .nl-alternar-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+#sc-app .nl-chave{width:46px;height:28px;min-width:46px;border-radius:999px;background:var(--nl-track);position:relative;transition:background .2s;}
+#sc-app .nl-chave::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:999px;background:#FAFAFA;transition:transform .2s;}
+#sc-app .nl-alternar[aria-checked="true"] .nl-chave{background:var(--nl-brand);}
+#sc-app .nl-alternar[aria-checked="true"] .nl-chave::after{transform:translateX(18px);}
+#sc-app .nl-saude:empty{display:none;}
+#sc-app .nl-aviso{
+  border-radius:var(--nl-r-row);padding:12px 14px;background:var(--nl-surface);border:1px solid var(--nl-border);
+  font-size:14px;line-height:19px;color:var(--nl-muted);display:flex;flex-direction:column;gap:10px;
+}
+#sc-app .nl-link{background:none;border:none;color:var(--nl-bright);font-weight:600;font-size:14px;padding:12px 0;min-height:44px;cursor:pointer;text-align:left;}
+
+/* ══ MEU PLANO ══ */
+#sc-app .nl-plano-linha{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;}
+#sc-app .nl-semanas{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
+#sc-app .nl-semanas::-webkit-scrollbar{display:none;}
+#sc-app .nl-semana-chip{
+  min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--nl-border);background:var(--nl-surface);
+  color:var(--nl-muted);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;
+}
+#sc-app .nl-semana-chip[aria-pressed="true"]{background:#FAFAFA;color:#0A0A0B;border-color:#FAFAFA;}
+#sc-app .nl-semana-chip[disabled]{opacity:.45;cursor:default;}
+#sc-app .nl-tira{display:flex;padding:14px 6px;gap:2px;border-radius:24px;background:var(--nl-surface);border:1px solid var(--nl-border);}
+#sc-app .nl-tira-dia{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;}
+#sc-app .nl-tira-rot{font-size:11px;font-weight:600;color:var(--nl-muted);}
+#sc-app .nl-tira-rot.hoje{font-weight:700;color:var(--nl-text);}
+#sc-app .nl-marca{width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;}
+#sc-app .nl-marca.feito{background:var(--nl-brand);}
+#sc-app .nl-marca.hoje{border:2px solid var(--nl-bright);box-shadow:0 0 10px rgba(255,77,90,.55);}
+#sc-app .nl-marca.descanso::after{content:"";width:10px;height:4px;border-radius:999px;background:#3F3F46;}
+#sc-app .nl-treino-linha{
+  min-height:66px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border-radius:20px;
+  background:var(--nl-surface);border:1px solid rgba(255,255,255,.06);width:100%;text-align:left;cursor:pointer;color:var(--nl-text);
+}
+#sc-app .nl-treino-linha.hoje{background:rgba(255,77,90,.12);border-color:rgba(255,77,90,.4);}
+#sc-app .nl-dia-tile{width:46px;height:46px;min-width:46px;border-radius:14px;background:var(--nl-raised);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;}
+#sc-app .nl-treino-linha.hoje .nl-dia-tile{background:var(--nl-brand);color:#fff;}
+#sc-app .nl-botoes{display:flex;gap:10px;}
+#sc-app .nl-botao-sec{
+  flex:1;min-height:46px;border-radius:var(--nl-r-row);background:var(--nl-surface);border:1px solid rgba(255,255,255,.08);
+  color:var(--nl-text);font-weight:600;font-size:14px;padding:0 8px;cursor:pointer;
+}
+#sc-app .nl-botao-sec[disabled]{opacity:.55;cursor:default;}
+#sc-app [hidden]{display:none!important;}

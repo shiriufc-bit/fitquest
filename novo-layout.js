@@ -339,7 +339,7 @@
       const legenda = musc.hojeFeito ? 'Todos os treinos feitos' : (musc.hoje || '');
       muscBloco = blocoAlto({ cor:COR.musc, icone:'dumbbell', titulo:'Musculação', sobre, legenda,
         progresso: musc.feitos / musc.total, rotulo:`${musc.feitos}/${musc.total}`, sub:'treinos',
-        acao:"NL.irPara('gym')", aria:`Musculação, ${sobre.toLowerCase()}, ${legenda}, ${musc.feitos} de ${musc.total} treinos nesta semana` });
+        acao:"NL.abrirHoje()", aria:`Musculação, ${sobre.toLowerCase()}, ${legenda}, ${musc.feitos} de ${musc.total} treinos nesta semana` });
     } else {
       const legenda = !musc.temPlano ? (u.anamneseMuscDone ? 'Gere seu treino' : 'Monte seu treino')
         : (!u.trainApproved ? 'Treino em preparação' : 'Meu treino');
@@ -394,5 +394,272 @@
     const indice = { home:0, gym:1, run:1, kids:1, treinos:1, gymplano:1, perfil:5, evo:4, missoes:null }[aba];
     const btn = indice == null ? null : NL._btnAba(indice);
     if(typeof switchTab === 'function') switchTab(aba, btn);
+  };
+})();
+
+// ══════════════════════════════════════════════════════════════════════
+// MUSCULAÇÃO: FICHA DO DIA e MEU PLANO
+// ══════════════════════════════════════════════════════════════════════
+(function(){
+  'use strict';
+  const NL = window.NL;
+  const esc = NL._esc, icone = NL._icone, anel = NL._anel, plural = NL._plural;
+  const jsStr = s => (typeof escJs === 'function') ? escJs(String(s)) : String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  NL._jsStr = jsStr;
+
+  // O novo layout vale para quem segue o plano do app (não "Meu treino"), com
+  // o treino já liberado. O aluno pode voltar para a tela antiga em Meu plano.
+  const CHAVE_CLASSICA = 'fq_gym_classico';
+  function classicaEscolhida(){ try{ return localStorage.getItem(CHAVE_CLASSICA) === '1'; }catch(e){ return false; } }
+  function novoLayoutGym(u){
+    return !!(u && NL._temPlanoGym(u) && u.trainApproved && !classicaEscolhida()
+      && !(typeof getModoTreino === 'function' && getModoTreino(u) === 'meu'));
+  }
+  NL._novoLayoutGym = novoLayoutGym;
+  NL.usarTelaClassica = function(){
+    try{ localStorage.setItem(CHAVE_CLASSICA, '1'); }catch(e){}
+    NL.irPara('gym');
+  };
+  NL.usarNovoLayout = function(){
+    try{ localStorage.removeItem(CHAVE_CLASSICA); }catch(e){}
+    NL.irPara('gym');
+  };
+
+  // Dia mostrado na Ficha do dia: o escolhido em Meu plano, senão o treino de hoje.
+  let escolhido = null;
+  function diaDaFicha(u){
+    const P = getGP(u);
+    if(escolhido && P[escolhido.w] && P[escolhido.w].days && P[escolhido.w].days[escolhido.d]) return escolhido;
+    const w = NL._semanaAtual(u);
+    const semana = P[w] ? w : Object.keys(P)[0];
+    const d = (typeof escolherTreinoDeHoje === 'function') ? escolherTreinoDeHoje(u, semana) : NL._diasDaSemana(u, semana)[0];
+    return d ? { w: semana, d } : null;
+  }
+  NL._diaDaFicha = diaDaFicha;
+  NL.abrirDia = function(w, d){ escolhido = { w, d }; NL.irPara('gym'); };
+  NL.abrirHoje = function(){ escolhido = null; NL.irPara('gym'); };
+
+  function metaExercicio(u, w, d, ed){
+    const carga = NL._cargaTexto(NL._cargaSerie(u, w, d, ed, 0));
+    return `${ed.sets}×${ed.reps}${carga ? ' · ' + carga : ''}`;
+  }
+  NL._metaExercicio = metaExercicio;
+
+  function linhaExercicio(u, dd, ed, ei){
+    const ex = NL._exPorId(ed.id, u);
+    const nome = ex ? NL._nomeEx(u, ex) : ed.id;
+    const meta = metaExercicio(u, dd.w, dd.d, ed);
+    const biset = ed.comboId ? '<span class="nl-etiqueta">Bi-set</span>' : '';
+    const turbo = ed.tecnica ? '<span class="nl-etiqueta">Turbo</span>' : '';
+    return `<button type="button" class="nl-linha" onclick="NL.abrirTecnica(${ei})" aria-label="${esc(`${nome}, ${meta}. Ver técnica`)}">
+      <span class="nl-miniatura" aria-hidden="true">${esc((ex && ex.emoji) || '🏋️')}</span>
+      <span class="nl-linha-nome">${esc(nome)}${biset}${turbo}</span>
+      <span class="nl-linha-meta">${esc(meta)}</span>
+    </button>`;
+  }
+
+  function aneisCartao(){
+    return `<svg class="nl-hoje-aneis" width="220" height="220" aria-hidden="true">
+      <circle cx="110" cy="110" r="50" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>
+      <circle cx="110" cy="110" r="76" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/>
+      <circle cx="110" cy="110" r="102" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1.5"/></svg>`;
+  }
+
+  function renderFicha(u){
+    const caixa = document.getElementById('nl-ficha');
+    const classica = document.getElementById('gym-classico');
+    if(!caixa) return;
+    const novo = novoLayoutGym(u);
+    caixa.hidden = !novo;
+    if(classica) classica.hidden = false;
+    const avisoClassica = document.getElementById('nl-aviso-classica');
+    if(avisoClassica) avisoClassica.hidden = !(classicaEscolhida() && NL._temPlanoGym(u) && u.trainApproved);
+    if(!novo){ caixa.innerHTML = ''; return; }
+    if(classica) classica.hidden = true;
+
+    const fd = diaDaFicha(u);
+    if(!fd){ caixa.innerHTML = ''; return; }
+    const dd = NL._dadosDia(u, fd.w, fd.d);
+    const semanaAtual = NL._semanaAtual(u);
+    const dias = NL._diasDaSemana(u, fd.w);
+    const diasFeitos = dias.filter(d => NL._diaFeito(u, fd.w, d)).length;
+    const deHoje = fd.w === semanaAtual && fd.d === ((typeof escolherTreinoDeHoje === 'function') ? escolherTreinoDeHoje(u, semanaAtual) : fd.d);
+    const min = NL._minutosEstimados(dd.exs);
+    const sessao = NL._lerSessao(u);
+    const emAndamento = !dd.feito && (dd.seriesFeitas > 0 || (sessao && sessao.w === fd.w && sessao.d === fd.d));
+    const rotuloBotao = dd.feito ? 'Treino concluído' : (emAndamento ? 'Continuar treino' : 'Começar treino');
+
+    let saude = '';
+    try{ saude = RD_avisosSaudeHtml(RD_perfil(u.anamnese || {}, u.email)) || ''; }catch(e){}
+
+    const turboOn = (typeof fqTurboOn === 'function') && fqTurboOn();
+    const turboN = dd.exs.filter(ed => ed.turbo).length;
+    const cortados = dd.todos.length - dd.exs.length;
+
+    caixa.innerHTML = `
+      <div class="nl-barra-topo">
+        <button type="button" class="nl-redondo" onclick="NL.irPara('home')" aria-label="Voltar ao início">${icone('chevronLeft', 22, '#FAFAFA', 2.2)}</button>
+        <button type="button" class="nl-redondo pilula" onclick="NL.irPara('gymplano')" aria-label="Meu plano">${icone('calendar', 18, '#FF4D5A')}Meu plano${icone('chevronRight', 18, '#A1A1AA', 2.2)}</button>
+      </div>
+      <div class="nl-titulo-linha">
+        <span class="nl-titulo-ico">${icone('dumbbell', 26, '#FF4D5A')}</span>
+        <h1 class="nl-titulo-l">Musculação</h1>
+      </div>
+      <section class="nl-hoje" aria-label="${esc((deHoje ? 'Ficha de hoje: ' : 'Ficha do dia: ') + fd.d)}">
+        ${aneisCartao()}
+        <div class="nl-hoje-topo">
+          ${anel({ tam:76, traco:8, progresso: dias.length ? diasFeitos / dias.length : 0, cor:'#FFFFFF', trilho:'rgba(255,255,255,.2)',
+            rotulo:`${diasFeitos}/${dias.length}`, rotuloTam:18, rotuloCor:'#FFFFFF', aria:`${diasFeitos} de ${dias.length} treinos nesta semana` })}
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+            <span class="nl-micro">${deHoje ? 'FICHA DE HOJE' : esc('FICHA DO DIA · ' + fd.w.toUpperCase())}</span>
+            <h2 class="nl-hoje-nome" style="margin:0">${esc(fd.d)}</h2>
+            <div class="nl-hoje-meta">
+              <span aria-label="${min} minutos, estimado">${icone('clock', 14, '#FFFFFF', 2.4)}${min} min</span>
+              <span aria-label="Vale 80 XP">${icone('bolt', 14, '#FFFFFF', 2.4)}+80 XP</span>
+              ${dd.express ? `<span>Express</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <button type="button" class="nl-botao escuro" ${dd.feito ? 'disabled' : `onclick="NL.abrirTreino('${jsStr(fd.w)}','${jsStr(fd.d)}')"`}>
+          ${icone(dd.feito ? 'check' : 'play', 18, '#FFFFFF', dd.feito ? 2.6 : 1.9)}${rotuloBotao}
+        </button>
+      </section>
+      <div class="nl-saude">${saude}</div>
+      <div class="nl-cabeca-secao">
+        <h2 class="nl-secao">Exercícios</h2>
+        <span class="nl-legenda">${plural(dd.exs.length, 'exercício', 'exercícios')} · ${plural(dd.totalSeries, 'série', 'séries')}</span>
+      </div>
+      <div class="nl-lista">${dd.exs.map((ed, ei) => linhaExercicio(u, dd, ed, ei)).join('')}</div>
+      <div class="nl-lista" style="margin-top:4px">
+        <button type="button" class="nl-alternar" role="switch" aria-checked="${turboOn}" onclick="NL.alternar('turbo')">
+          <span class="nl-alternar-txt"><span class="nl-corpo">Modo Turbo</span>
+            <span class="nl-legenda">${turboOn ? (turboN ? `${plural(turboN, 'técnica de intensidade', 'técnicas de intensidade')} hoje` : 'Nenhuma técnica cabe neste treino') : 'Técnicas de intensidade em até 2 exercícios'}</span></span>
+          <span class="nl-chave" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="nl-alternar" role="switch" aria-checked="${dd.express}" onclick="NL.alternar('express')">
+          <span class="nl-alternar-txt"><span class="nl-corpo">Treino Express</span>
+            <span class="nl-legenda">${dd.express ? (cortados > 0 ? `${plural(cortados, 'exercício', 'exercícios')} a menos hoje` : 'Só os exercícios principais') : 'Pouco tempo? Faça só os principais'}</span></span>
+          <span class="nl-chave" aria-hidden="true"></span>
+        </button>
+      </div>`;
+  }
+  NL._telas.gym = renderFicha;
+  NL._abasSemTopo.gym = () => { const u = NL._usuario(); return novoLayoutGym(u); };
+
+  // Turbo e Express usam as funções de sempre (com o aviso da primeira vez).
+  NL.alternar = async function(qual){
+    try{
+      if(qual === 'turbo' && typeof toggleTurbo === 'function') await toggleTurbo();
+      if(qual === 'express' && typeof toggleExpress === 'function') await toggleExpress();
+    }finally{
+      const u = NL._usuario(); if(u){ renderFicha(u); if(NL._telas.home) NL._telas.home(u); }
+    }
+  };
+
+  // ── Meu plano ───────────────────────────────────────────────────
+  let semanaVista = null;
+  NL.verSemana = function(w){ semanaVista = w; const u = NL._usuario(); if(u) renderPlano(u); };
+
+  function rotuloDia(d, i){
+    const m = String(d).trim().match(/\s([A-Z0-9])$/i);
+    return m ? m[1].toUpperCase() : String(i + 1);
+  }
+  NL._rotuloDia = rotuloDia;
+
+  // Datas (dd/mm/aaaa) em que houve treino de musculação concluído.
+  function datasComTreino(u){
+    const s = new Set();
+    (u.workoutHistory || []).forEach(h => { if(h && h.date) s.add(String(h.date)); });
+    return s;
+  }
+  function semanaCalendario(u){
+    const hoje = new Date(); hoje.setHours(0,0,0,0);
+    const seg = new Date(hoje); seg.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
+    const nomes = ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
+    const longos = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+    const feitos = datasComTreino(u);
+    return nomes.map((n, i) => {
+      const dia = new Date(seg); dia.setDate(seg.getDate() + i);
+      const data = dia.toLocaleDateString('pt-BR');
+      const ehHoje = dia.getTime() === hoje.getTime();
+      const feito = feitos.has(data);
+      return { rotulo: ehHoje ? 'HOJE' : n, longo: longos[i], estado: feito ? 'feito' : (ehHoje ? 'hoje' : 'descanso') };
+    });
+  }
+  NL._semanaCalendario = semanaCalendario;
+
+  function renderPlano(u){
+    const el = document.getElementById('nl-plano');
+    if(!el) return;
+    if(!NL._temPlanoGym(u)){ el.innerHTML = ''; return; }
+    const P = getGP(u);
+    const semanas = Object.keys(P);
+    const atual = NL._semanaAtual(u);
+    const nAtual = u.gymWeek || 1;
+    let w = semanaVista && P[semanaVista] ? semanaVista : (P[atual] ? atual : semanas[0]);
+    const fase = (P[w] && P[w].fase) || 'Plano de musculação';
+    const dias = NL._diasDaSemana(u, w);
+    const hojeDia = (w === atual && typeof escolherTreinoDeHoje === 'function') ? escolherTreinoDeHoje(u, w) : null;
+    const seq = u.streak || 0;
+    const tira = semanaCalendario(u);
+    const textoEstado = { feito:'treino feito', hoje:'hoje', descanso:'sem treino' };
+
+    const chips = semanas.map(s => {
+      const n = parseInt(String(s).split(' ')[1], 10) || 0;
+      const bloqueada = !u.modoLivre && n > nAtual;
+      return `<button type="button" class="nl-semana-chip" aria-pressed="${s === w}" ${bloqueada ? 'disabled aria-label="' + esc(s + ', ainda bloqueada') + '"' : `onclick="NL.verSemana('${jsStr(s)}')"`}>
+        ${bloqueada ? icone('lock', 14, '#A1A1AA') : ''}${esc(s.replace('Semana ', 'Sem. '))}</button>`;
+    }).join('');
+
+    const linhas = dias.map((d, i) => {
+      const feito = NL._diaFeito(u, w, d);
+      const dd = NL._dadosDia(u, w, d);
+      const min = NL._minutosEstimados(dd.exs);
+      const ehHoje = !feito && d === hojeDia;
+      const detalhe = feito ? `Concluído · ${min} min` : `${plural(dd.exs.length, 'exercício', 'exercícios')} · ${min} min`;
+      const fim = ehHoje ? icone('chevronRight', 20, '#FF4D5A', 2.2) : (feito ? icone('check', 20, '#FF4D5A', 2.6) : icone('chevronRight', 20, '#A1A1AA', 2.2));
+      return `<button type="button" class="nl-treino-linha ${ehHoje ? 'hoje' : ''}" onclick="NL.abrirDia('${jsStr(w)}','${jsStr(d)}')" aria-label="${esc(`${ehHoje ? 'Hoje: ' : ''}${d}, ${detalhe}. Abrir ficha`)}">
+        <span class="nl-dia-tile" aria-hidden="true">${esc(rotuloDia(d, i))}</span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span class="nl-corpo">${esc(d)}</span><span class="nl-legenda">${esc(detalhe)}${ehHoje ? ' · HOJE' : ''}</span>
+        </span>${fim}
+      </button>`;
+    }).join('');
+
+    const trocaPedida = !!u.solicitouTrocaTreino;
+    el.innerHTML = `
+      <div class="nl-barra-topo">
+        <button type="button" class="nl-redondo" onclick="NL.irPara('gym')" aria-label="Voltar para Musculação">${icone('chevronLeft', 22, '#FAFAFA', 2.2)}</button>
+        <span class="nl-sequencia" role="img" aria-label="${esc(`Sequência de ${plural(seq,'dia','dias')}`)}">${icone('flame', 16, '#FF4D5A', 2)}${esc(plural(seq,'dia','dias'))}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h1 class="nl-titulo-l">Meu plano</h1>
+        <div class="nl-plano-linha">
+          <span class="nl-corpo" style="font-size:14px">${esc(fase)} · ${plural(dias.length, 'dia', 'dias')} por semana</span>
+          <span class="nl-legenda">Semana ${nAtual} de ${semanas.length}</span>
+        </div>
+        <div class="nl-barra" role="progressbar" aria-label="${esc(`Semana ${nAtual} de ${semanas.length} do plano`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(nAtual / Math.max(1, semanas.length) * 100)}"><i style="width:${Math.min(100, nAtual / Math.max(1, semanas.length) * 100)}%"></i></div>
+      </div>
+      <div class="nl-semanas" role="group" aria-label="Semanas do plano">${chips}</div>
+      <div class="nl-tira" role="list" aria-label="Esta semana">
+        ${tira.map(t => `<div class="nl-tira-dia" role="listitem" aria-label="${esc(`${t.longo}, ${textoEstado[t.estado]}`)}">
+          <span class="nl-tira-rot ${t.rotulo === 'HOJE' ? 'hoje' : ''}" aria-hidden="true">${t.rotulo}</span>
+          <span class="nl-marca ${t.estado}" aria-hidden="true">${t.estado === 'feito' ? icone('check', 16, '#FFFFFF', 3) : ''}</span>
+        </div>`).join('')}
+      </div>
+      <h2 class="nl-secao">Treinos ${w === atual ? 'da semana' : 'da ' + esc(w.toLowerCase())}</h2>
+      <div class="nl-lista" style="gap:8px">${linhas}</div>
+      <div class="nl-botoes">
+        <button type="button" class="nl-botao-sec" ${trocaPedida ? 'disabled' : 'onclick="NL.trocarPlano()"'}>${trocaPedida ? 'Troca pedida' : 'Trocar de plano'}</button>
+        <button type="button" class="nl-botao-sec" onclick="NL.irPara('evo')">Histórico</button>
+      </div>
+      <button type="button" class="nl-link" onclick="NL.usarTelaClassica()">Abrir a tela clássica (reordenar, renomear e Meu treino)</button>`;
+  }
+  NL._telas.gymplano = renderPlano;
+  NL._abasSemTopo.gymplano = true;
+
+  NL.trocarPlano = async function(){
+    if(typeof refazerObjetivo === 'function') await refazerObjetivo('gym');
+    const u = NL._usuario(); if(u) NL.render(u);
   };
 })();
