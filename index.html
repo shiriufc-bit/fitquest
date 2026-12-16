@@ -1479,7 +1479,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v337</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v338</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2803,7 +2803,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v337</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v338</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -7175,7 +7175,14 @@ async function syncU(u){
   if(!sb||!u){console.warn('sync: sem sb ou sem usuário');return;}
   if(!u.id){console.warn('sync: usuário sem id, não sincroniza');return;}
   try{
-    const{error}=await fqGravarAluno('upsert',u);
+    // Treino livre (modo_livre) é decidido só pelo painel (admToggleModoLivre
+    // grava direto no banco). A cópia do aluno no celular pode estar velha:
+    // se o app estava aberto quando o admin ligou, ela ainda diz "desligado".
+    // Mandar esse valor velho junto com cada série marcada desligava o treino
+    // livre de novo no servidor, sem ninguém ver. Por isso o aluno não envia
+    // esse campo; numa conta nova o banco usa o padrão (desligado).
+    const linha=userToRow(u); delete linha.modo_livre;
+    const{error}=await fqGravarAluno('upsert',u,linha);
     if(error){
       console.error('sync falhou:',error.message,error);
       // Não deixa o erro passar em silêncio — se a anamnese/plano não salvou no
@@ -14256,12 +14263,24 @@ function concluirTreinoProprio(){
   const exs=(u.meuTreino?.dias?.[MT_DIA_ATUAL])||[];
   if(!exs.length){ fqToast(t('msg.5f8256ebf6'),'warn'); return; }
 
+  // Mesma regra do treino do plano: cada treino conta XP uma vez. Aqui não
+  // há semanas, então vale uma vez por dia do Meu Treino em cada data. Antes,
+  // tocar de novo no botão dava +40 XP a cada toque.
+  const hojeMT=new Date().toLocaleDateString('pt-BR');
+  if(!u.meuTreinoFeito) u.meuTreinoFeito={};
+  const chaveMT=`${hojeMT}_${MT_DIA_ATUAL}`;
+  if(u.meuTreinoFeito[chaveMT]){ fqToast('Esse treino já foi concluído hoje. O XP conta uma vez por dia.','warn',4000); return; }
+  u.meuTreinoFeito={[chaveMT]:true, ...Object.fromEntries(Object.entries(u.meuTreinoFeito).filter(([k])=>k.startsWith(hojeMT+'_')))};
+
   u.xp=(u.xp||0)+40;
   u.coins=(u.coins||0)+8;
   u.stats=u.stats||{}; u.stats.treinos=(u.stats.treinos||0)+1;
-  u.level=Math.max(1,Math.floor((u.xp||0)/500)+1);
+  // Mesmo cálculo de nível do resto do app (completeWk): sobe ao chegar em
+  // nível×1000 e o XP recomeça. A conta antiga (XP÷500) fazia o aluno CAIR de
+  // nível ao concluir o Meu Treino (ex.: nível 3 com 420 XP virava nível 1).
+  if((u.xp||0)>=(u.level||1)*1000){ u.level=(u.level||1)+1; u.xp=0; setTimeout(()=>fqToast(t('msg.e4f2eae161')+(u.level||1)+'!','ok',5000),200); }
   u.workoutHistory=u.workoutHistory||[];
-  u.workoutHistory.push({date:new Date().toISOString(), day:MT_DIA_ATUAL+' (meu treino)', exercises:exs.map(e=>e.nome)});
+  u.workoutHistory.push({date:hojeMT, day:MT_DIA_ATUAL+' (meu treino)', exercises:exs.map(e=>e.nome)});
   atualizarStreak(u);
   saveU(u);
   fqToast(t('msg.5aedc0e17a'),'ok');
