@@ -152,6 +152,50 @@ async function teste(nome, fn) {
     fq.setSb(null);
   });
 
+  await teste('Sem liberação e sem plano, o treino continua em preparação (treino livre desligado)', () => {
+    const u = aluno({ trainApproved: false, aiPlan: null });
+    assert.strictEqual(NL._novoLayoutGym(u), false);
+    NL.render(u);
+    assert.strictEqual(els['nl-ficha'].innerHTML, '');
+  });
+
+  await teste('Treino livre ligado libera os treinos A, B e C para quem não foi liberado e não tem plano', async () => {
+    const u = aluno({ trainApproved: false, aiPlan: null, modoLivre: true, anamneseMuscDone: true });
+    assert.strictEqual(NL._novoLayoutGym(u), true);
+    NL.render(u);
+    const ficha = els['nl-ficha'].innerHTML;
+    assert.match(ficha, /Treino A/);
+    assert.match(ficha, /Começar treino/);
+    NL.irPara('gymplano'); NL.aoTrocarAba('gymplano');
+    const plano = els['nl-plano'].innerHTML;
+    assert.match(plano, /Treino A/); assert.match(plano, /Treino B/); assert.match(plano, /Treino C/);
+    const d = Object.keys(fq.getGP(u)['Semana 1'].days).find(x => /Treino B/.test(x));
+    NL.abrirTreino('Semana 1', d);
+    assert.match(els['nl-camada'].innerHTML, /Marcar série 1/);
+    NL.marcarSerie(0, 0);
+    await NL.finalizarTreino();
+    const depois = salvo();
+    assert.strictEqual(depois.gymDone[`Semana 1_${d}_0_s0`], true);
+    assert.strictEqual(depois.gymDone[`Semana 1_${d}`], true);
+    assert.strictEqual(depois.xp, 500, '+80 XP');
+    ctx.completeWk('Semana 1', d);
+    assert.strictEqual(salvo().xp, 500, 'o mesmo treino não dá XP de novo');
+    NL.voltarAoInicio();
+  });
+
+  await teste('O botão Treino livre do painel acha o aluno da lista do painel e grava no servidor', async () => {
+    const gravado = [];
+    fq.setSb({ from: () => ({ update: linha => ({ eq: async (c, v) => { gravado.push([linha, v]); return { error: null }; } }) }) });
+    const antes = ctx.loadAdmin; ctx.loadAdmin = async () => {};
+    guardado.fq_users = JSON.stringify({}); // aparelho do admin não tem o aluno
+    ctx.ADM_CACHE = [{ id: 'v1', email: 'vinicius@teste.com', modoLivre: false }];
+    await ctx.admToggleModoLivre('vinicius@teste.com');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(gravado)), [[{ modo_livre: true }, 'vinicius@teste.com']]);
+    assert.strictEqual(ctx.ADM_CACHE[0].modoLivre, true);
+    assert.ok(!avisos.some(a => /não encontrado/.test(a)));
+    ctx.loadAdmin = antes; fq.setSb(null);
+  });
+
   await teste('Meu Treino dá XP uma vez por dia e não derruba o nível', () => {
     const u = aluno({ level: 3, xp: 420, meuTreino: { dias: { 'Treino A': [{ id: 'e001', nome: 'Supino', sets: 3, reps: '10', rest: 60 }] } }, modoTreino: 'meu' });
     fq.setDiaMT('Treino A');
