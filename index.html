@@ -1455,6 +1455,8 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 <!-- Novo layout (Início e Musculação). Fonte dos títulos do protótipo. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap">
 <link rel="stylesheet" href="novo-layout.css">
+<!-- Área de nutrição (nutricao.js) -->
+<link rel="stylesheet" href="nutricao.css">
 </head>
 <body>
 
@@ -1479,7 +1481,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v338</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v339</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -1984,6 +1986,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="nav-menu-item" onclick="switchTab('home',document.querySelectorAll('.nbtn')[0]);toggleMenu()" data-i18n="ui.c1274611fa">🏠 Início</div>
       <div class="nav-menu-item" onclick="switchTab('treinos',document.querySelectorAll('.nbtn')[1]);toggleMenu()">🏋️ Treinos</div>
       <div class="nav-menu-item" onclick="switchTab('prs',document.querySelectorAll('.nbtn')[3]);toggleMenu()">⭐ Meus PRs</div>
+      <div class="nav-menu-item" id="nav-menu-nutri" style="display:none" onclick="if(window.NUTRI)NUTRI.entrar();document.getElementById('nav-menu').classList.remove('open')">🥗 Nutrição</div>
       <div class="nav-menu-item" onclick="doLogout()" data-i18n="ui.9187a83587">Sair da conta</div>
     </div>
   </nav>
@@ -1996,6 +1999,13 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
         <div id="home-plano-cards"></div>
         <!-- BANNER DE TRIAL / assinatura -->
         <div id="trial-banner"></div>
+      </div>
+    </div>
+
+    <!-- NUTRIÇÃO (nutricao.js): questionário, dicas, receitas, canetas e consulta online -->
+    <div class="tp" id="tp-nutri">
+      <div class="nl nl-tela">
+        <div id="nutri-tela" class="nl-pilha"></div>
       </div>
     </div>
 
@@ -2803,7 +2813,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v338</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v339</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -7682,6 +7692,8 @@ function checkAdminBtn() {
 async function doLogout(){
   if(!await fqConfirm('Sair da conta','Deseja realmente sair?','Sair','👋'))return;
   try{if(sb)await sb.auth.signOut();}catch(e){}
+  // Respostas do questionário de nutrição ficam só no aparelho: saem junto com a conta
+  try{ if(window.NUTRI) NUTRI.limparLocal(); }catch(e){}
   DB.del('fq_cur');show('sc-splash');
 }
 
@@ -7723,6 +7735,7 @@ async function doExcluirConta(){
     const users=DB.get('fq_users')||{};
     delete users[u.email];
     DB.set('fq_users',users);
+    try{ if(window.NUTRI) NUTRI.limparLocal(); }catch(e){}
     DB.del('fq_cur');
     await fqAlert(t('msg.97b8d32da9'),t('msg.0ad9b23446'),'✅');
     show('sc-splash');
@@ -25763,5 +25776,6 @@ function renderHomeMissoesCard(){
 </script>
 <script src="gifler.min.js"></script>
 <script src="novo-layout.js"></script>
+<script src="nutricao.js"></script>
 </body>
 </html>
