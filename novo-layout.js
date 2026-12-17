@@ -76,7 +76,10 @@
 
   // ── dados do aluno (os mesmos que a tela antiga usa) ───────────────
   function usuario(){ return (typeof getU === 'function') ? getU() : null; }
-  function temPlanoGym(u){ return !!(u && u.aiPlan && u.aiPlan.gym && Object.keys(u.aiPlan.gym).length); }
+  // Treino livre (botão do painel) usa o plano padrão (A, B e C) quando o aluno
+  // ainda não tem plano próprio, e conta como treino liberado.
+  function temPlanoGym(u){ return !!(u && ((u.aiPlan && u.aiPlan.gym && Object.keys(u.aiPlan.gym).length) || u.modoLivre)); }
+  function treinoLiberado(u){ return !!(u && (u.trainApproved || u.modoLivre)); }
   function semanaAtual(u){ return `Semana ${(u && u.gymWeek) || 1}`; }
   function diasDaSemana(u, w){ const P = getGP(u); return Object.keys((P[w] && P[w].days) || {}); }
   function diaFeito(u, w, d){ return !!(u.gymDone && u.gymDone[`${w}_${d}`]); }
@@ -169,7 +172,7 @@
 
   // Expostos para as outras partes deste arquivo e para os testes.
   Object.assign(NL, {
-    _usuario: usuario, _temPlanoGym: temPlanoGym, _semanaAtual: semanaAtual, _diasDaSemana: diasDaSemana,
+    _usuario: usuario, _temPlanoGym: temPlanoGym, _treinoLiberado: treinoLiberado, _semanaAtual: semanaAtual, _diasDaSemana: diasDaSemana,
     _diaFeito: diaFeito, _serieFeita: serieFeita, _dadosDia: dadosDia, _minutosEstimados: minutosEstimados,
     _cargaSerie: cargaSerie, _repsSerie: repsSerie, _cargaTexto: cargaTexto, _nomeEx: nomeEx, _exPorId: exPorId,
     _indiceAtual: indiceAtual, _lerSessao: lerSessao, _gravarSessao: gravarSessao, _apagarSessao: apagarSessao,
@@ -222,7 +225,7 @@
   // Musculação da semana atual: dias feitos / dias do plano e o treino de hoje.
   function resumoMusc(u){
     const temPlano = NL._temPlanoGym(u);
-    if(!temPlano || !u.trainApproved || (typeof getModoTreino === 'function' && getModoTreino(u) === 'meu')){
+    if(!temPlano || !NL._treinoLiberado(u) || (typeof getModoTreino === 'function' && getModoTreino(u) === 'meu')){
       return { temPlano, feitos:0, total:0, hoje:null };
     }
     const w = NL._semanaAtual(u);
@@ -353,7 +356,7 @@
         acao:"NL.abrirHoje()", aria:`Musculação, ${sobre.toLowerCase()}, ${legenda}, ${musc.feitos} de ${musc.total} treinos nesta semana` });
     } else {
       const legenda = !musc.temPlano ? (u.anamneseMuscDone ? 'Gere seu treino' : 'Monte seu treino')
-        : (!u.trainApproved ? 'Treino em preparação' : 'Meu treino');
+        : (!NL._treinoLiberado(u) ? 'Treino em preparação' : 'Meu treino');
       const acao = (!musc.temPlano && !u.anamneseMuscDone && typeof iniciarAnamneseMusc === 'function') ? 'iniciarAnamneseMusc()' : "NL.irPara('gym')";
       muscBloco = blocoAlto({ cor:COR.musc, icone:'dumbbell', titulo:'Musculação', sobre:'COMEÇAR', legenda,
         progresso:0, rotulo:'0', sub:'treinos', acao, aria:`Musculação, ${legenda}` });
@@ -424,7 +427,7 @@
   const CHAVE_CLASSICA = 'fq_gym_classico';
   function classicaEscolhida(){ try{ return localStorage.getItem(CHAVE_CLASSICA) === '1'; }catch(e){ return false; } }
   function novoLayoutGym(u){
-    return !!(u && NL._temPlanoGym(u) && u.trainApproved && !classicaEscolhida()
+    return !!(u && NL._temPlanoGym(u) && NL._treinoLiberado(u) && !classicaEscolhida()
       && !(typeof getModoTreino === 'function' && getModoTreino(u) === 'meu'));
   }
   NL._novoLayoutGym = novoLayoutGym;
@@ -484,7 +487,7 @@
     caixa.hidden = !novo;
     if(classica) classica.hidden = false;
     const avisoClassica = document.getElementById('nl-aviso-classica');
-    if(avisoClassica) avisoClassica.hidden = !(classicaEscolhida() && NL._temPlanoGym(u) && u.trainApproved);
+    if(avisoClassica) avisoClassica.hidden = !(classicaEscolhida() && NL._temPlanoGym(u) && NL._treinoLiberado(u));
     if(!novo){ caixa.innerHTML = ''; return; }
     if(classica) classica.hidden = true;
 

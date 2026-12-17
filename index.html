@@ -1481,7 +1481,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v339</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v340</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2813,7 +2813,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v339</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v340</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -7088,6 +7088,14 @@ function fqGarantirStats(u){
 function getU(){const e=DB.get('fq_cur');if(!e||e==='__admin__')return null;return fqGarantirStats((DB.get('fq_users')||{})[e]||null);}
 function saveU(u){const users=DB.get('fq_users')||{};users[u.email]=u;DB.set('fq_users',users);syncU(u);}
 function getGP(u){const g=u.aiPlan?.gym;return (g&&Object.keys(g).length)?g:DG;}
+// ── TREINO LIVRE libera o treino ──
+// Com o "Treino livre: ON" do painel, o aluno treina sem esperar a liberação
+// do personal: conta como treino liberado e, se ainda não tem plano próprio,
+// usa o plano padrão do app (Treino A, B e C, via getGP → DG) para marcar
+// séries e concluir com XP. Antes, o botão só destravava as semanas, e quem
+// não estava liberado ou não tinha plano continuava vendo "Treino em preparação".
+function fqTreinoLiberado(u){ return !!(u && (u.trainApproved || u.modoLivre)); }
+function fqTemPlanoGymParaTreinar(u){ return !!(u && ((u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length) || u.modoLivre)); }
 function getRP(u){const r=u.aiPlan?.run;return (r&&Object.keys(r).length)?r:DR;}
 function toggleMenu(){document.getElementById('nav-menu').classList.toggle('open');}
 document.addEventListener('click',e=>{if(!e.target.closest('.nav-av')&&!e.target.closest('.nav-menu'))document.getElementById('nav-menu').classList.remove('open');});
@@ -14315,7 +14323,7 @@ function renderGym(u){
   // Anamnese de musculação já respondida, mas o treino ainda não foi gerado
   // (o aluno precisa tocar em "Gerar meu treino" — não é mais automático).
   const jaTemPlanoGym = u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length;
-  if(u.anamneseMuscDone && !jaTemPlanoGym){
+  if(u.anamneseMuscDone && !jaTemPlanoGym && !u.modoLivre){
     document.getElementById('gym-hero-tag').textContent='PRONTO PARA COMEÇAR';
     document.getElementById('gym-hero-title').textContent='Sua anamnese está pronta';
     document.getElementById('gym-hero-sub').textContent='Toque no botão para montar seu treino';
@@ -14333,7 +14341,7 @@ function renderGym(u){
   }
   const _twGym=document.getElementById('gym-troca-wrap'); if(_twGym)_twGym.innerHTML='';
   const P=getGP(u);const wks=Object.keys(P);curGymWeek=`Semana ${u.gymWeek||1}`;const prog=P[curGymWeek]||P[wks[0]]||{fase:'',days:{}};if(!P[curGymWeek]&&wks[0])curGymWeek=wks[0];
-  if(!u.trainApproved){
+  if(!fqTreinoLiberado(u)){
     document.getElementById('gym-hero-tag').textContent='EM BREVE';
     document.getElementById('gym-hero-title').textContent='Treino Personalizado';
     document.getElementById('gym-hero-sub').textContent='Aguardando liberação do seu treino...';
@@ -14462,8 +14470,7 @@ function renderGymDay(w,d,u){
   // Rede de segurança: sem aprovação e sem plano real, não desenha exercício
   // nenhum aqui — evita mostrar o molde padrão (DG) como se fosse o treino
   // de verdade do aluno, não importa por qual caminho a função foi chamada.
-  const temPlanoReal=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
-  if(!u.trainApproved || !temPlanoReal){ const el=document.getElementById('gym-exercises'); if(el) el.innerHTML=''; return; }
+  if(!fqTreinoLiberado(u) || !fqTemPlanoGymParaTreinar(u)){ const el=document.getElementById('gym-exercises'); if(el) el.innerHTML=''; return; }
   const P=getGP(u);const exs=P[w].days[d];const dk=`${w}_${d}`;const dayDone=u.gymDone&&u.gymDone[dk];
   // ── MODO TURBO ──
   // Aplicado na exibição (não no plano salvo), então ligar/desligar é instantâneo
@@ -18738,7 +18745,10 @@ async function admRevoke(e){
 // séries/dias como feitos continua funcionando normal (XP, streak, etc.)
 // — só não é mais exigido pra avançar. ──
 async function admToggleModoLivre(email){
-  const users=DB.get('fq_users')||{}; const u=users[email];
+  // O aluno vem da lista do painel (carregada do Supabase). O fq_users do
+  // aparelho só tem quem fez login nele, então procurar só ali dava "Aluno
+  // não encontrado" e o botão não gravava nada para os outros alunos.
+  const users=DB.get('fq_users')||{}; const u=admGetAluno(email);
   if(!u){ fqToast('Aluno não encontrado.','warn'); return; }
   const novoValor = !u.modoLivre;
   if(sb){
@@ -18746,7 +18756,7 @@ async function admToggleModoLivre(email){
     if(error){ console.warn('Não deu pra salvar treino livre (coluna modo_livre existe?):', error.message); fqToast('⚠️ Não consegui salvar no servidor — confira se a coluna modo_livre existe (rode a migração).','warn',7000); return; }
   }
   u.modoLivre = novoValor;
-  DB.set('fq_users',users);
+  if(users[email]){ users[email].modoLivre = novoValor; DB.set('fq_users',users); }
   await loadAdmin();
   fqToast(novoValor?'🔓 Treino livre ativado — todas as semanas destravadas pra esse aluno.':'🔒 Treino livre desativado — volta a travar semana por semana.','ok',4000);
 }
@@ -22040,8 +22050,7 @@ function irParaTreinoDeHoje(){
   // chamando renderGymDay com o dia do molde padrão (DG), mostrando um
   // treino falso como se fosse o treino de verdade do aluno. A tela "EM
   // BREVE" que o switchTab acima já mostrou é a resposta certa aqui.
-  const temPlanoReal = !!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
-  if(!u.trainApproved || !temPlanoReal) return;
+  if(!fqTreinoLiberado(u) || !fqTemPlanoGymParaTreinar(u)) return;
   const cw=`Semana ${u.gymWeek||1}`;
   const d=escolherTreinoDeHoje(u,cw);
   if(d){
@@ -22160,7 +22169,7 @@ function renderTreinosTab(u){
 // ninguém. Isso detecta esse estado pra mostrar uma tela de verdade pro aluno
 // e, no painel do admin, uma lista de quem precisa de plano novo.
 function cicloGymConcluido(u){
-  if(!u?.trainApproved) return false;
+  if(!fqTreinoLiberado(u)) return false;
   const P=getGP(u); const totalSemanas=Object.keys(P).length;
   if(!totalSemanas) return false;
   const cwNum=u.gymWeek||1;
@@ -22218,7 +22227,7 @@ function renderHomeResumo(u){
   // está vazio — ótimo pra funções internas não quebrarem, péssimo aqui, que
   // precisa saber se o plano é DE VERDADE antes de mostrar algo acionável
   // ("Iniciar treino") pro aluno. Por isso checa u.aiPlan.gym cru primeiro.
-  const temPlanoRealHome=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
+  const temPlanoRealHome=fqTemPlanoGymParaTreinar(u);
   // Sempre volta esses 3 elementos pro estado padrão antes de decidir o que
   // mostrar — sem isso, quem via a tela de "ciclo concluído" numa visita e
   // depois o admin libera uma semana nova ficaria com texto/onclick antigos
@@ -22229,7 +22238,7 @@ function renderHomeResumo(u){
   if(heroTagEl) heroTagEl.textContent=t('ui.b7c48521eb');
   if(heroWrapEl) heroWrapEl.style.display='';
   if(heroBtnEl){ heroBtnEl.textContent=t('ui.5ddcc9d495'); heroBtnEl.onclick=irParaTreinoDeHoje; }
-  if(!u.trainApproved || !temPlanoRealHome) return;
+  if(!fqTreinoLiberado(u) || !temPlanoRealHome) return;
   if(cicloGymConcluido(u)){
     // Rede de segurança pra quem já tinha ficado parado ANTES dessa função
     // existir (completeWk só dispara a progressão automática no momento em
