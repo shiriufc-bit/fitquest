@@ -19,7 +19,10 @@
 const NUTRI_CONFIG = {
   // false: a área só aparece para o admin e para quem abrir o site com ?nutri=1
   // (prévia). true: aparece para todos os alunos.
-  ativo: false,
+  ativo: true,
+  // false: some tudo que leva ao contato com a nutricionista (consulta online,
+  // WhatsApp e envio do resumo). Na prévia (?nutri=1) o contato aparece para teste.
+  contato: false,
   nome: '',               // nome da nutricionista, ex.: 'Ana Souza'
   crn: '',                // registro, ex.: 'CRN-9 12345'
   whatsapp: '',           // só números, com 55 e DDD, ex.: '5531999999999'
@@ -455,6 +458,9 @@ const NUTRI_CONFIG = {
   NUTRI.visivel = function(u){
     return !!(NUTRI_CONFIG.ativo || (u && u.isAdmin) || previa());
   };
+  // Consulta online, WhatsApp e resumo só aparecem com o contato ligado (ou na prévia).
+  function contatoLigado(){ return !!(NUTRI_CONFIG.contato || previa()); }
+  NUTRI.contatoLigado = contatoLigado;
   function numeroWhats(){ return String(NUTRI_CONFIG.whatsapp || '').replace(/\D/g, ''); }
   NUTRI._numeroWhats = numeroWhats;
 
@@ -491,12 +497,18 @@ const NUTRI_CONFIG = {
   }
   function avisoRevisao(){
     return NUTRI_CONFIG.conteudoRevisado ? '' :
-      `<div class="nu-aviso" role="note">${ico('alerta', 18, '#FBBF24')}<span>Prévia: textos em revisão pela nutricionista.</span></div>`;
+      `<div class="nu-aviso" role="note">${ico('alerta', 18, '#FBBF24')}<span>Conteúdo em revisão pela nutricionista.</span></div>`;
   }
   function rodapeCRN(){
     const crn = String(NUTRI_CONFIG.crn || '').trim();
     const quem = nomeNutri() ? `${nomeNutri()}${crn ? ', ' + crn : ''}` : 'nutricionista responsável';
-    return `<p class="nu-rodape">Orientações gerais, com base no Guia Alimentar para a População Brasileira, revisadas por ${esc(quem)}. Não substituem uma consulta individual nem a orientação do seu médico.</p>`;
+    // Só diz "revisadas por" depois que a revisão foi feita de verdade.
+    const revisao = NUTRI_CONFIG.conteudoRevisado ? `, revisadas por ${esc(quem)}` : '';
+    return `<p class="nu-rodape">Orientações gerais, com base no Guia Alimentar para a População Brasileira${revisao}. Não substituem uma consulta individual nem a orientação do seu médico.</p>`;
+  }
+
+  function botaoConsulta(){
+    return contatoLigado() ? `<button type="button" class="nl-botao nu-verde" onclick="NUTRI.abrir('consulta')">Agendar consulta online</button>` : '';
   }
 
   function cabecalho(titulo, sub){
@@ -539,7 +551,7 @@ const NUTRI_CONFIG = {
       ${item("NUTRI.abrir('caneta')", 'caneta', 'Canetas emagrecedoras', 'Como se alimentar durante o tratamento')}
       ${item("NUTRI.abrir('receitas')", 'pote', 'Receitas', 'Práticas, do café ao jantar')}
       ${item("NUTRI.abrir('dicas')", 'luz', 'Dicas', 'O básico que funciona')}
-      ${item("NUTRI.abrir('consulta')", 'chat', 'Consulta online', 'Agende com a nutricionista')}
+      ${contatoLigado() ? item("NUTRI.abrir('consulta')", 'chat', 'Consulta online', 'Agende com a nutricionista') : ''}
       ${rodapeCRN()}`;
   }
 
@@ -587,7 +599,7 @@ const NUTRI_CONFIG = {
         <span class="nu-num" aria-hidden="true">${i + 1}</span>
         <div><h3 class="nl-corpo">${esc(d.titulo)}</h3><p class="nl-corpo-leve">${esc(d.texto)}</p></div>
       </div>`).join('');
-    const consulta = o.consulta.length ? `<div class="nl-cartao nu-cartao"><div class="nl-micro" style="color:${COR}">Vale levar para a consulta</div>
+    const consulta = o.consulta.length ? `<div class="nl-cartao nu-cartao"><div class="nl-micro" style="color:${COR}">${contatoLigado() ? 'Vale levar para a consulta' : 'Quando vale um acompanhamento individual'}</div>
         ${o.consulta.map(c => `<p class="nl-corpo-leve">${esc(c)}</p>`).join('')}</div>` : '';
     return `${cabecalho('Suas orientações', nome ? `Feitas para ${nome}` : '')}
       ${avisoRevisao()}
@@ -597,7 +609,7 @@ const NUTRI_CONFIG = {
       ${dicas}
       ${o.caneta ? `<button type="button" class="nu-item" onclick="NUTRI.abrir('caneta')"><span class="nu-item-ico">${ico('caneta', 20, COR)}</span><span class="nu-item-txt"><span class="nl-corpo">Guia para quem usa caneta</span><span class="nl-legenda">Alimentação, sintomas e sinais de alerta</span></span>${icone('chevronRight', 20, '#A1A1AA', 2.2)}</button>` : ''}
       ${consulta}
-      <button type="button" class="nl-botao nu-verde" onclick="NUTRI.abrir('consulta')">Agendar consulta online</button>
+      ${botaoConsulta()}
       <button type="button" class="nl-botao texto" onclick="NUTRI.refazer()">Refazer questionário</button>
       ${rodapeCRN()}`;
   }
@@ -641,7 +653,7 @@ const NUTRI_CONFIG = {
       ${avisoRevisao()}
       <div class="nu-alerta atencao" role="note">${ico('alerta', 20, '#FBBF24')}<span>Este guia fala só de alimentação. Dose, troca ou parada da medicação são decididas com o seu médico.</span></div>
       ${CANETA.map((c, i) => `<details class="nl-cartao nu-cartao nu-sanfona"${i === 0 ? ' open' : ''}><summary class="nl-corpo">${esc(c.t)}</summary><p class="nl-corpo-leve">${esc(c.x)}</p></details>`).join('')}
-      <button type="button" class="nl-botao nu-verde" onclick="NUTRI.abrir('consulta')">Agendar consulta online</button>
+      ${botaoConsulta()}
       ${rodapeCRN()}`;
   }
 
@@ -705,7 +717,7 @@ const NUTRI_CONFIG = {
     else if(vista === 'receitas') html = telaReceitas();
     else if(vista === 'receita') html = telaReceita();
     else if(vista === 'caneta') html = telaCaneta();
-    else if(vista === 'consulta') html = telaConsulta(u);
+    else if(vista === 'consulta' && contatoLigado()) html = telaConsulta(u);
     else { vista = 'hub'; html = telaHub(u); }
     el.innerHTML = html;
     // Menu lateral: o item só aparece para quem vê a área.
@@ -719,6 +731,7 @@ const NUTRI_CONFIG = {
 
   // ── navegação ──────────────────────────────────────────────────
   NUTRI.abrir = function(v){
+    if(v === 'consulta' && !contatoLigado()) v = 'hub';
     if(v === vista) return desenhar();
     pilha.push(vista);
     if(typeof _pushNavState === 'function') _pushNavState('nutri:' + v);
@@ -810,6 +823,7 @@ const NUTRI_CONFIG = {
   NUTRI.abrirReceita = function(id){ if(!RECEITAS.some(r => r.id === id)) return; receitaAberta = id; NUTRI.abrir('receita'); };
   NUTRI.marcarResumo = function(v){ incluirResumo = !!v; };
   NUTRI.agendar = function(){
+    if(!contatoLigado()) return;
     const fone = numeroWhats(); if(!fone) return;
     const url = `https://wa.me/${fone}?text=${encodeURIComponent(mensagemWhats(usuario()))}`;
     try{ window.open(url, '_blank', 'noopener'); }catch(e){ try{ location.href = url; }catch(_){} }
@@ -819,7 +833,9 @@ const NUTRI_CONFIG = {
   NUTRI.cartaoInicio = function(u){
     if(!NUTRI.visivel(u)) return '';
     const s = ler(u);
-    const legenda = s && s.concluido ? 'Suas orientações, receitas e consulta' : 'Questionário, receitas e consulta online';
+    const legenda = contatoLigado()
+      ? (s && s.concluido ? 'Suas orientações, receitas e consulta' : 'Questionário, receitas e consulta online')
+      : (s && s.concluido ? 'Suas orientações, receitas e dicas' : 'Questionário, receitas e dicas');
     return `<button type="button" class="nl-missao nu-inicio" onclick="NUTRI.entrar()" aria-label="${esc('Nutrição: ' + legenda)}">
         <span class="nl-missao-ico" style="background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)">${ico('folha', 20, COR)}</span>
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">

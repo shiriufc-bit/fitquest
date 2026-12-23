@@ -94,7 +94,7 @@ const G = (r, info) => NUTRI.gerarOrientacoes(r, info || {});
 const ids = o => o.dicas.map(d => d.id);
 const { ETAPAS, CANETA, RECEITAS, DICAS } = NUTRI._conteudo;
 const html = () => els['nutri-tela'].innerHTML;
-function config(c) { Object.assign(CFG, { ativo: false, nome: '', crn: '', whatsapp: '', conteudoRevisado: false }, c || {}); }
+function config(c) { Object.assign(CFG, { ativo: false, contato: false, nome: '', crn: '', whatsapp: '', conteudoRevisado: false }, c || {}); }
 function limpar() { Object.keys(guardado).filter(k => k.startsWith('fq_nutri:')).forEach(k => delete guardado[k]); Object.keys(sessao).forEach(k => delete sessao[k]); }
 // Responde uma etapa inteira com a primeira opção que não seja "nenhum", salvo o que vier em `escolhas`.
 function responderEtapa(u, escolhas) {
@@ -212,7 +212,49 @@ async function teste(nome, fn) {
     assert.strictEqual(NUTRI.visivel(u), true);
     NL.render(u);
     assert.match(els['nl-inicio'].innerHTML, /NUTRI\.entrar\(\)/);
+    assert.match(els['nl-inicio'].innerHTML, /Questionário, receitas e dicas/);
+    assert.doesNotMatch(els['nl-inicio'].innerHTML, /consulta/);
+    config({ ativo: true, contato: true });
+    NL.render(u);
     assert.match(els['nl-inicio'].innerHTML, /Questionário, receitas e consulta online/);
+  });
+
+  await teste('Como sai no site: aberta para os alunos e sem contato com a nutricionista', () => {
+    const real = {};
+    vm.runInNewContext(nutricao.split('(function(){')[0] + ';globalThis.c=NUTRI_CONFIG;', real);
+    assert.strictEqual(real.c.ativo, true, 'área aberta');
+    assert.strictEqual(real.c.contato, false, 'contato desligado');
+    assert.strictEqual(real.c.conteudoRevisado, false, 'revisão ainda não feita');
+  });
+
+  await teste('Sem contato: nenhum caminho leva à consulta, ao WhatsApp ou ao resumo', () => {
+    config({ ativo: true, nome: 'Ana', whatsapp: '5531999990000' });
+    const u = aluno();
+    NUTRI.entrar();
+    assert.doesNotMatch(html(), /consulta'\)|Consulta online|WhatsApp/);
+    NUTRI.entrar('consulta');
+    assert.strictEqual(NUTRI._estado().vista, 'hub');
+    NUTRI.abrir('caneta');
+    assert.doesNotMatch(html(), /Agendar consulta/);
+    NUTRI._gravar(u, { v: 1, concluido: true, resp: { objetivo: 'saude', caneta: 'estavel', prescricao: 'sim' } });
+    NUTRI.abrir('resultado');
+    assert.doesNotMatch(html(), /Agendar consulta|Vale levar para a consulta|marcarResumo/);
+    assert.match(html(), /Quando vale um acompanhamento individual/);
+    let abriu = 0; const antes = ctx.open; ctx.open = () => { abriu++; };
+    NUTRI.agendar();
+    ctx.open = antes;
+    assert.strictEqual(abriu, 0, 'agendar não abre nada');
+  });
+
+  await teste('Rodapé só diz "revisadas por" depois da revisão', () => {
+    config({ ativo: true, nome: 'Ana', crn: 'CRN-9 0000' });
+    NUTRI.entrar();
+    assert.match(html(), /Conteúdo em revisão pela nutricionista/);
+    assert.doesNotMatch(html(), /revisadas por/);
+    config({ ativo: true, nome: 'Ana', crn: 'CRN-9 0000', conteudoRevisado: true });
+    NUTRI._desenhar();
+    assert.match(html(), /revisadas por Ana, CRN-9 0000/);
+    assert.doesNotMatch(html(), /em revisão/);
   });
 
   // ── questionário de ponta a ponta ───────────────────────────────
@@ -241,8 +283,7 @@ async function teste(nome, fn) {
     assert.strictEqual(NUTRI._estado().vista, 'resultado');
     assert.match(html(), /Suas orientações/);
     assert.match(html(), /Caneta: comece o prato pela proteína/);
-    assert.match(html(), /Ana, CRN-9 0000/);
-    assert.match(html(), /Prévia: textos em revisão/);
+    assert.match(html(), /Conteúdo em revisão pela nutricionista/);
     // As respostas não vão para o servidor: nada disso aparece na linha do aluno.
     const linha = JSON.stringify(ctx.userToRow(u));
     assert.doesNotMatch(linha, /nutri|caneta|enjoo/);
@@ -304,12 +345,12 @@ async function teste(nome, fn) {
 
   // ── consulta e privacidade ──────────────────────────────────────
   await teste('Consulta: sem número fica "em breve"; com número abre o WhatsApp só com dígitos', () => {
-    config({ ativo: true, nome: 'Ana', whatsapp: '+55 (31) 9 9999-0000' });
+    config({ ativo: true, contato: true, nome: 'Ana', whatsapp: '+55 (31) 9 9999-0000' });
     const u = aluno();
     assert.strictEqual(NUTRI._numeroWhats(), '5531999990000');
     NUTRI.entrar('consulta');
     assert.match(html(), /Chamar no WhatsApp/);
-    config({ ativo: true });
+    config({ ativo: true, contato: true });
     NUTRI._desenhar(u);
     assert.match(html(), /disponível em breve/);
     assert.match(html(), /disabled/);
