@@ -1,0 +1,758 @@
+// ══════════════════════════════════════════════════════════════════════
+// FITQUEST — PLANEJADOR DE PERIODIZAÇÃO
+// O personal (por enquanto só o admin) monta, para cada aluno, um plano de
+// corrida (5k, 10k, 21k, 42k), com ou sem musculação associada, ou só de
+// musculação. O sistema gera a periodização semana a semana:
+//   • fases: Base/Adaptação, Desenvolvimento, Específico/Pico e Polimento
+//     (taper), nas proporções definidas pelo Rennan;
+//   • semana de deload a cada 4ª semana (também ponto de reavaliação);
+//   • ritmos de corrida pelo método VDOT de Daniels & Gilbert;
+//   • frequência de força em cada fase quando corrida e musculação andam juntas.
+//
+// Duas visões do mesmo plano: a técnica (tabela completa, para o personal) e
+// a do aluno (texto simples por blocos de semanas, sem jargão).
+//
+// Salvo na tabela planos_periodizacao (ver supabase/2026-12-26-planos-periodizacao.sql).
+//
+// Carregado depois do novo-layout.js e do nutricao.js.
+// ══════════════════════════════════════════════════════════════════════
+
+// ── LIBERAÇÃO (mude para true quando quiser abrir) ─────────────────────
+const PERIOD_CONFIG = {
+  // false: só o admin vê a seção, no painel dele. true: todo personal aprovado
+  // vê a seção no painel de personal, para os próprios clientes.
+  personais: false,
+  // false: o aluno não vê nada (nem cartão no Início, nem consulta ao banco).
+  // true: o aluno vê o plano ativo dele, em texto simples, no Início.
+  alunos: false
+};
+
+(function(){
+  'use strict';
+  const P = window.PERIOD = {};
+  const VERSAO_LOGICA = 1;
+  const DIA = 86400000;
+
+  const esc = s => (typeof escHtml === 'function') ? escHtml(s == null ? '' : String(s))
+    : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const escA = s => (typeof escJs === 'function') ? escJs(s) : esc(String(s == null ? '' : s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+
+  // ════════════════════════════════════════════════════════════════════
+  // LÓGICA (pura, sem tela e sem servidor; coberta por tests/periodizacao.test.js)
+  // ════════════════════════════════════════════════════════════════════
+
+  const DISTANCIAS = {
+    '5k':  { metros: 5000,    nome: '5 km' },
+    '10k': { metros: 10000,   nome: '10 km' },
+    '21k': { metros: 21097.5, nome: '21 km' },
+    '42k': { metros: 42195,   nome: '42 km' }
+  };
+  const NIVEIS = { iniciante: 'Iniciante', intermediario: 'Intermediário', avancado: 'Avançado' };
+  const FOCOS = { emagrecimento: 'Emagrecimento', hipertrofia: 'Hipertrofia', forca: 'Força' };
+  const STATUS = { ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído' };
+
+  // Taper: fração das semanas do programa e teto, por alvo.
+  const TAPER = {
+    '42k': { fracao: 0.12, max: 3 },
+    '21k': { fracao: 0.10, max: 2 },
+    '10k': { fracao: 0.08, max: 1 },
+    '5k':  { fracao: 0.08, max: 1 },
+    musculacao: { fracao: 0.08, max: 1 }
+  };
+  const SEMANAS_MIN = 4;   // taper + 3 fases de pelo menos 1 semana
+  const SEMANAS_MAX = 52;
+
+  const FASES = {
+    base:  'Base / Adaptação',
+    desen: 'Desenvolvimento',
+    pico:  'Específico / Pico',
+    taper: 'Polimento (taper)'
+  };
+
+  // Zonas de ritmo como fração do VDOT.
+  const ZONAS = [
+    { id: 'facil',       nome: 'Fácil',       pct: 0.70 },
+    { id: 'maratona',    nome: 'Maratona',    pct: 0.83 },
+    { id: 'limiar',      nome: 'Limiar',      pct: 0.88 },
+    { id: 'intervalado', nome: 'Intervalado', pct: 0.975 },
+    { id: 'tiros',       nome: 'Tiros',       pct: 1.07 }
+  ];
+  // Sem tempo de referência: VDOT padrão por nível (marcado como estimativa).
+  const VDOT_PADRAO = { iniciante: 30, intermediario: 42, avancado: 52 };
+
+  // ── datas (sempre em UTC, para o fuso não mudar o dia) ──
+  function lerData(iso){
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if(!m) return null;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    const d = new Date(t);
+    if(d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return null;
+    return t;
+  }
+  function isoDe(t){ return new Date(t).toISOString().slice(0, 10); }
+  function dataBr(iso){ const t = lerData(iso); if(t == null) return ''; const d = new Date(t); return String(d.getUTCDate()).padStart(2,'0') + '/' + String(d.getUTCMonth()+1).padStart(2,'0'); }
+  function dataBrAno(iso){ const t = lerData(iso); if(t == null) return ''; return dataBr(iso) + '/' + new Date(t).getUTCFullYear(); }
+
+  // Semanas do programa, contando o dia de início e o dia do evento.
+  function semanasDoPrograma(inicioIso, fimIso){
+    const a = lerData(inicioIso), b = lerData(fimIso);
+    if(a == null || b == null || b <= a) return 0;
+    const dias = Math.round((b - a) / DIA) + 1;
+    return Math.ceil(dias / 7);
+  }
+
+  // Divide o programa em fases. Devolve a lista de fases com início e fim (semanas, de 1 em diante).
+  function fases(totalSemanas, alvo){
+    const total = Math.floor(Number(totalSemanas) || 0);
+    if(total < SEMANAS_MIN) return null;
+    const regra = TAPER[alvo] || TAPER.musculacao;
+    const taper = Math.min(regra.max, Math.max(1, Math.round(total * regra.fracao)));
+    const resto = total - taper;
+    let base = Math.max(1, Math.round(resto * 40 / 100));
+    let desen = Math.max(1, Math.round(resto * 35 / 100));
+    let pico = resto - base - desen;
+    while(pico < 1){
+      if(base >= desen && base > 1) base--;
+      else if(desen > 1) desen--;
+      else break;
+      pico = resto - base - desen;
+    }
+    const lista = [];
+    let ini = 1;
+    [['base', base], ['desen', desen], ['pico', pico], ['taper', taper]].forEach(([id, n]) => {
+      lista.push({ id, nome: FASES[id], inicio: ini, fim: ini + n - 1, semanas: n });
+      ini += n;
+    });
+    return lista;
+  }
+
+  // Deload a cada 4ª semana do programa, exceto na última semana de uma fase e no taper.
+  function ehDeload(n, listaFases){
+    if(n % 4 !== 0) return false;
+    const f = listaFases.find(x => n >= x.inicio && n <= x.fim);
+    if(!f || f.id === 'taper') return false;
+    return n !== f.fim;
+  }
+
+  // ── VDOT (Daniels & Gilbert) ──
+  // v em metros por minuto, t em minutos.
+  function vo2(v){ return -4.60 + 0.182258 * v + 0.000104 * v * v; }
+  function pctVo2max(t){ return 0.2989558 * Math.exp(-0.1932605 * t) + 0.1894393 * Math.exp(-0.012778 * t) + 0.8; }
+  function vdot(metros, minutos){
+    if(!(metros > 0) || !(minutos > 0)) return NaN;
+    return vo2(metros / minutos) / pctVo2max(minutos);
+  }
+  // Velocidade (m/min) de um ritmo-alvo: 0.000104v² + 0.182258v − (4.60 + pct·VDOT) = 0 (Bhaskara).
+  function velocidadeZona(vd, pct){
+    const a = 0.000104, b = 0.182258, c = -(4.60 + pct * vd);
+    return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+  }
+  function segPorKm(vMetrosMin){ return 60000 / vMetrosMin; }
+  function formatarRitmo(seg){
+    let s = Math.round(seg);
+    const m = Math.floor(s / 60); s -= m * 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  // "mm:ss" ou "h:mm:ss" -> minutos
+  function lerTempo(txt){
+    const p = String(txt || '').trim().split(':');
+    if(p.length < 2 || p.length > 3 || p.some(x => !/^\d{1,3}$/.test(x))) return NaN;
+    const n = p.map(Number);
+    if(n[n.length - 1] >= 60 || (p.length === 3 && n[1] >= 60)) return NaN;
+    const seg = p.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n[0] * 60 + n[1];
+    return seg > 0 ? seg / 60 : NaN;
+  }
+
+  function ritmos(cfg){
+    let vd, estimado = false, referencia = null;
+    const ref = cfg.referencia;
+    if(ref && ref.distancia && ref.tempo){
+      const d = DISTANCIAS[ref.distancia];
+      const min = lerTempo(ref.tempo);
+      if(!d || !(min > 0)) return { erro: 'Tempo de referência inválido. Use mm:ss ou h:mm:ss.' };
+      vd = vdot(d.metros, min);
+      if(!(vd >= 15 && vd <= 90)) return { erro: 'Tempo de referência fora do esperado para essa distância.' };
+      referencia = { distancia: ref.distancia, tempo: String(ref.tempo).trim() };
+    } else {
+      vd = VDOT_PADRAO[cfg.nivel] || VDOT_PADRAO.iniciante;
+      estimado = true;
+    }
+    return {
+      vdot: Math.round(vd * 10) / 10,
+      estimado,
+      referencia,
+      zonas: ZONAS.map(z => {
+        const s = segPorKm(velocidadeZona(vd, z.pct));
+        return { id: z.id, nome: z.nome, pct: z.pct, segPorKm: Math.round(s), ritmo: formatarRitmo(s) };
+      })
+    };
+  }
+
+  // ── conteúdo de cada fase (textos fáceis de ajustar aqui) ──
+  const LONGA = { '5k': false, '10k': false, '21k': true, '42k': true };
+  function focoCorrida(fase, alvo){
+    if(fase === 'base') return 'Rodagens em ritmo fácil e aumento gradual do volume; educativos e acelerações curtas no fim de 1 a 2 treinos.';
+    if(fase === 'desen') return 'Entra a qualidade: 1 sessão de limiar e 1 de intervalado por semana, com a rodagem longa em ritmo fácil.';
+    if(fase === 'pico') return LONGA[alvo]
+      ? 'Específico: blocos em ritmo de prova (maratona/limiar) dentro do longão; volume no ponto mais alto.'
+      : 'Específico: intervalados e tiros no ritmo de prova ou acima; rodagem longa mantida.';
+    return 'Polimento: volume reduzido, intensidade mantida em blocos curtos; chegar descansado à prova.';
+  }
+  // Musculação combinada com corrida (treino concorrente).
+  const FORCA_CONCORRENTE = {
+    base:  { frequencia: '2-3x/semana', nota: 'Adaptação geral e prevenção de lesão.' },
+    desen: { frequencia: '2x/semana', nota: 'Evitar perna pesada no dia anterior a limiar, intervalado ou rodagem longa.' },
+    pico:  { frequencia: '1-2x/semana', nota: 'Manutenção, baixo volume: a corrida é prioridade, força só o necessário para não perder o ganho.' },
+    taper: { frequencia: '0-1x/semana', nota: 'Quase zerada: no máximo uma sessão leve, ou pausa total.' }
+  };
+  // Só musculação, por foco.
+  const FORCA_SO = {
+    base: () => 'Adaptação: técnica dos movimentos, volume moderado e cargas leves a moderadas.',
+    desen: foco => ({
+      emagrecimento: 'Circuitos e séries com descanso curto; aumento progressivo da densidade do treino.',
+      hipertrofia: 'Aumento progressivo de volume (séries), na faixa de 6 a 12 repetições.',
+      forca: 'Cargas progressivamente mais altas e poucas repetições nos exercícios básicos.'
+    })[foco],
+    pico: foco => ({
+      emagrecimento: 'Densidade máxima sustentável, combinando força e condicionamento.',
+      hipertrofia: 'Volume no ponto mais alto, com técnicas de intensificação pontuais.',
+      forca: 'Cargas próximas do máximo nos básicos, com volume baixo.'
+    })[foco],
+    taper: () => 'Descarga: volume reduzido para consolidar os ganhos.'
+  };
+  const NOTA_DELOAD = 'Deload: volume reduzido nesta semana. Ponto de reavaliação.';
+
+  // Valida o que o personal preencheu. Devolve a lista de erros (vazia se ok).
+  function validar(cfg){
+    const erros = [];
+    if(!cfg || (cfg.tipo !== 'corrida' && cfg.tipo !== 'musculacao')) erros.push('Escolha o objetivo: corrida ou musculação.');
+    if(cfg && cfg.tipo === 'corrida' && !DISTANCIAS[cfg.distancia]) erros.push('Escolha a distância da prova.');
+    if(cfg && cfg.tipo === 'musculacao' && !FOCOS[cfg.foco]) erros.push('Escolha o foco da musculação.');
+    if(!cfg || !NIVEIS[cfg.nivel]) erros.push('Escolha o nível do aluno.');
+    const ini = cfg && lerData(cfg.inicio), fim = cfg && lerData(cfg.fim);
+    if(ini == null) erros.push('Informe a data de início.');
+    if(fim == null) erros.push('Informe a data do evento ou do fim do programa.');
+    if(ini != null && fim != null){
+      const sem = semanasDoPrograma(cfg.inicio, cfg.fim);
+      if(fim <= ini) erros.push('A data do evento precisa ser depois da data de início.');
+      else if(sem < SEMANAS_MIN) erros.push(`O programa precisa ter pelo menos ${SEMANAS_MIN} semanas.`);
+      else if(sem > SEMANAS_MAX) erros.push(`O programa pode ter no máximo ${SEMANAS_MAX} semanas.`);
+    }
+    if(cfg && cfg.tipo === 'corrida' && cfg.referencia && (cfg.referencia.distancia || cfg.referencia.tempo)){
+      if(!cfg.referencia.distancia || !cfg.referencia.tempo) erros.push('Para o tempo de referência, informe a distância e o tempo.');
+      else {
+        const r = ritmos(cfg);
+        if(r.erro) erros.push(r.erro);
+      }
+    }
+    if(cfg && cfg.observacoes && String(cfg.observacoes).length > 2000) erros.push('As observações podem ter até 2000 caracteres.');
+    return erros;
+  }
+
+  // Normaliza o que veio do formulário (só os campos conhecidos).
+  function normalizar(cfg){
+    cfg = cfg || {};
+    const corrida = cfg.tipo === 'corrida';
+    const ref = cfg.referencia && cfg.referencia.distancia && cfg.referencia.tempo
+      ? { distancia: String(cfg.referencia.distancia), tempo: String(cfg.referencia.tempo).trim() } : null;
+    return {
+      tipo: corrida ? 'corrida' : (cfg.tipo === 'musculacao' ? 'musculacao' : ''),
+      distancia: corrida ? String(cfg.distancia || '') : null,
+      associarForca: corrida ? !!cfg.associarForca : false,
+      foco: corrida ? null : String(cfg.foco || ''),
+      nivel: String(cfg.nivel || ''),
+      inicio: String(cfg.inicio || ''),
+      fim: String(cfg.fim || ''),
+      referencia: corrida ? ref : null,
+      observacoes: String(cfg.observacoes || '').trim().slice(0, 2000)
+    };
+  }
+
+  // Gera o plano completo. Devolve { erros } ou { plano }.
+  function gerar(cfgBruto){
+    const cfg = normalizar(cfgBruto);
+    const erros = validar(cfg);
+    if(erros.length) return { erros };
+    const corrida = cfg.tipo === 'corrida';
+    const alvo = corrida ? cfg.distancia : 'musculacao';
+    const total = semanasDoPrograma(cfg.inicio, cfg.fim);
+    const lista = fases(total, alvo);
+    const rit = corrida ? ritmos(cfg) : null;
+    const t0 = lerData(cfg.inicio);
+    const semanas = [];
+    for(let n = 1; n <= total; n++){
+      const f = lista.find(x => n >= x.inicio && n <= x.fim);
+      const deload = ehDeload(n, lista);
+      let forca = null;
+      if(corrida && cfg.associarForca) forca = { ...FORCA_CONCORRENTE[f.id] };
+      else if(!corrida) forca = { frequencia: null, nota: FORCA_SO[f.id](cfg.foco) };
+      semanas.push({
+        n,
+        inicio: isoDe(t0 + (n - 1) * 7 * DIA),
+        fase: f.id,
+        faseNome: f.nome,
+        deload,
+        reavaliacao: deload,
+        taper: f.id === 'taper',
+        corrida: corrida ? { foco: focoCorrida(f.id, alvo) } : null,
+        forca
+      });
+    }
+    return { plano: {
+      versao: VERSAO_LOGICA,
+      tipo: cfg.tipo,
+      alvo,
+      distancia: corrida ? cfg.distancia : null,
+      associarForca: cfg.associarForca,
+      foco: cfg.foco,
+      nivel: cfg.nivel,
+      inicio: cfg.inicio,
+      fim: cfg.fim,
+      totalSemanas: total,
+      fases: lista,
+      semanas,
+      ritmos: rit,
+      observacoes: cfg.observacoes
+    }, config: cfg };
+  }
+
+  function tituloPlano(plano){
+    if(!plano) return 'Plano';
+    if(plano.tipo === 'corrida'){
+      const d = DISTANCIAS[plano.distancia];
+      return 'Corrida ' + (d ? d.nome : '') + (plano.associarForca ? ' + musculação' : '');
+    }
+    return 'Musculação' + (FOCOS[plano.foco] ? ' · ' + FOCOS[plano.foco] : '');
+  }
+  function rotuloSemanas(a, b){ return a === b ? `Semana ${a}` : `Semanas ${a} a ${b}`; }
+
+  // ── visão do aluno: blocos de semanas em texto simples, sem jargão ──
+  const ALUNO_CORRIDA = {
+    base: r => `Fase de adaptação: seu corpo vai se acostumando com a rotina. As corridas são leves, num ritmo em que dá para conversar${r ? ` (por volta de ${r} por km)` : ''}, e a distância cresce aos poucos.`,
+    desen: () => 'Os treinos ficam mais desafiadores: uma ou duas corridas por semana têm trechos mais fortes, e as outras continuam leves.',
+    pico: () => 'É a fase mais forte do programa, com treinos parecidos com o dia da prova.',
+    taper: () => 'Reta final: menos quilômetros para você chegar à prova descansado e com energia. Os treinos ficam curtos, com poucos trechos mais rápidos.'
+  };
+  const ALUNO_FORCA_CORRIDA = {
+    base: 'Musculação 2 a 3 vezes por semana, para fortalecer o corpo e evitar lesões.',
+    desen: 'Musculação 2 vezes por semana, sem treino pesado de pernas na véspera das corridas mais fortes.',
+    pico: 'Musculação mais leve, 1 a 2 vezes por semana, só para manter o que você já ganhou.',
+    taper: 'Musculação quase parada: no máximo uma sessão leve, ou descanso.'
+  };
+  const ALUNO_SO_FORCA = {
+    base: () => 'Fase de adaptação: aprender bem os movimentos, com cargas leves e moderadas.',
+    desen: foco => ({
+      emagrecimento: 'Os treinos ficam mais intensos, com menos descanso entre os exercícios.',
+      hipertrofia: 'O volume de treino vai subindo aos poucos, para estimular o crescimento muscular.',
+      forca: 'As cargas vão subindo aos poucos nos exercícios principais.'
+    })[foco],
+    pico: foco => ({
+      emagrecimento: 'É a fase mais puxada: treinos mais intensos, combinando força e fôlego.',
+      hipertrofia: 'É a fase de maior volume de treino do programa.',
+      forca: 'É a fase das cargas mais altas, com menos repetições.'
+    })[foco],
+    taper: () => 'Semana mais leve no fim do programa, para o corpo consolidar o que você conquistou.'
+  };
+
+  function visaoAluno(plano){
+    if(!plano || !Array.isArray(plano.fases) || !Array.isArray(plano.semanas)) return [];
+    const corrida = plano.tipo === 'corrida';
+    const facil = corrida && plano.ritmos && Array.isArray(plano.ritmos.zonas)
+      ? (plano.ritmos.zonas.find(z => z.id === 'facil') || {}).ritmo : null;
+    return plano.fases.map(f => {
+      const linhas = [];
+      if(corrida){
+        linhas.push(ALUNO_CORRIDA[f.id] ? ALUNO_CORRIDA[f.id](facil) : '');
+        if(plano.associarForca && ALUNO_FORCA_CORRIDA[f.id]) linhas.push(ALUNO_FORCA_CORRIDA[f.id]);
+      } else if(ALUNO_SO_FORCA[f.id]) {
+        linhas.push(ALUNO_SO_FORCA[f.id](plano.foco) || '');
+      }
+      const leves = plano.semanas.filter(s => s.deload && s.n >= f.inicio && s.n <= f.fim).map(s => s.n);
+      if(leves.length){
+        linhas.push((leves.length === 1 ? `Na semana ${leves[0]}` : `Nas semanas ${leves.join(' e ')}`)
+          + ', o treino fica mais leve para o corpo se recuperar, e a gente vê juntos como você está evoluindo.');
+      }
+      const sIni = plano.semanas.find(s => s.n === f.inicio);
+      const sFim = plano.semanas.find(s => s.n === f.fim);
+      const fimData = sFim ? isoDe(Math.min(lerData(sFim.inicio) + 6 * DIA, lerData(plano.fim) != null ? lerData(plano.fim) : Infinity)) : '';
+      return {
+        titulo: rotuloSemanas(f.inicio, f.fim),
+        periodo: sIni ? `${dataBr(sIni.inicio)} a ${dataBr(fimData)}` : '',
+        texto: linhas.filter(Boolean)
+      };
+    });
+  }
+
+  P._logica = { semanasDoPrograma, fases, ehDeload, vo2, pctVo2max, vdot, velocidadeZona, segPorKm,
+    formatarRitmo, lerTempo, ritmos, validar, normalizar, gerar, visaoAluno, tituloPlano,
+    VDOT_PADRAO, ZONAS, TAPER, FORCA_CONCORRENTE, SEMANAS_MIN, SEMANAS_MAX };
+
+  // ════════════════════════════════════════════════════════════════════
+  // QUEM VÊ
+  // ════════════════════════════════════════════════════════════════════
+  function eu(){ try{ return (typeof getU === 'function') ? getU() : null; }catch(e){ return null; } }
+  P.podeUsar = function(contexto){
+    const me = eu();
+    if(!me) return false;
+    if(me.isAdmin) return true;
+    return !!(PERIOD_CONFIG.personais && contexto === 'personal' && me.isPersonal);
+  };
+
+  // Botão no detalhe do cliente (aba Treino).
+  P.botaoCliente = function(u, contexto){
+    if(!u || !P.podeUsar(contexto)) return '';
+    return `<button class="st-btn per-btn-cliente" onclick="PERIOD.abrir('${escA(u.email)}','${escA(contexto)}')">📅 Periodização</button>`;
+  };
+
+  // ════════════════════════════════════════════════════════════════════
+  // SERVIDOR
+  // ════════════════════════════════════════════════════════════════════
+  const TABELA = 'planos_periodizacao';
+  function cliente(){ try{ return (typeof sb !== 'undefined' && sb) ? sb : null; }catch(e){ return null; } }
+  function avisar(msg, tipo, ms){ if(typeof fqToast === 'function') fqToast(msg, tipo || 'info', ms || 4000); }
+  function erroDeTabela(error){
+    const m = String((error && (error.message || error.code)) || '');
+    return /42P01|planos_periodizacao|does not exist|schema cache/i.test(m);
+  }
+  function avisarErro(error, acao){
+    console.warn('Periodização, ' + acao + ':', error && error.message);
+    if(erroDeTabela(error)) avisar('⚠️ A tabela de periodização ainda não existe. Rode a migração supabase/2026-12-26-planos-periodizacao.sql.', 'warn', 8000);
+    else avisar('⚠️ Não consegui ' + acao + ': ' + ((error && error.message) || 'erro desconhecido'), 'warn', 6000);
+  }
+
+  async function carregarPlanos(alunoId){
+    const c = cliente();
+    if(!c) return { erro: { message: 'Sem conexão com o servidor.' } };
+    const { data, error } = await c.from(TABELA).select('*').eq('aluno_id', alunoId).order('criado_em', { ascending: false });
+    if(error) return { erro: error };
+    return { planos: data || [] };
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // TELA DO PERSONAL (modal-periodizacao)
+  // ════════════════════════════════════════════════════════════════════
+  const est = { email: null, contexto: 'admin', aluno: null, planos: [], tela: 'lista', planoId: null, aba: 'tecnica', previa: null, form: null, carregando: false, salvando: false };
+  P._estado = est;
+
+  function alunoPorEmail(email){
+    if(typeof admGetAluno === 'function') return admGetAluno(email);
+    return (window.ADM_CACHE || []).find(x => x.email === email) || null;
+  }
+
+  P.abrir = async function(email, contexto){
+    if(!P.podeUsar(contexto)) return;
+    const aluno = alunoPorEmail(email);
+    if(!aluno){ avisar('Aluno não encontrado.', 'warn'); return; }
+    Object.assign(est, { email, contexto: contexto || 'admin', aluno, planos: [], tela: 'lista', planoId: null, aba: 'tecnica', previa: null, form: null, carregando: true });
+    desenhar();
+    if(typeof abrirModal === 'function') abrirModal('modal-periodizacao');
+    const r = await carregarPlanos(aluno.id);
+    est.carregando = false;
+    if(r.erro) avisarErro(r.erro, 'carregar os planos');
+    est.planos = r.planos || [];
+    desenhar();
+  };
+
+  function desenhar(){
+    const tit = document.getElementById('per-titulo');
+    const el = document.getElementById('per-conteudo');
+    if(tit) tit.textContent = est.aluno ? `📅 Periodização · ${est.aluno.name || est.aluno.email}` : '📅 Periodização';
+    if(!el) return;
+    if(est.tela === 'novo') el.innerHTML = telaNovo();
+    else if(est.tela === 'plano') el.innerHTML = telaPlano();
+    else el.innerHTML = telaLista();
+  }
+  P._desenhar = desenhar;
+
+  function selo(status){
+    const s = STATUS[status] ? status : 'pausado';
+    return `<span class="per-selo per-selo-${s}">${esc(STATUS[s])}</span>`;
+  }
+
+  function telaLista(){
+    if(est.carregando) return `<div class="per-vazio">Carregando planos…</div>`;
+    const itens = est.planos.map(p => {
+      const pl = p.plano || {};
+      return `<button type="button" class="per-item" onclick="PERIOD.verPlano('${escA(p.id)}')">
+        <span class="per-item-txt">
+          <span class="per-item-nome">${esc(tituloPlano(pl))}</span>
+          <span class="per-item-meta">${esc(pl.totalSemanas || '?')} semanas · ${esc(dataBrAno(p.data_inicio))} a ${esc(dataBrAno(p.data_fim))}</span>
+        </span>
+        ${selo(p.status)}
+      </button>`;
+    }).join('');
+    return `<button class="btn-p" onclick="PERIOD.novo()">➕ Novo plano</button>
+      <div class="per-lista">${itens || `<div class="per-vazio">Nenhum plano ainda para este aluno.</div>`}</div>`;
+  }
+
+  // ── formulário ──
+  P.novo = function(){
+    est.tela = 'novo'; est.previa = null;
+    const hoje = new Date();
+    const ini = isoDe(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
+    est.form = { tipo: 'corrida', distancia: '10k', associarForca: true, foco: 'hipertrofia', nivel: 'iniciante',
+      inicio: ini, fim: isoDe(lerData(ini) + (12 * 7 - 1) * DIA), refDistancia: '', refTempo: '', observacoes: '' };
+    desenhar();
+  };
+  P.voltar = function(){ est.tela = 'lista'; est.previa = null; est.planoId = null; desenhar(); };
+
+  function opcoes(mapa, atual, vazio){
+    return (vazio ? `<option value="">${esc(vazio)}</option>` : '')
+      + Object.keys(mapa).map(k => `<option value="${esc(k)}"${k === atual ? ' selected' : ''}>${esc(mapa[k].nome || mapa[k])}</option>`).join('');
+  }
+
+  function telaNovo(){
+    const f = est.form || {};
+    const corrida = f.tipo === 'corrida';
+    return `<div class="per-form">
+      <div class="fg"><label class="fl">Objetivo</label>
+        <div class="per-abas">
+          <button type="button" class="st-cat-btn${corrida ? ' active' : ''}" onclick="PERIOD.campo('tipo','corrida')">🏃 Corrida</button>
+          <button type="button" class="st-cat-btn${!corrida ? ' active' : ''}" onclick="PERIOD.campo('tipo','musculacao')">🏋️ Musculação</button>
+        </div>
+      </div>
+      ${corrida ? `
+        <div class="fg"><label class="fl" for="per-distancia">Distância</label>
+          <select class="fi" id="per-distancia" onchange="PERIOD.campo('distancia',this.value)">${opcoes(DISTANCIAS, f.distancia)}</select></div>
+        <label class="per-check"><input type="checkbox" id="per-associar" ${f.associarForca ? 'checked' : ''} onchange="PERIOD.campo('associarForca',this.checked)"/> Associar musculação ao plano de corrida</label>
+      ` : `
+        <div class="fg"><label class="fl" for="per-foco">Foco</label>
+          <select class="fi" id="per-foco" onchange="PERIOD.campo('foco',this.value)">${opcoes(FOCOS, f.foco)}</select></div>
+      `}
+      <div class="fg"><label class="fl" for="per-nivel">Nível</label>
+        <select class="fi" id="per-nivel" onchange="PERIOD.campo('nivel',this.value)">${opcoes(NIVEIS, f.nivel)}</select></div>
+      <div class="per-duas">
+        <div class="fg"><label class="fl" for="per-inicio">Início</label><input class="fi" type="date" id="per-inicio" value="${esc(f.inicio)}" onchange="PERIOD.campo('inicio',this.value)"/></div>
+        <div class="fg"><label class="fl" for="per-fim">${corrida ? 'Data da prova' : 'Fim do programa'}</label><input class="fi" type="date" id="per-fim" value="${esc(f.fim)}" onchange="PERIOD.campo('fim',this.value)"/></div>
+      </div>
+      ${corrida ? `
+        <div class="fg"><label class="fl">Tempo de referência recente (opcional)</label>
+          <div class="per-duas">
+            <select class="fi" id="per-ref-dist" aria-label="Distância de referência" onchange="PERIOD.campo('refDistancia',this.value)">${opcoes(DISTANCIAS, f.refDistancia, 'Distância')}</select>
+            <input class="fi" id="per-ref-tempo" inputmode="numeric" placeholder="mm:ss ou h:mm:ss" aria-label="Tempo de referência" value="${esc(f.refTempo)}" onchange="PERIOD.campo('refTempo',this.value)"/>
+          </div>
+          <div class="per-dica">Melhora a precisão dos ritmos. Sem ele, os ritmos saem de uma estimativa pelo nível.</div>
+        </div>` : ''}
+      <div class="fg"><label class="fl" for="per-obs">Observações</label><textarea class="fi" id="per-obs" maxlength="2000" onchange="PERIOD.campo('observacoes',this.value)">${esc(f.observacoes)}</textarea></div>
+      <div id="per-erros"></div>
+      <div class="per-acoes">
+        <button type="button" class="st-btn" onclick="PERIOD.voltar()">← Voltar</button>
+        <button type="button" class="btn-p" onclick="PERIOD.gerarPrevia()">Gerar periodização</button>
+      </div>
+      ${est.previa ? `<div class="per-previa">
+        <div class="adm-sec-title" style="padding:0">Prévia</div>
+        ${visaoTecnica(est.previa.plano)}
+        <button type="button" class="btn-p" ${est.salvando ? 'disabled' : ''} onclick="PERIOD.salvar()">${est.salvando ? 'Salvando…' : '💾 Salvar plano'}</button>
+      </div>` : ''}
+    </div>`;
+  }
+
+  P.campo = function(nome, valor){
+    if(!est.form) return;
+    est.form[nome] = valor;
+    // Qualquer mudança invalida a prévia; trocar o objetivo muda os campos.
+    est.previa = null;
+    if(nome === 'tipo') desenhar();
+    else { const prev = document.querySelector('#per-conteudo .per-previa'); if(prev) prev.remove(); }
+  };
+
+  function configDoForm(){
+    const f = est.form || {};
+    return {
+      tipo: f.tipo, distancia: f.distancia, associarForca: f.associarForca, foco: f.foco, nivel: f.nivel,
+      inicio: f.inicio, fim: f.fim,
+      referencia: (f.refDistancia || f.refTempo) ? { distancia: f.refDistancia, tempo: f.refTempo } : null,
+      observacoes: f.observacoes
+    };
+  }
+  P._configDoForm = configDoForm;
+
+  P.gerarPrevia = function(){
+    const r = gerar(configDoForm());
+    if(r.erros){
+      est.previa = null;
+      desenhar();
+      const el = document.getElementById('per-erros');
+      if(el) el.innerHTML = `<div class="per-erros">${r.erros.map(e => `<div>• ${esc(e)}</div>`).join('')}</div>`;
+      return r;
+    }
+    est.previa = r;
+    desenhar();
+    return r;
+  };
+
+  P.salvar = async function(){
+    const me = eu();
+    if(!est.previa || !est.aluno || !me || est.salvando) return;
+    const c = cliente();
+    if(!c){ avisar('Sem conexão com o servidor.', 'warn'); return; }
+    const ativo = est.planos.find(p => p.status === 'ativo');
+    if(ativo && typeof fqConfirm === 'function'
+      && !await fqConfirm('Já existe um plano ativo', 'O plano ativo atual vai ficar pausado e este passa a ser o ativo.', 'Continuar', '📅')) return;
+    est.salvando = true; desenhar();
+    try{
+      if(ativo){
+        const { error } = await c.from(TABELA).update({ status: 'pausado' }).eq('id', ativo.id);
+        if(error){ avisarErro(error, 'pausar o plano ativo'); return; }
+      }
+      const { plano, config } = est.previa;
+      const linha = { aluno_id: est.aluno.id, personal_id: me.id, status: 'ativo', config, plano,
+        data_inicio: plano.inicio, data_fim: plano.fim, versao_logica: plano.versao };
+      const { data, error } = await c.from(TABELA).insert(linha).select().single();
+      if(error){ avisarErro(error, 'salvar o plano'); return; }
+      avisar('📅 Plano salvo!', 'ok');
+      const r = await carregarPlanos(est.aluno.id);
+      est.planos = r.planos || (data ? [data] : []);
+      est.tela = 'plano'; est.planoId = data && data.id; est.aba = 'tecnica'; est.previa = null;
+    } finally {
+      est.salvando = false;
+      desenhar();
+    }
+  };
+
+  // ── um plano salvo ──
+  P.verPlano = function(id){ est.tela = 'plano'; est.planoId = id; est.aba = 'tecnica'; desenhar(); };
+  P.aba = function(a){ est.aba = a === 'aluno' ? 'aluno' : 'tecnica'; desenhar(); };
+
+  P.mudarStatus = async function(status){
+    if(!STATUS[status]) return;
+    const p = est.planos.find(x => x.id === est.planoId);
+    const c = cliente();
+    if(!p || p.status === status) return;
+    if(!c){ avisar('Sem conexão com o servidor.', 'warn'); return; }
+    if(status === 'ativo'){
+      const outro = est.planos.find(x => x.status === 'ativo' && x.id !== p.id);
+      if(outro){
+        if(typeof fqConfirm === 'function' && !await fqConfirm('Ativar este plano?', 'O plano ativo atual vai ficar pausado.', 'Ativar', '📅')) return;
+        const { error } = await c.from(TABELA).update({ status: 'pausado' }).eq('id', outro.id);
+        if(error){ avisarErro(error, 'pausar o outro plano'); return; }
+        outro.status = 'pausado';
+      }
+    }
+    const { error } = await c.from(TABELA).update({ status }).eq('id', p.id);
+    if(error){ avisarErro(error, 'mudar o status'); return; }
+    p.status = status;
+    avisar('Status: ' + STATUS[status], 'ok');
+    desenhar();
+  };
+
+  function telaPlano(){
+    const p = est.planos.find(x => x.id === est.planoId);
+    if(!p) return `<div class="per-vazio">Plano não encontrado.</div><button class="st-btn" onclick="PERIOD.voltar()">← Voltar</button>`;
+    const pl = p.plano || {};
+    const tec = est.aba !== 'aluno';
+    return `<div class="per-cab">
+        <div>
+          <div class="per-item-nome">${esc(tituloPlano(pl))}</div>
+          <div class="per-item-meta">${esc(NIVEIS[pl.nivel] || '')} · ${esc(pl.totalSemanas || '?')} semanas · ${esc(dataBrAno(p.data_inicio))} a ${esc(dataBrAno(p.data_fim))}</div>
+        </div>
+        ${selo(p.status)}
+      </div>
+      <div class="per-abas">
+        ${Object.keys(STATUS).map(s => `<button type="button" class="st-cat-btn${p.status === s ? ' active' : ''}" onclick="PERIOD.mudarStatus('${s}')">${esc(STATUS[s])}</button>`).join('')}
+      </div>
+      <div class="per-abas per-abas-visao">
+        <button type="button" class="st-cat-btn${tec ? ' active' : ''}" onclick="PERIOD.aba('tecnica')">📋 Visão técnica</button>
+        <button type="button" class="st-cat-btn${!tec ? ' active' : ''}" onclick="PERIOD.aba('aluno')">🙂 Visão do aluno</button>
+      </div>
+      ${tec ? visaoTecnica(pl) : visaoAlunoHtml(pl)}
+      <button type="button" class="st-btn" onclick="PERIOD.voltar()">← Voltar</button>`;
+  }
+
+  function visaoTecnica(pl){
+    if(!pl || !Array.isArray(pl.semanas)) return '';
+    const corrida = pl.tipo === 'corrida';
+    const comForca = !corrida || pl.associarForca;
+    let ritmosHtml = '';
+    if(corrida && pl.ritmos && Array.isArray(pl.ritmos.zonas)){
+      const r = pl.ritmos;
+      const origem = r.estimado
+        ? `<span class="per-selo per-selo-pausado">Estimativa pelo nível</span>`
+        : `<span class="per-dica">Referência: ${esc((DISTANCIAS[r.referencia && r.referencia.distancia] || {}).nome || '')} em ${esc(r.referencia && r.referencia.tempo)}</span>`;
+      ritmosHtml = `<div class="per-ritmos">
+        <div class="per-ritmos-cab"><b>VDOT ${esc(r.vdot)}</b> ${origem}</div>
+        <div class="per-ritmos-grade">${r.zonas.map(z => `<div class="per-ritmo"><span>${esc(z.nome)}</span><b>${esc(z.ritmo)}/km</b><small>${esc(Math.round(z.pct * 1000) / 10)}%</small></div>`).join('')}</div>
+      </div>`;
+    }
+    const linhas = pl.semanas.map(s => {
+      const marcas = [s.deload ? '<span class="per-tag per-tag-deload">Deload · reavaliação</span>' : '', s.taper ? '<span class="per-tag per-tag-taper">Taper</span>' : ''].join('');
+      const forca = s.forca ? `${s.forca.frequencia ? `<b>${esc(s.forca.frequencia)}</b> ` : ''}${esc(s.forca.nota || '')}` : '—';
+      return `<tr class="per-fase-${esc(s.fase)}${s.deload ? ' per-linha-deload' : ''}">
+        <td class="per-n">${esc(s.n)}</td>
+        <td class="per-data">${esc(dataBr(s.inicio))}</td>
+        <td>${esc(s.faseNome)}${marcas}</td>
+        ${corrida ? `<td>${esc(s.corrida && s.corrida.foco)}${s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
+        ${comForca ? `<td>${forca}${!corrida && s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
+      </tr>`;
+    }).join('');
+    return `${ritmosHtml}
+      <div class="per-tabela-wrap"><table class="per-tabela">
+        <thead><tr><th>Sem.</th><th>Início</th><th>Fase</th>${corrida ? '<th>Corrida</th>' : ''}${comForca ? `<th>${corrida ? 'Força (como combinar)' : 'Musculação'}</th>` : ''}</tr></thead>
+        <tbody>${linhas}</tbody>
+      </table></div>
+      ${pl.observacoes ? `<div class="per-obs"><b>Observações:</b> ${esc(pl.observacoes)}</div>` : ''}`;
+  }
+
+  function visaoAlunoHtml(pl){
+    const blocos = visaoAluno(pl);
+    if(!blocos.length) return `<div class="per-vazio">Sem semanas neste plano.</div>`;
+    return `<div class="per-blocos">${blocos.map(b => `<div class="per-bloco">
+      <div class="per-bloco-tit">${esc(b.titulo)}${b.periodo ? ` <span>${esc(b.periodo)}</span>` : ''}</div>
+      ${b.texto.map(t => `<p>${esc(t)}</p>`).join('')}
+    </div>`).join('')}</div>`;
+  }
+  P._visaoTecnica = visaoTecnica;
+  P._visaoAlunoHtml = visaoAlunoHtml;
+
+  // ════════════════════════════════════════════════════════════════════
+  // VISÃO DO ALUNO NO APP (desligada enquanto PERIOD_CONFIG.alunos = false)
+  // ════════════════════════════════════════════════════════════════════
+  const doAluno = { email: null, plano: null, carregado: false, carregando: false };
+  P._doAluno = doAluno;
+
+  async function carregarDoAluno(u){
+    if(doAluno.carregando) return;
+    const c = cliente();
+    if(!c) return;
+    doAluno.carregando = true;
+    try{
+      const { data, error } = await c.from(TABELA).select('id,status,plano,data_inicio,data_fim')
+        .eq('aluno_id', u.id).eq('status', 'ativo').limit(1);
+      doAluno.email = u.email; doAluno.carregado = true;
+      doAluno.plano = (!error && data && data[0]) ? data[0] : null;
+    } catch(e){ doAluno.carregado = true; doAluno.plano = null; }
+    finally { doAluno.carregando = false; }
+    if(doAluno.plano && window.NL && NL._telas && NL._telas.home){ try{ NL._telas.home(u); }catch(e){} }
+  }
+
+  P.cartaoInicio = function(u){
+    if(!PERIOD_CONFIG.alunos || !u) return '';
+    if(doAluno.email !== u.email){ doAluno.email = u.email; doAluno.carregado = false; doAluno.plano = null; }
+    if(!doAluno.carregado){ carregarDoAluno(u); return ''; }
+    const p = doAluno.plano;
+    if(!p || !p.plano) return '';
+    const pl = p.plano;
+    const hoje = new Date();
+    const t = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    const ini = lerData(p.data_inicio);
+    const sem = ini == null ? 0 : Math.floor((t - ini) / (7 * DIA)) + 1;
+    const legenda = sem < 1 ? `Começa em ${dataBr(p.data_inicio)}`
+      : (sem > (pl.totalSemanas || 0) ? 'Programa concluído' : `Semana ${sem} de ${pl.totalSemanas}`);
+    return `<button type="button" class="nl-missao per-cartao" onclick="PERIOD.abrirDoAluno()" aria-label="${esc('Seu plano: ' + tituloPlano(pl) + ', ' + legenda)}">
+      <span class="nl-missao-ico" aria-hidden="true">📅</span>
+      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+        <span class="nl-corpo" style="font-size:14px">Seu plano · ${esc(tituloPlano(pl))}</span>
+        <span class="nl-legenda">${esc(legenda)}</span>
+      </span>
+    </button>`;
+  };
+
+  P.abrirDoAluno = function(){
+    if(!PERIOD_CONFIG.alunos || !doAluno.plano) return;
+    const tit = document.getElementById('per-titulo');
+    const el = document.getElementById('per-conteudo');
+    if(tit) tit.textContent = '📅 Seu plano';
+    if(el) el.innerHTML = `<div class="per-item-nome" style="margin-bottom:10px">${esc(tituloPlano(doAluno.plano.plano))}</div>${visaoAlunoHtml(doAluno.plano.plano)}`;
+    if(typeof abrirModal === 'function') abrirModal('modal-periodizacao');
+  };
+})();

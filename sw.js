@@ -1,6 +1,6 @@
 // ══ FitQuest Service Worker v101 ══
 // Gerado em: 09/08/2026 
-const CACHE_NAME = 'fitquest-v341';
+const CACHE_NAME = 'fitquest-v342';
 
 const ASSETS = [
   '/fitquest/',
@@ -14,6 +14,9 @@ const ASSETS = [
   // Área de nutrição
   '/fitquest/nutricao.css',
   '/fitquest/nutricao.js',
+  // Planejador de periodização
+  '/fitquest/periodizacao.css',
+  '/fitquest/periodizacao.js',
   // Bibliotecas de PDF servidas do próprio domínio: entram no cache junto com o
   // app, então a geração de PDF passa a funcionar mesmo sem internet.
   '/fitquest/lib/jspdf.umd.min.js',

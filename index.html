@@ -1457,6 +1457,8 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 <link rel="stylesheet" href="novo-layout.css">
 <!-- Área de nutrição (nutricao.js) -->
 <link rel="stylesheet" href="nutricao.css">
+<!-- Planejador de periodização (periodizacao.js) -->
+<link rel="stylesheet" href="periodizacao.css">
 </head>
 <body>
 
@@ -1481,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v341</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v342</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2813,7 +2815,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v341</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v342</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -3032,6 +3034,9 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 <div class="modal-ov" id="modal-student"><div class="modal-bx"><div class="modal-t"><span id="modal-st-name">Aluno</span><button class="modal-cl" onclick="closeModal('modal-student')">✕</button></div><div id="modal-st-content"></div></div></div>
 <!-- Detalhe completo de um cliente — aberto ao tocar no nome na lista (admin ou personal) -->
 <div class="modal-ov" id="modal-cliente-detalhe"><div class="modal-bx" style="padding:0"><div id="cliente-detalhe-content"></div></div></div>
+<!-- Periodização do aluno (periodizacao.js): por enquanto só o admin abre. Fica depois do
+     detalhe do cliente para abrir por cima dele. -->
+<div class="modal-ov" id="modal-periodizacao" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="per-titulo">📅 Periodização</span><button class="modal-cl" onclick="closeModal('modal-periodizacao')">✕</button></div><div id="per-conteudo"></div></div></div>
 <div class="modal-ov" id="modal-run-fb" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runfb-title">Como foi o treino?</span><button class="modal-cl" onclick="closeModal('modal-run-fb')">✕</button></div><div id="runfb-body"></div></div></div>
 <div class="modal-ov" id="modal-run-edit" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runed-title">🏃 Editar corrida</span><button class="modal-cl" onclick="closeModal('modal-run-edit')">✕</button></div><div id="runed-body"></div></div></div>
 <div class="modal-ov" id="modal-anam"><div class="modal-bx"><div class="modal-t"><span>📋 Anamnese</span><button class="modal-cl" onclick="closeModal('modal-anam')">✕</button></div><div id="modal-anam-content"></div></div></div>
@@ -18611,6 +18616,7 @@ function admStudentCard(u, compact=false, contexto='admin'){
       <button class="st-btn" onclick="openRunPacks('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">🦵 Força pra corrida</button>`:''}
       <button class="st-btn" onclick="abrirAvaliacoesAdmin('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📊 Avaliações</button>
       <button class="st-btn" onclick="admAbrirPacoteCliente('${escJs(u.email)}')" style="background:rgba(229,9,20,.12);color:var(--r);border:1px solid rgba(229,9,20,.3)">📦 Pacote do Cliente</button>
+      ${(window.PERIOD&&PERIOD.botaoCliente)?PERIOD.botaoCliente(u,contexto):''}
     </div>
     <div class="st-actions" data-cat-group="financeiro" style="display:none">
       <button class="st-btn" onclick="abrirMarcarPago('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">💳 Marcar como pago</button>
@@ -25786,5 +25792,6 @@ function renderHomeMissoesCard(){
 <script src="gifler.min.js"></script>
 <script src="novo-layout.js"></script>
 <script src="nutricao.js"></script>
+<script src="periodizacao.js"></script>
 </body>
 </html>

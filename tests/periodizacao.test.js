@@ -1,0 +1,418 @@
+// Testes do Planejador de periodização (periodizacao.js): fases, deload, taper,
+// VDOT e ritmos, força por fase, visão do aluno, quem vê a seção, gravação e
+// a migração SQL.
+// Como rodar (precisa do Node 18+):  node tests/periodizacao.test.js
+// Carrega o <script> principal do index.html, o novo-layout.js e o
+// periodizacao.js num ambiente isolado, sem navegador e sem Supabase.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const raiz = path.join(__dirname, '..');
+const html_index = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+const scripts = [...html_index.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const principal = scripts.reduce((a, b) => (b.length > a.length ? b : a));
+const novoLayout = fs.readFileSync(path.join(raiz, 'novo-layout.js'), 'utf8');
+const periodizacao = fs.readFileSync(path.join(raiz, 'periodizacao.js'), 'utf8');
+const sql = fs.readFileSync(path.join(raiz, 'supabase', '2026-12-26-planos-periodizacao.sql'), 'utf8');
+const sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8');
+
+function falso(nome) {
+  const f = function () { return falso(nome + '()'); };
+  return new Proxy(f, {
+    get(t, k) {
+      if (k === Symbol.toPrimitive) return () => '';
+      if (k === 'then') return undefined;
+      if (k === 'readyState') return 'loading';
+      return falso(nome + '.' + String(k));
+    },
+    set() { return true; },
+    apply() { return falso(nome + '()'); },
+    construct() { return falso('new ' + nome); },
+  });
+}
+const ctx = {
+  console: { log() {}, warn() {}, error() {}, info() {} },
+  setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+  Date, Math, JSON, Promise, URL, URLSearchParams, AbortController, TextEncoder,
+  localStorage: { getItem: () => null, setItem() {}, removeItem() {}, length: 0, key: () => null },
+  sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  document: falso('document'), navigator: falso('navigator'), history: falso('history'),
+  location: { href: '', search: '', hash: '', pathname: '/' },
+  fetch: async () => ({ ok: false, json: async () => ({}) }),
+  atob: s => Buffer.from(s, 'base64').toString('binary'),
+  btoa: s => Buffer.from(s, 'binary').toString('base64'),
+  addEventListener() {}, removeEventListener() {}, scrollTo() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  requestAnimationFrame: () => 0, Notification: falso('Notification'), Image: function () {},
+};
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+vm.createContext(ctx);
+vm.runInContext(principal + ';globalThis.__fq={setSb:v=>{sb=v;}};', ctx, { filename: 'index.html' });
+vm.runInContext(novoLayout, ctx, { filename: 'novo-layout.js' });
+vm.runInContext(periodizacao + ';globalThis.__cfg=PERIOD_CONFIG;', ctx, { filename: 'periodizacao.js' });
+const P = ctx.PERIOD, L = P._logica, CFG = ctx.__cfg, fq = ctx.__fq;
+
+// ── documento de mentira para as telas do modal ──
+const elementos = {};
+function el(id) { return elementos[id] || (elementos[id] = { id, innerHTML: '', textContent: '', remove() {} }); }
+ctx.document = { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+const toasts = [];
+ctx.fqToast = (m) => { toasts.push(String(m)); };
+ctx.fqConfirm = async () => true;
+ctx.abrirModal = () => {};
+
+// ── usuários de mentira ──
+const ADMIN = { id: '00000000-0000-4000-8000-000000000001', email: 'admin@x.com', name: 'Admin', isAdmin: true };
+const PERSONAL = { id: '00000000-0000-4000-8000-000000000002', email: 'p@x.com', name: 'Pê', isPersonal: true };
+const ALUNO = { id: '00000000-0000-4000-8000-000000000003', email: 'aluno@x.com', name: 'Aluno', trainApproved: true, personalId: PERSONAL.id };
+let eu = ADMIN;
+ctx.getU = () => eu;
+ctx.admGetAluno = (email) => (email === ALUNO.email ? ALUNO : null);
+
+let falhas = 0;
+async function teste(nome, fn) {
+  try { await fn(); process.stdout.write('✓ ' + nome + '\n'); }
+  catch (e) { falhas++; process.stdout.write('✗ ' + nome + '\n   ' + (e && e.stack || e) + '\n'); }
+}
+// Objetos criados dentro do vm têm outro protótipo: compara pelo conteúdo.
+const igual = (a, b, msg) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)), msg);
+const perto = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} longe de ${b}`);
+const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'intermediario', inicio: '2027-01-04', fim: '2027-04-25' };
+
+(async () => {
+  // ── semanas e fases ────────────────────────────────────────────
+  await teste('conta as semanas do programa incluindo o dia do evento', () => {
+    assert.strictEqual(L.semanasDoPrograma('2027-01-04', '2027-03-28'), 12);
+    assert.strictEqual(L.semanasDoPrograma('2027-01-04', '2027-03-29'), 13);
+    assert.strictEqual(L.semanasDoPrograma('2027-01-04', '2027-01-31'), 4);
+    assert.strictEqual(L.semanasDoPrograma('2027-01-04', '2027-01-04'), 0);
+    assert.strictEqual(L.semanasDoPrograma('2027-02-30', '2027-03-30'), 0, 'data inexistente');
+  });
+
+  await teste('taper: 12% para 42k (máx. 3), 10% para 21k (máx. 2), 8% para 5k/10k/musculação (máx. 1)', () => {
+    const taper = (n, alvo) => L.fases(n, alvo).find(f => f.id === 'taper').semanas;
+    assert.strictEqual(taper(16, '42k'), 2);
+    assert.strictEqual(taper(25, '42k'), 3);
+    assert.strictEqual(taper(40, '42k'), 3, 'teto de 3');
+    assert.strictEqual(taper(12, '21k'), 1);
+    assert.strictEqual(taper(20, '21k'), 2);
+    assert.strictEqual(taper(40, '21k'), 2, 'teto de 2');
+    for (const alvo of ['5k', '10k', 'musculacao']) {
+      assert.strictEqual(taper(4, alvo), 1);
+      assert.strictEqual(taper(30, alvo), 1, 'teto de 1 para ' + alvo);
+    }
+  });
+
+  await teste('do restante: 40% base, 35% desenvolvimento, resto pico', () => {
+    const f = L.fases(16, '42k');
+    igual(f.map(x => [x.id, x.inicio, x.fim]), [['base', 1, 6], ['desen', 7, 11], ['pico', 12, 14], ['taper', 15, 16]]);
+    const g = L.fases(12, '10k');
+    igual(g.map(x => x.semanas), [4, 4, 3, 1]);
+  });
+
+  await teste('toda duração de 4 a 52 semanas fecha a conta, com pelo menos 1 semana por fase', () => {
+    for (const alvo of ['5k', '10k', '21k', '42k', 'musculacao']) {
+      for (let n = 4; n <= 52; n++) {
+        const f = L.fases(n, alvo);
+        assert.strictEqual(f.length, 4);
+        assert.strictEqual(f.reduce((s, x) => s + x.semanas, 0), n, `${alvo} ${n}`);
+        f.forEach((x, i) => {
+          assert.ok(x.semanas >= 1, `${alvo} ${n} ${x.id}`);
+          if (i) assert.strictEqual(x.inicio, f[i - 1].fim + 1, 'fases seguidas');
+        });
+        assert.strictEqual(f[3].fim, n);
+      }
+    }
+    assert.strictEqual(L.fases(3, '5k'), null, 'menos de 4 semanas não dá');
+  });
+
+  await teste('deload a cada 4ª semana, fora da última semana da fase e fora do taper', () => {
+    const f = L.fases(16, '42k'); // base 1-6, desen 7-11, pico 12-14, taper 15-16
+    const deloads = [];
+    for (let n = 1; n <= 16; n++) if (L.ehDeload(n, f)) deloads.push(n);
+    igual(deloads, [4, 8, 12]);
+    const g = L.fases(12, '10k'); // base 1-4, desen 5-8, pico 9-11, taper 12
+    for (let n = 1; n <= 12; n++) assert.strictEqual(L.ehDeload(n, g), false, 'semana ' + n);
+    const h = L.fases(30, '42k'); // taper 3: 28-30
+    assert.strictEqual(L.ehDeload(28, h), false, 'semana 28 está no taper');
+  });
+
+  // ── VDOT e ritmos ───────────────────────────────────────────────
+  await teste('VDOT de Daniels & Gilbert bate com a tabela', () => {
+    perto(L.vdot(5000, 20), 49.8, 0.05, '5 km em 20:00');
+    perto(L.vdot(42195, 180), 53.5, 0.1, 'maratona em 3:00:00');
+    perto(L.vdot(10000, 50), 40.0, 0.1, '10 km em 50:00');
+  });
+
+  await teste('ritmo-alvo pela fórmula de Bhaskara volta ao VO2 da zona', () => {
+    for (const vd of [30, 42, 50, 52, 65]) {
+      for (const z of L.ZONAS) {
+        const v = L.velocidadeZona(vd, z.pct);
+        perto(L.vo2(v), z.pct * vd, 1e-9, `VDOT ${vd} ${z.id}`);
+      }
+    }
+    igual(L.ZONAS.map(z => [z.id, z.pct]),
+      [['facil', 0.70], ['maratona', 0.83], ['limiar', 0.88], ['intervalado', 0.975], ['tiros', 1.07]]);
+  });
+
+  await teste('ritmos para VDOT 50: limiar 4:15/km e intervalado 3:55/km, como na tabela de Daniels', () => {
+    const r = n => L.formatarRitmo(L.segPorKm(L.velocidadeZona(50, n)));
+    assert.strictEqual(r(0.70), '5:07');
+    assert.strictEqual(r(0.83), '4:28');
+    assert.strictEqual(r(0.88), '4:15');
+    assert.strictEqual(r(0.975), '3:55');
+    assert.strictEqual(r(1.07), '3:38');
+  });
+
+  await teste('sem tempo de referência: VDOT padrão por nível, marcado como estimativa', () => {
+    igual({ ...L.VDOT_PADRAO }, { iniciante: 30, intermediario: 42, avancado: 52 });
+    for (const [nivel, vd] of [['iniciante', 30], ['intermediario', 42], ['avancado', 52]]) {
+      const r = L.ritmos({ nivel });
+      assert.strictEqual(r.vdot, vd);
+      assert.strictEqual(r.estimado, true);
+    }
+    const r = L.ritmos({ nivel: 'iniciante', referencia: { distancia: '5k', tempo: '20:00' } });
+    assert.strictEqual(r.estimado, false);
+    assert.strictEqual(r.vdot, 49.8);
+    const tempos = r.zonas.map(z => z.segPorKm);
+    assert.ok(tempos.every((t, i) => !i || t < tempos[i - 1]), 'zonas do mais lento ao mais rápido');
+  });
+
+  await teste('lê o tempo de referência em mm:ss e h:mm:ss', () => {
+    assert.strictEqual(L.lerTempo('20:00'), 20);
+    assert.strictEqual(L.lerTempo('1:45:30'), 105.5);
+    assert.ok(Number.isNaN(L.lerTempo('20:60')));
+    assert.ok(Number.isNaN(L.lerTempo('1:60:00')));
+    assert.ok(Number.isNaN(L.lerTempo('abc')));
+    assert.ok(Number.isNaN(L.lerTempo('20')));
+  });
+
+  // ── validação e geração ─────────────────────────────────────────
+  await teste('valida o formulário', () => {
+    assert.ok(L.validar({}).length >= 3);
+    igual(L.validar(L.normalizar(BASE)), []);
+    assert.match(L.validar(L.normalizar({ ...BASE, fim: '2027-01-01' })).join(' '), /depois da data de início/);
+    assert.match(L.validar(L.normalizar({ ...BASE, fim: '2027-01-20' })).join(' '), /pelo menos 4 semanas/);
+    assert.match(L.validar(L.normalizar({ ...BASE, fim: '2028-06-01' })).join(' '), /no máximo 52/);
+    assert.match(L.validar(L.normalizar({ ...BASE, tipo: 'musculacao', foco: '' })).join(' '), /foco/);
+    assert.match(L.validar({ ...L.normalizar(BASE), referencia: { distancia: '5k', tempo: '' } }).join(' '), /distância e o tempo/);
+    assert.match(L.validar(L.normalizar({ ...BASE, referencia: { distancia: '5k', tempo: '5:00' } })).join(' '), /fora do esperado/);
+    assert.match(L.validar(L.normalizar({ ...BASE, referencia: { distancia: '5k', tempo: '20:61' } })).join(' '), /inválido/);
+  });
+
+  await teste('gera corrida com musculação: fases, deload como reavaliação, taper e força por fase', () => {
+    const { plano } = L.gerar(BASE);
+    assert.strictEqual(plano.totalSemanas, 16);
+    assert.strictEqual(plano.semanas.length, 16);
+    assert.strictEqual(plano.semanas[0].inicio, '2027-01-04');
+    assert.strictEqual(plano.semanas[1].inicio, '2027-01-11');
+    igual(plano.semanas.filter(s => s.deload).map(s => s.n), [4, 8, 12]);
+    assert.ok(plano.semanas.every(s => s.reavaliacao === s.deload));
+    igual(plano.semanas.filter(s => s.taper).map(s => s.n), [15, 16]);
+    const freq = id => plano.semanas.find(s => s.fase === id).forca.frequencia;
+    assert.strictEqual(freq('base'), '2-3x/semana');
+    assert.strictEqual(freq('desen'), '2x/semana');
+    assert.strictEqual(freq('pico'), '1-2x/semana');
+    assert.strictEqual(freq('taper'), '0-1x/semana');
+    assert.match(plano.semanas.find(s => s.fase === 'desen').forca.nota, /perna pesada no dia anterior/);
+    assert.ok(plano.semanas.every(s => s.corrida && s.corrida.foco));
+    assert.strictEqual(plano.ritmos.estimado, true);
+    assert.strictEqual(plano.ritmos.vdot, 42);
+  });
+
+  await teste('corrida sem musculação não tem coluna de força', () => {
+    const { plano } = L.gerar({ ...BASE, associarForca: false, distancia: '10k', referencia: { distancia: '10k', tempo: '50:00' } });
+    assert.ok(plano.semanas.every(s => s.forca === null));
+    assert.strictEqual(plano.ritmos.estimado, false);
+    assert.strictEqual(plano.ritmos.vdot, 40);
+    assert.match(P._visaoTecnica(plano), /VDOT 40/);
+    assert.doesNotMatch(P._visaoTecnica(plano), /Força \(como combinar\)/);
+  });
+
+  await teste('só musculação: sem ritmos, taper de 1 semana e texto pelo foco', () => {
+    const { plano } = L.gerar({ tipo: 'musculacao', foco: 'forca', nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', distancia: '42k', referencia: { distancia: '5k', tempo: '20:00' } });
+    assert.strictEqual(plano.distancia, null, 'distância ignorada');
+    assert.strictEqual(plano.ritmos, null);
+    assert.ok(plano.semanas.every(s => s.corrida === null && s.forca && s.forca.nota));
+    assert.strictEqual(plano.semanas.filter(s => s.taper).length, 1);
+    assert.match(plano.semanas.find(s => s.fase === 'pico').forca.nota, /próximas do máximo/);
+  });
+
+  // ── visão do aluno ──────────────────────────────────────────────
+  await teste('visão do aluno: um bloco por fase, texto simples e sem jargão', () => {
+    for (const cfg of [BASE, { ...BASE, distancia: '5k', associarForca: false }, { tipo: 'musculacao', foco: 'emagrecimento', nivel: 'iniciante', inicio: '2027-01-04', fim: '2027-04-25' }]) {
+      const { plano } = L.gerar(cfg);
+      const blocos = L.visaoAluno(plano);
+      assert.strictEqual(blocos.length, 4);
+      const texto = blocos.map(b => b.titulo + ' ' + b.texto.join(' ')).join(' ');
+      assert.doesNotMatch(texto, /vdot|limiar|deload|taper|intervalad|vo2|%|concorrente|z\d/i);
+      assert.match(blocos[0].titulo, /^Semanas? 1/);
+    }
+    const blocos = L.visaoAluno(L.gerar(BASE).plano);
+    assert.match(blocos[0].texto[0], /5:53 por km/, 'ritmo leve aparece em linguagem simples');
+    assert.match(blocos[0].texto.join(' '), /semana 4/, 'semana mais leve avisada');
+    assert.match(blocos[0].periodo, /^04\/01 a /);
+    assert.strictEqual(blocos[3].periodo, '12/04 a 25/04', 'termina no dia da prova');
+  });
+
+  // ── quem vê ─────────────────────────────────────────────────────
+  await teste('liberação: alunos e outros personais desligados por enquanto', () => {
+    assert.strictEqual(CFG.alunos, false);
+    assert.strictEqual(CFG.personais, false);
+  });
+
+  await teste('botão no detalhe do cliente só para o admin enquanto personais estiver desligado', () => {
+    eu = ADMIN;
+    assert.match(P.botaoCliente(ALUNO, 'admin'), /PERIOD\.abrir\('aluno@x\.com','admin'\)/);
+    assert.match(ctx.admStudentCard(ALUNO, false, 'admin'), /📅 Periodização/);
+    eu = PERSONAL;
+    assert.strictEqual(P.botaoCliente(ALUNO, 'personal'), '');
+    assert.doesNotMatch(ctx.admStudentCard(ALUNO, false, 'personal'), /Periodização/);
+    CFG.personais = true;
+    try {
+      assert.match(P.botaoCliente(ALUNO, 'personal'), /Periodização/);
+      assert.strictEqual(P.botaoCliente(ALUNO, 'admin'), '', 'personal comum não usa o contexto admin');
+      eu = { ...ALUNO };
+      assert.strictEqual(P.botaoCliente(ALUNO, 'personal'), '', 'aluno comum nunca vê');
+    } finally { CFG.personais = false; eu = ADMIN; }
+  });
+
+  await teste('aluno não vê nada e o app nem consulta a tabela enquanto alunos estiver desligado', () => {
+    let consultas = 0;
+    fq.setSb({ from() { consultas++; return falso('q'); } });
+    assert.strictEqual(P.cartaoInicio(ALUNO), '');
+    P.abrirDoAluno();
+    assert.strictEqual(consultas, 0);
+    assert.match(novoLayout, /PERIOD\.cartaoInicio\(u\)/);
+    fq.setSb(null);
+  });
+
+  await teste('com alunos ligado, o cartão mostra o plano ativo do aluno', async () => {
+    CFG.alunos = true;
+    try {
+      const { plano } = L.gerar(BASE);
+      const linha = { id: 'p1', status: 'ativo', plano, data_inicio: plano.inicio, data_fim: plano.fim };
+      const filtros = [];
+      const q = { select() { return q; }, eq(c, v) { filtros.push([c, v]); return q; }, limit: async () => ({ data: [linha], error: null }) };
+      fq.setSb({ from(t) { assert.strictEqual(t, 'planos_periodizacao'); return q; } });
+      assert.strictEqual(P.cartaoInicio(ALUNO), '', 'primeira chamada só carrega');
+      await new Promise(r => setImmediate(r));
+      igual(filtros, [['aluno_id', ALUNO.id], ['status', 'ativo']]);
+      assert.match(P.cartaoInicio(ALUNO), /Seu plano · Corrida 42 km \+ musculação/);
+    } finally { CFG.alunos = false; fq.setSb(null); P._doAluno.email = null; P._doAluno.carregado = false; P._doAluno.plano = null; }
+  });
+
+  // ── gravação ────────────────────────────────────────────────────
+  await teste('salvar: pausa o plano ativo e grava o novo com aluno, personal e status', async () => {
+    eu = ADMIN;
+    const chamadas = [];
+    let existentes = [{ id: 'velho', status: 'ativo', plano: L.gerar(BASE).plano, data_inicio: '2027-01-04', data_fim: '2027-04-25' }];
+    function consulta(tabela) {
+      const q = {
+        _op: 'select', _dados: null, _filtros: [],
+        select() { return q; },
+        eq(c, v) { q._filtros.push([c, v]); return q; },
+        order() { chamadas.push({ tabela, op: 'select', filtros: q._filtros }); return Promise.resolve({ data: existentes, error: null }); },
+        update(d) { q._op = 'update'; q._dados = d; return { eq(c, v) { chamadas.push({ tabela, op: 'update', dados: d, filtros: [[c, v]] }); return Promise.resolve({ error: null }); } }; },
+        insert(d) { chamadas.push({ tabela, op: 'insert', dados: d }); const nova = { ...d, id: 'novo' }; existentes = [nova, { ...existentes[0], status: 'pausado' }]; return { select() { return { single: async () => ({ data: nova, error: null }) }; } }; },
+      };
+      return q;
+    }
+    fq.setSb({ from: consulta });
+    await P.abrir(ALUNO.email, 'admin');
+    assert.strictEqual(P._estado.planos.length, 1);
+    assert.match(el('per-conteudo').innerHTML, /Novo plano/);
+    P.novo();
+    Object.assign(P._estado.form, { tipo: 'corrida', distancia: '21k', associarForca: true, nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', refDistancia: '10k', refTempo: '40:00' });
+    const r = P.gerarPrevia();
+    assert.ok(r.plano, 'prévia gerada');
+    assert.match(el('per-conteudo').innerHTML, /Salvar plano/);
+    await P.salvar();
+    const upd = chamadas.find(c => c.op === 'update');
+    const ins = chamadas.find(c => c.op === 'insert');
+    igual(upd.dados, { status: 'pausado' });
+    igual(upd.filtros, [['id', 'velho']]);
+    assert.ok(chamadas.indexOf(upd) < chamadas.indexOf(ins), 'pausa antes de inserir (um ativo por aluno)');
+    assert.strictEqual(ins.dados.aluno_id, ALUNO.id);
+    assert.strictEqual(ins.dados.personal_id, ADMIN.id);
+    assert.strictEqual(ins.dados.status, 'ativo');
+    assert.strictEqual(ins.dados.data_inicio, '2027-01-04');
+    assert.strictEqual(ins.dados.data_fim, '2027-03-28');
+    assert.strictEqual(ins.dados.versao_logica, 1);
+    assert.strictEqual(ins.dados.config.referencia.tempo, '40:00');
+    assert.strictEqual(ins.dados.plano.totalSemanas, 12);
+    assert.strictEqual(P._estado.tela, 'plano');
+    assert.match(el('per-conteudo').innerHTML, /Visão técnica/);
+    P.aba('aluno');
+    assert.match(el('per-conteudo').innerHTML, /per-bloco/);
+    fq.setSb(null);
+  });
+
+  await teste('sem a tabela no banco, avisa para rodar a migração', async () => {
+    toasts.length = 0;
+    const q = { select() { return q; }, eq() { return q; }, order: async () => ({ data: null, error: { code: '42P01', message: 'relation "public.planos_periodizacao" does not exist' } }) };
+    fq.setSb({ from: () => q });
+    await P.abrir(ALUNO.email, 'admin');
+    assert.ok(toasts.some(t => /Rode a migração/.test(t)), toasts.join(' | '));
+    fq.setSb(null);
+  });
+
+  // ── segurança das telas ─────────────────────────────────────────
+  await teste('dados do banco aparecem como texto, sem criar tags', () => {
+    const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
+    const { plano } = L.gerar({ ...BASE, observacoes: ataque });
+    plano.semanas[0].faseNome = ataque;
+    plano.semanas[0].corrida.foco = ataque;
+    plano.ritmos.zonas[0].nome = ataque;
+    const html = P._visaoTecnica(plano) + P._visaoAlunoHtml(plano);
+    assert.doesNotMatch(html, /<img|<script/i);
+    P._estado.planos = [{ id: "x');alert(1);//", status: '<b>', plano: { ...plano, tipo: ataque }, data_inicio: ataque, data_fim: '2027-04-25' }];
+    P.voltar();
+    const lista = el('per-conteudo').innerHTML;
+    assert.doesNotMatch(lista, /<img|<script|<b>/i);
+    assert.doesNotMatch(lista, /verPlano\('x'\);alert/);
+    eu = ADMIN;
+    const botao = P.botaoCliente({ ...ALUNO, email: "x');alert(1);//" }, 'admin');
+    assert.doesNotMatch(botao, /abrir\('x'\);alert/);
+  });
+
+  // ── ligações no site e migração ─────────────────────────────────
+  await teste('index.html, sw.js e versão ligados à periodização', () => {
+    assert.match(html_index, /<script src="periodizacao\.js"><\/script>/);
+    assert.match(html_index, /href="periodizacao\.css"/);
+    assert.match(html_index, /id="modal-periodizacao"/);
+    assert.match(html_index, /PERIOD\.botaoCliente\(u,contexto\)/);
+    assert.ok(html_index.indexOf('src="nutricao.js"') < html_index.indexOf('src="periodizacao.js"'));
+    assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
+    assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
+    const v = sw.match(/fitquest-v(\d+)/)[1];
+    assert.ok(+v >= 342, 'cache subiu');
+    assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
+  });
+
+  await teste('migração: tabela, um ativo por aluno, RLS e aluno ainda sem leitura', () => {
+    assert.match(sql, /create table if not exists public\.planos_periodizacao/);
+    for (const col of ['aluno_id', 'personal_id', 'status', 'config', 'plano', 'data_inicio', 'data_fim', 'versao_logica', 'criado_em', 'atualizado_em']) {
+      assert.match(sql, new RegExp('\\n  ' + col + '\\s'), 'coluna ' + col);
+    }
+    assert.match(sql, /check \(status in \('ativo', 'pausado', 'concluido'\)\)/);
+    assert.match(sql, /create unique index if not exists planos_periodizacao_um_ativo[\s\S]*where status = 'ativo'/);
+    assert.match(sql, /enable row level security/);
+    assert.match(sql, /revoke all on table public\.planos_periodizacao from anon/);
+    assert.match(sql, /personal_status = 'aprovado'/);
+    assert.match(sql, /al\.personal_id::text = auth\.uid\(\)::text/);
+    assert.match(sql, /with check \(personal_id::text = auth\.uid\(\)::text/);
+    // Leitura do aluno só nas linhas comentadas da PARTE B.
+    const ativas = sql.split('\n').filter(l => !l.trim().startsWith('--')).join('\n');
+    assert.doesNotMatch(ativas, /fq_periodizacao_ler_aluno/);
+    assert.match(sql, /-- create policy "fq_periodizacao_ler_aluno"/);
+    for (const pol of ['fq_periodizacao_ler_gestor', 'fq_periodizacao_criar', 'fq_periodizacao_editar', 'fq_periodizacao_apagar']) {
+      assert.match(ativas, new RegExp('create policy "' + pol + '"'));
+    }
+  });
+
+  process.stdout.write(falhas ? `\n${falhas} teste(s) falharam\n` : '\nTodos os testes passaram\n');
+  process.exit(falhas ? 1 : 0);
+})();
