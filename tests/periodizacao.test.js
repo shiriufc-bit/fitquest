@@ -1201,6 +1201,40 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     } finally { P.planilhaDaAnamnese = guardado; }
   });
 
+  await teste('pacotes prontos para corredores: 12 pacotes no grupo próprio, só com exercícios do banco', () => {
+    const chaves = ['corredor_base_prevencao', 'corredor_base_unilateral', 'corredor_forca_maxima', 'corredor_pliometria', 'corredor_pico_potencia', 'corredor_ativacao_prova',
+      'corredor_core', 'corredor_panturrilha_tornozelo', 'corredor_posterior', 'corredor_joelho', 'corredor_superiores', 'corredor_casa'];
+    const packs = vm.runInContext('TREINOS_PRONTOS', ctx);
+    const grupos = vm.runInContext('PACK_GRUPOS', ctx);
+    const grupo = grupos.find(g => g[0] === '🏃 Para corredores');
+    assert.ok(grupo, 'grupo Para corredores');
+    igual(grupo[1], chaves);
+    const ids = new Set(vm.runInContext('EXERCISE_BANK.map(e => e.id)', ctx));
+    for (const k of chaves) {
+      const p = packs[k];
+      assert.ok(p && /^🏃 /.test(p.nome) && /^Corredor — /.test(p.dia), k);
+      assert.ok(p.exercicios.length >= 4, k);
+      for (const e of p.exercicios) {
+        assert.ok(ids.has(e.id), `${k}: ${e.id} existe no banco`);
+        assert.ok(e.sets >= 2 && e.sets <= 4 && e.reps && e.load && e.rest > 0, `${k}: ${e.id}`);
+      }
+      assert.strictEqual(new Set(p.exercicios.map(e => e.id)).size, p.exercicios.length, k + ': sem repetir exercício');
+    }
+    const html = vm.runInContext('renderPackOptions()', ctx);
+    assert.match(html, /<optgroup label="🏃 Para corredores"><option value="corredor_base_prevencao">🏃 Base: prevenção de lesão<\/option>/);
+    // em casa: só peso do corpo; pico: metade do volume da força máxima
+    const equip = id => vm.runInContext('EXERCISE_BANK.find(x => x.id === ' + JSON.stringify(id) + ').equipment', ctx);
+    assert.ok(packs.corredor_casa.exercicios.every(e => /^(Peso Corporal|Livre|Peso do Corpo)$/i.test(equip(e.id))), 'em casa sem equipamento');
+    assert.ok(packs.corredor_pico_potencia.exercicios[0].sets * 2 <= packs.corredor_forca_maxima.exercicios[0].sets, 'pico com metade das séries');
+    assert.ok(!packs.corredor_ativacao_prova.exercicios.some(e => /salto|jump/i.test(vm.runInContext('EXERCISE_BANK.find(x => x.id === ' + JSON.stringify(e.id) + ').name', ctx))), 'sem saltos na redução');
+  });
+
+  await teste('a corrida mais longa da semana conta como dia forte para a perna, mesmo sendo rodagem curta', () => {
+    const corridas = [{ day: 'Ter', chave: 'RODAGEM', type: 'Rodagem', distKm: 6 }, { day: 'Qui', chave: 'RODAGEM', type: 'Rodagem', distKm: 5 }, { day: 'Sáb', chave: 'RODAGEM', type: 'Rodagem', distKm: 9 }];
+    const [t] = L.agendarForca([{ nome: 'Pernas', pernas: true, exercicios: [] }], corridas);
+    assert.ok(!['Sex', 'Sáb'].includes(t.dia), 'nem na véspera nem no dia da corrida mais longa: ' + t.dia);
+  });
+
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
     const { plano } = L.gerar({ ...BASE, observacoes: ataque });
@@ -1229,7 +1263,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 350, 'cache subiu');
+    assert.ok(+v >= 351, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
