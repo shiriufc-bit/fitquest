@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v348</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v349</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2815,7 +2815,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v348</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v349</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -9746,7 +9746,13 @@ function RD_gerarRun(p){
   const MIN_SEMANAS={'5':6,'10':8,'21':12,'42':16};
   const NOME_DIST={'5':'5km','10':'10km','21':'meia maratona','42':'maratona'};
   let aviso=null;
-  let semanasDesejadas=12; // padrão quando não há data de prova informada
+  // Motor da planilha do Rennan (periodizacao.js): mesmos 12 planos, ajustados
+  // ao prazo de cada aluno. Sem ele carregado, usa os planos fixos de antes.
+  const PL=(typeof window!=='undefined'&&window.PERIOD&&typeof window.PERIOD.planilhaDaAnamnese==='function')?window.PERIOD:null;
+  const FAIXA_PL={'5':'5k','10':'10k','21':'21k','42':'42k'};
+  const NIVEL_PL={ini:'iniciante',int:'intermediario',ava:'avancado'};
+  // padrão quando não há data de prova informada: 12 semanas, ou as semanas da planilha
+  let semanasDesejadas=PL?PL.semanasDaPlanilha(FAIXA_PL[distKey],NIVEL_PL[nivelKey]||'intermediario'):12;
   if(p.dataProva){
     const hoje=new Date(); hoje.setHours(0,0,0,0);
     const prova=new Date(p.dataProva+'T00:00:00');
@@ -9766,12 +9772,6 @@ function RD_gerarRun(p){
       }
     }
   }
-  const semanasKey=DURACOES_DISPONIVEIS.reduce((a,b)=>Math.abs(b-semanasDesejadas)<Math.abs(a-semanasDesejadas)?b:a);
-
-  const chavePlano=`${nivelKey}${distKey}d${freqKey}w${semanasKey}`;
-  const planoReal=RD_PLANOS_CORRIDA[chavePlano];
-  if(!planoReal)return {semanas:{},aviso};
-
   // Pace de referência (equivalente ao "pace de teste 3.200m")
   // Se o aluno informou o ritmo confortável real, usa ele (muito mais preciso).
   // Senão, estima pelo nível de corrida.
@@ -9791,10 +9791,6 @@ function RD_gerarRun(p){
   // Com betabloqueador a FC não sobe como o esperado: mostra esforço percebido no lugar.
   const zHR=(lo,hi)=>(p.lesoes&&p.lesoes.betabloqueador)?'pelo esforço percebido':`${Math.round(fcRep+res*lo)}-${Math.round(fcRep+res*hi)}bpm`;
   const ZONA_HR={Z1:zHR(.50,.60),Z2:zHR(.60,.70),Z3:zHR(.70,.80),Z4:zHR(.80,.90),Z5:zHR(.90,1.0)};
-
-  const semanasOrdenadas=Object.keys(planoReal).map(Number).sort((a,b)=>a-b);
-  const totalSemanas=semanasOrdenadas.length;
-  const run={};
 
   // ── VARIAÇÃO ENTRE ALUNOS: em qual dia da semana cada sessão cai ──
   // O CONTEÚDO de cada semana (volume, intensidade, taper) é trabalho de
@@ -9818,43 +9814,74 @@ function RD_gerarRun(p){
   }
   const seedDias=(p&&p.seed?p.seed:0);
 
-  semanasOrdenadas.forEach((wn)=>{
-    const sessoesReaisOrig=planoReal[String(wn)];
-    const diasRotacionados=RD_rotacionaDiasSemana(sessoesReaisOrig.map(sr=>sr.dia),seedDias);
-    const sessoesReais=sessoesReaisOrig.map((sr,i)=>({...sr,dia:diasRotacionados[i]}));
-    const sessions=sessoesReais.map(sr=>{
-      const m=RD_montarSessao(sr.codigo,RD_DIA_ABREV[sr.dia]||sr.dia,testPace);
-      if(!m)return null;
-      // segmento "principal" = o de maior duração entre os que não são aquecimento/desaceleração
-      const principais=m.segmentos.filter(s=>!['Aquecimento','Desaceleração'].includes(s.label));
-      const dominante=principais.reduce((a,s)=>(!a||s.min>a.min)?s:a,null)||m.segmentos[0];
-      const zonaDom=dominante?.zona||'Z2';
-      return {
-        day:m.dia,
-        type:RD_TIPO_TITULO[m.tipo]||m.tipo,
-        texto:m.texto,
-        dist:m.distKm>0?m.distKm+' km':(m.durMin+' min'),
-        distKm:m.distKm,
-        pace:dominante?RD_fmtPace(testPace/RD_ZONA_PCT[zonaDom]):'—',
-        fc:zonaDom+' '+ZONA_HR[zonaDom],
-        dur:'~'+m.durMin+' min',
-        blocos:m.blocos,
-        segmentos:m.segmentos,
-        tip:RD_TIPO_DICA[m.tipo]||'Respeite o ritmo indicado — a evolução vem da constância.'
-      };
-    }).filter(Boolean);
-
+  // Uma sessão no formato da tela de corrida, a partir do código do catálogo.
+  function montarSessao(codigo,diaAbrev){
+    const m=RD_montarSessao(codigo,diaAbrev,testPace);
+    if(!m)return null;
+    // segmento "principal" = o de maior duração entre os que não são aquecimento/desaceleração
+    const principais=m.segmentos.filter(s=>!['Aquecimento','Desaceleração'].includes(s.label));
+    const dominante=principais.reduce((a,s)=>(!a||s.min>a.min)?s:a,null)||m.segmentos[0];
+    const zonaDom=dominante?.zona||'Z2';
+    return {
+      day:m.dia,
+      type:RD_TIPO_TITULO[m.tipo]||m.tipo,
+      texto:m.texto,
+      dist:m.distKm>0?m.distKm+' km':(m.durMin+' min'),
+      distKm:m.distKm,
+      pace:dominante?RD_fmtPace(testPace/RD_ZONA_PCT[zonaDom]):'—',
+      fc:zonaDom+' '+ZONA_HR[zonaDom],
+      dur:'~'+m.durMin+' min',
+      blocos:m.blocos,
+      segmentos:m.segmentos,
+      tip:RD_TIPO_DICA[m.tipo]||'Respeite o ritmo indicado — a evolução vem da constância.',
+      codigo
+    };
+  }
+  function fecharSemana(wn,sessions,ehUltima){
     // Volume total da semana (soma real de todas as sessões, em km)
     const volumeSemana=Math.round(sessions.reduce((a,s)=>a+s.distKm,0)*10)/10;
     const tiposDaSemana=[...new Set(sessions.map(s=>s.type))];
-
-    const ehUltima=wn===semanasOrdenadas[semanasOrdenadas.length-1];
     const sessaoDestaque=sessions.reduce((a,s)=>(!a||s.distKm>a.distKm)?s:a,null);
     const metaTxt=ehUltima
       ?`🏁 Semana da PROVA — ${sessaoDestaque?sessaoDestaque.dist:distKey+'km'}! O grande dia chegou`
       :`${volumeSemana}km na semana · ${tiposDaSemana.join(' + ')}`;
-
     run['Semana '+wn]={meta:metaTxt,sessions,volumeSemana};
+  }
+  const run={};
+
+  if(PL){
+    // Planilha: as corridas por semana são as da planilha (a metodologia manda,
+    // não os dias que o aluno disse ter). Com mais semanas que a planilha, o
+    // plano dela fica no fim e o plano da distância menor vem antes (a prova
+    // dele vira teste); com menos, o começo é cortado.
+    const DIA_CHEIO={};
+    Object.keys(RD_DIA_ABREV).forEach(k=>{DIA_CHEIO[RD_DIA_ABREV[k]]=k;});
+    const semanasPl=PL.planilhaDaAnamnese({faixa:FAIXA_PL[distKey],nivel:NIVEL_PL[nivelKey]||'intermediario',semanas:semanasDesejadas,posicao:'fim'});
+    if(!semanasPl.length)return {semanas:{},aviso};
+    semanasPl.forEach((sem,i)=>{
+      const rot=RD_rotacionaDiasSemana(sem.treinos.map(t=>DIA_CHEIO[t[0]]||t[0]),seedDias);
+      const sessions=sem.treinos.map(([,codigo,marca],k)=>{
+        const s=montarSessao(codigo,RD_DIA_ABREV[rot[k]]||rot[k]);
+        return s&&marca==='teste'?PL.testeDaPlanilha(s):s;
+      }).filter(Boolean);
+      fecharSemana(i+1,sessions,i===semanasPl.length-1);
+    });
+    return {semanas:run,aviso,ajusteSaude:ajusteSaudeRun,planilha:true};
+  }
+
+  // Sem o motor da planilha: planos fixos por frequência e duração (como antes).
+  const semanasKey=DURACOES_DISPONIVEIS.reduce((a,b)=>Math.abs(b-semanasDesejadas)<Math.abs(a-semanasDesejadas)?b:a);
+
+  const chavePlano=`${nivelKey}${distKey}d${freqKey}w${semanasKey}`;
+  const planoReal=RD_PLANOS_CORRIDA[chavePlano];
+  if(!planoReal)return {semanas:{},aviso};
+
+  const semanasOrdenadas=Object.keys(planoReal).map(Number).sort((a,b)=>a-b);
+  semanasOrdenadas.forEach((wn)=>{
+    const sessoesReaisOrig=planoReal[String(wn)];
+    const diasRotacionados=RD_rotacionaDiasSemana(sessoesReaisOrig.map(sr=>sr.dia),seedDias);
+    const sessions=sessoesReaisOrig.map((sr,i)=>montarSessao(sr.codigo,RD_DIA_ABREV[diasRotacionados[i]]||diasRotacionados[i])).filter(Boolean);
+    fecharSemana(wn,sessions,wn===semanasOrdenadas[semanasOrdenadas.length-1]);
   });
 
   return {semanas:run,aviso,ajusteSaude:ajusteSaudeRun};

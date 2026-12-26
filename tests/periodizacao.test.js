@@ -1030,6 +1030,50 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
   });
 
   // ── segurança das telas ─────────────────────────────────────────
+  // ── plano de corrida da anamnese do aluno ───────────────────────
+  await teste('anamnese: o plano do aluno sai da planilha, com as semanas até a prova e os dias da planilha', () => {
+    const emDias = d => { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() + d); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+    const an = { tempo: 'Intermediário (6 meses - 2 anos)', dias: '3x', dur: '60-90 min', local: 'Academia completa', obj: ['Correr'],
+      nasc: '1994-05-10', peso: '70', altura: '170', lesoes: ['Nenhuma dor ou lesão'], saude: ['Nenhuma das anteriores'],
+      mc: ['Meia maratona (21km)'], nivelCorrida: 'Intermediário (6 meses a 2 anos)', diasCorrida: '2x', dataProva: emDias(26 * 7 + 3) };
+    const gerar = extra => ctx.RD_gerarRun(ctx.RD_perfil({ ...an, ...extra }, 'aluno-planilha@x.com'));
+    const r = gerar();
+    assert.strictEqual(r.planilha, true);
+    const sem = Object.keys(r.semanas);
+    assert.strictEqual(sem.length, 26, '26 semanas até a prova');
+    assert.strictEqual(r.semanas['Semana 1'].sessions.length, L.PLANILHA_CORRIDA.int5[0].length, 'dias da planilha, não os 2 que o aluno disse');
+    igual(r.semanas['Semana 1'].sessions.map(x => x.codigo), L.PLANILHA_CORRIDA.int5[0].map(t => t[1]), 'semana 1: começo do 5 km');
+    assert.ok(r.semanas['Semana 14'].sessions.some(x => x.chave === 'TESTE' && /Teste de 10 km/.test(x.type)), 'teste de 10 km na semana 14');
+    igual(r.semanas['Semana 26'].sessions.map(x => x.codigo), L.PLANILHA_CORRIDA.int21[11].map(t => t[1]), 'última semana: a da prova da planilha');
+    assert.match(r.semanas['Semana 26'].meta, /Semana da PROVA/);
+    for (const w of sem) for (const x of r.semanas[w].sessions) {
+      assert.match(x.pace, /^\d+:\d{2}\/km$/);
+      assert.match(x.fc, /^Z\d /, 'zona e FC do aluno');
+      assert.ok(x.segmentos.length && x.blocos.length);
+    }
+    for (const w of sem) assert.ok(['Sáb', 'Dom'].includes(r.semanas[w].sessions.slice(-1)[0].day), 'a semana termina no fim de semana');
+    // Sem data: as semanas da planilha. Prazo curto: o mínimo, com aviso.
+    assert.strictEqual(Object.keys(gerar({ dataProva: '' }).semanas).length, 12);
+    const curto = gerar({ dataProva: emDias(8 * 7) });
+    assert.strictEqual(Object.keys(curto.semanas).length, 12);
+    assert.strictEqual(curto.aviso.tipo, 'prazo_curto');
+    // Avançado na maratona: 6 corridas, como na planilha.
+    const ava = gerar({ mc: ['Maratona (42km)'], nivelCorrida: 'Avançado (mais de 2 anos)', dataProva: '' });
+    assert.strictEqual(Object.keys(ava.semanas).length, 16);
+    assert.strictEqual(ava.semanas['Semana 1'].sessions.length, 6);
+    // Lesão no joelho ainda baixa um nível.
+    const joelho = gerar({ lesoes: ['Joelho'], dataProva: '' });
+    igual(joelho.semanas['Semana 1'].sessions.map(x => x.codigo), L.PLANILHA_CORRIDA.ini21[0].map(t => t[1]), 'lesão: planilha do iniciante');
+    // Sem o periodizacao.js carregado: planos fixos de antes, com os dias do aluno.
+    const guardado = P.planilhaDaAnamnese;
+    try {
+      P.planilhaDaAnamnese = undefined;
+      const antigo = gerar({ dataProva: '' });
+      assert.ok(!antigo.planilha);
+      assert.strictEqual(antigo.semanas['Semana 1'].sessions.length, 2);
+    } finally { P.planilhaDaAnamnese = guardado; }
+  });
+
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
     const { plano } = L.gerar({ ...BASE, observacoes: ataque });
@@ -1058,7 +1102,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 348, 'cache subiu');
+    assert.ok(+v >= 349, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
