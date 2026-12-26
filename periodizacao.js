@@ -45,7 +45,7 @@ const PERIOD_CONFIG = {
 (function(){
   'use strict';
   const P = window.PERIOD = {};
-  const VERSAO_LOGICA = 2;
+  const VERSAO_LOGICA = 3;
   const DIA = 86400000;
 
   const esc = s => (typeof escHtml === 'function') ? escHtml(s == null ? '' : String(s))
@@ -238,7 +238,23 @@ const PERIOD_CONFIG = {
   const NOTA_DELOAD = 'Deload: volume reduzido nesta semana. Ponto de reavaliação.';
 
   // ── volume real: progressão do longão a partir do que o aluno corre hoje ──
-  const PICO_LONGAO_KM = { '5k': 10, '10k': 14, '21k': 19, '42k': 31 };
+  // O planejador decide o que o objetivo pede: quantas corridas por semana,
+  // os treinos fortes e até onde o longão vai. O que o aluno faz hoje é só o
+  // ponto de partida, nunca o limite: é o aluno que se adapta ao plano.
+
+  // Longão no pico, pela distância da prova (km), interpolado entre
+  // 5 km -> 10, 10 km -> 14, 21,1 km -> 20 e 42,2 km -> 32.
+  const PICO_LONGAO = [[5, 10], [10, 14], [21.0975, 20], [42.195, 32]];
+  function picoLongaoKm(distKm){
+    const d = Number(distKm) || 10;
+    if(d <= PICO_LONGAO[0][0]) return Math.max(6, um(PICO_LONGAO[0][1] * d / PICO_LONGAO[0][0]));
+    for(let i = 1; i < PICO_LONGAO.length; i++){
+      const [x0, y0] = PICO_LONGAO[i - 1], [x1, y1] = PICO_LONGAO[i];
+      if(d <= x1) return um(y0 + (y1 - y0) * (d - x0) / (x1 - x0));
+    }
+    return 32;
+  }
+  // Crescimento máximo do longão por semana, por nível.
   const CRESCIMENTO = { iniciante: 0.05, intermediario: 0.06, avancado: 0.08 };
   const FATORES_TAPER = { 1: [0.5], 2: [0.6, 0.35], 3: [0.6, 0.45, 0.3] };
   const FATOR_DELOAD = 0.7;
@@ -248,23 +264,37 @@ const PERIOD_CONFIG = {
     dificil:    { nome: 'Difícil', emoji: '😣' },
     dor:        { nome: 'Dor', emoji: '🤕' }
   };
-  const CORRIDAS_IDEAIS = { base: 3, desen: 4, pico: 5, taper: 3 };
+  // Corridas por semana que o planejador prescreve, por nível e fase.
+  const CORRIDAS = {
+    iniciante:     { base: 3, desen: 3, pico: 4, taper: 3 },
+    intermediario: { base: 3, desen: 4, pico: 4, taper: 3 },
+    avancado:      { base: 4, desen: 5, pico: 5, taper: 4 }
+  };
   const um = x => Math.round(x * 10) / 10;
 
+  function distanciaKmDe(cfg){
+    const d = Number(cfg.distanciaKm);
+    if(d > 0) return d;
+    return ((DISTANCIAS[cfg.distancia] || {}).metros || 10000) / 1000;
+  }
   function longaoInicial(cfg){
-    const pico = PICO_LONGAO_KM[cfg.distancia] || 14;
+    const pico = picoLongaoKm(distanciaKmDe(cfg));
     const atual = Number(cfg.longaoAtualKm);
     return { pico, inicio: atual > 0 ? atual : Math.max(3, Math.round(pico * 0.35)), estimado: !(atual > 0) };
   }
   // Uma linha por semana: longão da semana e o "pico interno" (o que o aluno
-  // já aguenta). O deload e o taper só reduzem o longão mostrado; o pico
-  // interno continua, senão corte e crescimento se anulam.
+  // já aguenta). O longão cresce num ritmo que chega ao pico no início da fase
+  // específica (nunca mais rápido que o teto do nível) e fica no pico nessa
+  // fase. O deload e o taper só reduzem o longão mostrado.
   // Check-in da semana anterior: tranquila acelera 15%, difícil corta o
   // crescimento pela metade, dor reduz o pico em 15%. Ajuste manual fixa o
   // longão daquela semana e o resto segue a partir dele.
   function progressaoLongao(semanas, cfg){
     const { pico, inicio } = longaoInicial(cfg);
-    const taxa = CRESCIMENTO[cfg.nivel] || 0.06;
+    const teto = CRESCIMENTO[cfg.nivel] || 0.06;
+    const inicioPico = (semanas.find(s => s.fase === 'pico') || semanas[semanas.length - 1]).n;
+    const passos = Math.max(1, inicioPico - 1);
+    const taxa = inicio >= pico ? 0 : Math.min(teto, Math.pow(pico / inicio, 1 / passos) - 1);
     const checkins = cfg.checkins || {}, ajustes = cfg.ajustes || {};
     const nTaper = semanas.filter(x => x.taper).length;
     const fatores = FATORES_TAPER[nTaper] || FATORES_TAPER[1];
@@ -272,11 +302,11 @@ const PERIOD_CONFIG = {
     return semanas.map((sem, i) => {
       const ck = checkins[sem.n - 1];
       let t = taxa;
-      if(ck === 'dificil') t = Math.max(0.02, taxa * 0.5);
-      else if(ck === 'tranquila') t = taxa * 1.15;
+      if(ck === 'dificil') t = Math.max(0.01, taxa * 0.5);
+      else if(ck === 'tranquila') t = Math.min(teto * 1.15, taxa * 1.15);
       const manual = Number(ajustes[sem.n]) > 0 ? Number(ajustes[sem.n]) : null;
       if(manual != null) atual = manual;
-      else if(i > 0) atual = Math.min(pico, atual * (1 + t));
+      else if(i > 0) atual = Math.min(pico, Math.max(atual, atual * (1 + t)));
       if(ck === 'dor' && manual == null) atual = atual * 0.85;
       let km;
       if(sem.taper){ km = atual * fatores[Math.min(iTaper, fatores.length - 1)]; iTaper++; }
@@ -285,24 +315,29 @@ const PERIOD_CONFIG = {
       return { longaoKm: um(km), picoInternoKm: um(atual), ajustado: manual != null };
     });
   }
-  function corridasNaSemana(fase, dias){
-    return Math.max(2, Math.min(CORRIDAS_IDEAIS[fase] || 3, Number(dias) || 3));
-  }
-  function volumeSemanal(longaoKm, corridas){
-    const fracao = corridas <= 3 ? 0.42 : (corridas === 4 ? 0.35 : 0.30);
-    return um(longaoKm / fracao);
+  // Corridas na semana: a frequência da metodologia para o nível e a fase,
+  // desde a semana 1. A rotina atual do aluno não muda o plano; ajustes ficam
+  // com o personal.
+  // Corridas que a semana leva de fato: o que a metodologia pede, a não ser que
+  // o teto de volume tenha obrigado a tirar uma rodagem (ver gerar).
+  function nCorridas(sem){ return sem.corridasEfetivas || sem.corridas || 3; }
+  function corridasNaSemana(fase, nivel){
+    return (CORRIDAS[nivel] || CORRIDAS.intermediario)[fase] || 3;
   }
 
   // ── sessões da semana no formato da tela de corrida do aluno (aiPlan.run) ──
-  const DIAS_POR_FREQ = {
-    2: ['Qua', 'Dom'], 3: ['Ter', 'Qui', 'Dom'], 4: ['Seg', 'Qua', 'Sex', 'Dom'],
-    5: ['Seg', 'Ter', 'Qui', 'Sex', 'Dom']
+  // Papéis por número de corridas: Q = treino forte, R = rodagem leve, L = longão.
+  const AGENDA_CORRIDA = {
+    3: [['Ter', 'Q1'], ['Qui', 'R'], ['Dom', 'L']],
+    4: [['Seg', 'R'], ['Ter', 'Q1'], ['Qui', 'Q2'], ['Dom', 'L']],
+    5: [['Ter', 'Q1'], ['Qua', 'R'], ['Qui', 'Q2'], ['Sex', 'R'], ['Dom', 'L']]
   };
-  const ZONA_CODIGO = { facil: 'Z2', maratona: 'Z3', limiar: 'Z4', intervalado: 'Z5', tiros: 'Z5' };
-  const TITULO = { RODAGEM: 'Rodagem', INTERVALADO: 'Intervalado (Tiros)', LONGO: 'Longão', RITMO: 'Ritmo de Prova', LIMIAR: 'Limiar', PROVA: '🏁 Prova' };
+  const ZONA_CODIGO = { facil: 'Z2', maratona: 'Z3', limiar: 'Z4', intervalado: 'Z5', tiros: 'Z5', prova: 'Z4' };
+  const TITULO = { RODAGEM: 'Rodagem', INTERVALADO: 'Intervalado (Tiros)', TIROS: 'Tiros curtos', LONGO: 'Longão', RITMO: 'Ritmo de Prova', LIMIAR: 'Limiar', PROVA: '🏁 Prova' };
   const DICA = {
     RODAGEM: 'Ritmo constante, controlado. Se não consegue manter a conversa, está rápido demais.',
     INTERVALADO: 'Recuperação sempre em trote leve, nunca parado: mantém o corpo ativo entre os tiros.',
+    TIROS: 'Tiros rápidos e soltos, com a recuperação completa em trote: velocidade com boa técnica.',
     LIMIAR: 'Forte, mas controlado: dá para falar frases curtas, não para conversar.',
     LONGO: 'O treino mais importante da semana para a resistência. Ritmo confortável do início ao fim.',
     RITMO: 'Este é o ritmo que você vai sustentar no dia da prova: grave essa sensação.',
@@ -310,48 +345,98 @@ const PERIOD_CONFIG = {
   };
   function titulo(tipo){ return (typeof RD_TIPO_TITULO !== 'undefined' && RD_TIPO_TITULO[tipo]) || TITULO[tipo] || tipo; }
   function dica(tipo){ return (typeof RD_TIPO_DICA !== 'undefined' && RD_TIPO_DICA[tipo]) || DICA[tipo] || DICA.RODAGEM; }
+  function nomeDistancia(km){ return String(um(km)).replace('.', ',') + ' km'; }
+  // Nome da prova: "21 km" para as distâncias padrão, o número exato para as outras.
+  function nomeDaProva(plano){
+    const d = DISTANCIAS[plano.distancia];
+    const km = Number(plano.distanciaKm);
+    if(d && (!(km > 0) || Math.abs(km - d.metros / 1000) < 0.05)) return d.nome;
+    return km > 0 ? nomeDistancia(km) : '';
+  }
+
+  // Treinos fortes da semana, em ordem (Q1, Q2), pela fase e pela distância.
+  function treinosFortes(sem, plano, ultima){
+    if(ultima || sem.deload || sem.fase === 'base') return [];
+    const curta = plano.distanciaKm <= 12;
+    if(sem.taper) return ['RITMO'];
+    if(sem.fase === 'desen') return nCorridas(sem) >= 4 ? ['LIMIAR', 'INTERVALADO'] : [sem.n % 2 ? 'LIMIAR' : 'INTERVALADO'];
+    // pico (específico)
+    if(curta) return nCorridas(sem) >= 4 ? ['INTERVALADO', 'TIROS'] : ['INTERVALADO'];
+    return nCorridas(sem) >= 4 ? ['RITMO', 'LIMIAR'] : ['RITMO'];
+  }
 
   function sessoesDaSemana(sem, plano, ultima){
     const zonas = {};
     ((plano.ritmos && plano.ritmos.zonas) || []).forEach(z => { zonas[z.id] = z.segPorKm; });
-    const curta = plano.distancia === '5k' || plano.distancia === '10k';
-    const dias = DIAS_POR_FREQ[sem.corridas] || DIAS_POR_FREQ[3];
-    let qTipo = 'RODAGEM', qZona = 'facil';
-    if(sem.fase === 'desen'){ qTipo = 'LIMIAR'; qZona = 'limiar'; }
-    if(sem.fase === 'pico'){ qTipo = curta ? 'INTERVALADO' : 'RITMO'; qZona = curta ? 'intervalado' : 'maratona'; }
-    const qKm = dias.length >= 3 && !sem.deload && sem.fase !== 'base' && !ultima ? um(sem.volumeKm * 0.22) : 0;
-    const restantes = Math.max(1, dias.length - 1 - (qKm > 0 ? 1 : 0));
-    // Na semana da prova, as outras corridas são curtas e leves.
-    const leveKm = ultima ? Math.max(3, um(sem.longaoKm * 0.4))
-      : Math.max(2, um((sem.volumeKm - sem.longaoKm - qKm) / restantes));
-    const metrosProva = (DISTANCIAS[plano.distancia] || {}).metros;
+    const facil = zonas.facil || 400;
+    const distKm = plano.distanciaKm || ((DISTANCIAS[plano.distancia] || {}).metros || 10000) / 1000;
     const vd = plano.ritmos && plano.ritmos.vdot;
-    return dias.map((dia, i) => {
-      const longo = i === dias.length - 1;
-      const qualidade = !longo && i === 1 && qKm > 0;
-      let tipo = 'RODAGEM', zona = 'facil', km = leveKm, texto = 'Rodagem leve, em ritmo de conversa';
-      if(longo){
-        tipo = ultima ? 'PROVA' : 'LONGO'; km = sem.longaoKm;
-        texto = ultima ? `Dia da prova: ${(DISTANCIAS[plano.distancia] || {}).nome || ''}`
-          : (sem.taper ? `Longão reduzido de ${km} km, para chegar descansado à prova` : `Longão de ${km} km em ritmo confortável`);
-        if(ultima) km = Math.round((DISTANCIAS[plano.distancia] || { metros: km * 1000 }).metros / 100) / 10;
-      } else if(qualidade){
-        tipo = qTipo; zona = qZona; km = qKm;
-        texto = tipo === 'LIMIAR' ? `${km} km em ritmo de limiar, contínuo ou em blocos`
-          : (tipo === 'RITMO' ? `${km} km em ritmo de prova` : `${km} km em tiros no ritmo de intervalado, com trote entre eles`);
-      }
-      let seg = zonas[zona] || zonas.facil || 400;
-      if(longo && ultima && metrosProva && vd){
-        const t = previsaoProva(vd, metrosProva);
-        if(t > 0) seg = t * 60000 / metrosProva;
-      }
-      const min = Math.max(10, Math.round(km * seg / 60));
+    const tProva = vd ? previsaoProva(vd, distKm * 1000) : NaN;
+    const ritmoProva = tProva > 0 ? tProva * 60 / distKm : (zonas.limiar || facil);
+    const agenda = AGENDA_CORRIDA[Math.max(3, Math.min(5, nCorridas(sem)))];
+    const fortes = treinosFortes(sem, plano, ultima);
+    const L = sem.longaoKm;
+    const fatorR = sem.taper ? 0.5 : (sem.fase === 'base' ? 0.55 : 0.6);
+    // Rodagem e treino forte sempre menores que o longão.
+    // escala < 1 quando a semana subiria mais de 15% sobre a anterior (ver gerar).
+    const escala = sem.escala > 0 ? sem.escala : 1;
+    const rodagemKm = ultima ? Math.max(3, Math.min(5, um(L * 0.4))) : Math.max(3, Math.min(um(L * 0.85), um(L * fatorR * escala)));
+    const totalForteKm = Math.max(5, Math.min(um(L * 0.85), um(L * (sem.taper ? 0.5 : 0.6) * escala)));
+    let acelerar = !ultima && (sem.fase === 'base' || sem.deload); // acelerações curtas numa rodagem
+    const sessao = (dia, tipo, zona, km, texto, seg, segmentos) => {
+      const min = segmentos ? segmentos.reduce((a, x) => a + x.min, 0) : Math.max(10, Math.round(km * seg / 60));
       return {
-        day: dia, type: titulo(tipo), texto, dist: km + ' km', distKm: km,
+        day: dia, type: titulo(tipo), texto, dist: String(km) + ' km', distKm: km,
         pace: formatarRitmo(seg) + '/km', fc: ZONA_CODIGO[zona] || 'Z2', dur: '~' + min + ' min',
-        segmentos: [{ label: 'Parte principal', min, zona: ZONA_CODIGO[zona] || 'Z2', ref: texto }],
+        segmentos: segmentos || [{ label: 'Parte principal', min, zona: ZONA_CODIGO[zona] || 'Z2', ref: texto }],
         tip: dica(tipo)
       };
+    };
+    // Treino forte: 2 km de aquecimento + parte principal + 1 km de volta à calma.
+    const forte = (dia, tipo) => {
+      const principalKm = um(Math.max(2, totalForteKm - 3));
+      const aq = { label: 'Aquecimento', min: Math.round(2 * facil / 60), zona: 'Z1', ref: '2 km de trote leve' };
+      const des = { label: 'Desaceleração', min: Math.round(facil / 60), zona: 'Z1', ref: '1 km de trote leve' };
+      let zona, seg, ref, texto, km = totalForteKm, recKm = 0;
+      if(tipo === 'LIMIAR'){
+        const blocos = Math.max(2, Math.round(principalKm / 2));
+        const kmBloco = um(principalKm / blocos);
+        zona = 'limiar'; seg = zonas.limiar || facil;
+        ref = `${blocos} x ${nomeDistancia(kmBloco)} em ritmo de limiar, 2 min de trote entre os blocos`;
+      } else if(tipo === 'INTERVALADO'){
+        let reps = Math.max(3, Math.min(8, Math.round(principalKm / 1.2)));
+        while(reps > 2 && 3 + reps * 1.2 >= L * 0.95) reps--; // nunca maior que o longão
+        zona = 'intervalado'; seg = zonas.intervalado || facil;
+        ref = `${reps} x 800 m em ritmo de intervalado, 400 m de trote entre eles`;
+        km = um(3 + reps * 1.2); recKm = reps * 0.4;
+      } else if(tipo === 'TIROS'){
+        let reps = Math.max(4, Math.min(12, Math.round(principalKm / 0.8)));
+        while(reps > 3 && 3 + reps * 0.8 >= L * 0.95) reps--;
+        zona = 'tiros'; seg = zonas.tiros || facil;
+        ref = `${reps} x 400 m em ritmo de tiros, 400 m de trote entre eles`;
+        km = um(3 + reps * 0.8); recKm = reps * 0.4;
+      } else { // RITMO
+        zona = 'prova'; seg = ritmoProva;
+        ref = `${nomeDistancia(principalKm)} contínuos no ritmo de prova`;
+      }
+      texto = `2 km de aquecimento, ${ref}, 1 km de volta à calma`;
+      const minPrincipal = Math.round(((km - 3 - recKm) * seg + recKm * facil) / 60);
+      return sessao(dia, tipo, zona, km, texto, seg, [aq, { label: 'Parte principal', min: Math.max(5, minPrincipal), zona: ZONA_CODIGO[zona], ref }, des]);
+    };
+    return agenda.map(([dia, papel]) => {
+      if(papel === 'L'){
+        if(ultima){
+          const km = um(distKm);
+          return sessao(dia, 'PROVA', 'prova', km, `Dia da prova: ${nomeDaProva(plano)}`, ritmoProva);
+        }
+        const texto = sem.taper ? `Longão reduzido de ${nomeDistancia(L)}, para chegar descansado à prova` : `Longão de ${nomeDistancia(L)} em ritmo confortável`;
+        return sessao(dia, 'LONGO', 'facil', L, texto, facil);
+      }
+      if(papel === 'Q1' && fortes[0]) return forte(dia, fortes[0]);
+      if(papel === 'Q2' && fortes[1]) return forte(dia, fortes[1]);
+      let texto = ultima ? 'Rodagem curta e leve, para soltar as pernas' : 'Rodagem leve, em ritmo de conversa';
+      if(acelerar){ texto += ', com 6 acelerações de 20 s no final'; acelerar = false; }
+      return sessao(dia, 'RODAGEM', 'facil', rodagemKm, texto, facil);
     });
   }
   // ── musculação de verdade: um bloco por fase, pelo motor do app ──
@@ -383,8 +468,53 @@ const PERIOD_CONFIG = {
     return fase === 'base' ? 'saude' : 'forca';
   }
   function motorDisponivel(){ return typeof RD_gerarGym === 'function' && typeof RD_perfil === 'function'; }
-  function nomeExercicio(id){
-    try{ const e = typeof getExById === 'function' ? getExById(id) : null; return (e && e.name) || String(id); }catch(e){ return String(id); }
+  function exercicioDoBanco(id){
+    try{ return (typeof getExById === 'function' ? getExById(id) : null) || null; }catch(e){ return null; }
+  }
+  function nomeExercicio(id){ const e = exercicioDoBanco(id); return (e && e.name) || String(id); }
+
+  // Correções do planejador sobre o que o motor de musculação devolve:
+  // • mobilidade e alongamento são feitos por tempo, nunca 5x5 nem carga;
+  // • prancha e exercícios de segurar são por tempo (a dinâmica, por repetições);
+  // • no treino de pernas sai o que é de ombro (o grupo "Posterior" do motor
+  //   também pega "Ombro Posterior").
+  const MOBILIDADE_RE = /alongamento|mobilidade|postura d|balasana|cachorro olhando|libera[çc][ãa]o|disloca[çc][ãa]o|rota[çc][ãa]o externa com el[áa]stico/i;
+  const SEGURAR_RE = /prancha|plank|bird dog|pallof|dead bug|hollow|farmer|isometri/i;
+  const DINAMICA_RE = /din[âa]mica|up-down|toque no ombro|escalador|mountain/i;
+  const porTempo = r => /\d\s*s\b|min|seg/i.test(String(r || ''));
+  function tipoExercicio(ex){
+    const banco = exercicioDoBanco(ex.id);
+    const nome = (banco && banco.name) || '';
+    const musculo = (banco && banco.muscle) || '';
+    if(MOBILIDADE_RE.test(nome) || /mobilidade|alongamento/i.test(musculo)) return 'mobilidade';
+    if(SEGURAR_RE.test(nome)) return DINAMICA_RE.test(nome) ? 'core' : 'segurar';
+    return 'forca';
+  }
+  function foraDoGrupo(ex){
+    const banco = exercicioDoBanco(ex.id);
+    return /^ombro|deltoide/i.test((banco && banco.muscle) || '') || /deltoide/i.test((banco && banco.name) || '');
+  }
+  function corrigirExercicio(ex, leve){
+    // Aquecimento do motor (sem carga, por tempo): fica como veio.
+    if(/^sem carga/i.test(String(ex.load || ''))) return { ...ex, tipo: 'aquecimento' };
+    const tipo = tipoExercicio(ex);
+    const out = { ...ex, tipo };
+    if(tipo === 'mobilidade'){
+      out.sets = Math.max(1, Math.min(2, out.sets || 1));
+      if(!porTempo(out.reps)) out.reps = '30-45s';
+      out.load = 'Sem carga'; out.rest = Math.min(out.rest || 20, 30);
+    } else if(tipo === 'segurar'){
+      out.sets = Math.max(2, Math.min(3, out.sets || 2));
+      if(!porTempo(out.reps)) out.reps = '30-40s';
+      if(!/farmer/i.test(nomeExercicio(ex.id))) out.load = 'Peso corporal';
+      out.rest = Math.min(out.rest || 45, 60);
+    } else if(tipo === 'core'){
+      out.sets = Math.max(2, Math.min(3, out.sets || 2));
+      if(porTempo(out.reps) || /^\d+$/.test(String(out.reps)) && Number(out.reps) < 8) out.reps = '8-12';
+      out.load = 'Peso corporal'; out.rest = Math.min(out.rest || 45, 60);
+    }
+    if(leve && tipo !== 'forca') out.sets = Math.min(out.sets, 2);
+    return out;
   }
 
   // Perfil do motor a partir da anamnese do aluno (lesões, local, risco),
@@ -415,17 +545,24 @@ const PERIOD_CONFIG = {
     const manutencao = plano.tipo === 'corrida' && sem.fase === 'pico';
     let leveP = null;
     if(leve && typeof RD_prescricao === 'function'){ try{ leveP = RD_prescricao({ objetivo }, 1, true); }catch(e){} }
-    return Object.keys(bloco.days).map(nome => ({
-      nome,
-      pernas: PERNAS_RE.test(nome),
-      fase: leve ? ((leveP && leveP.fase) || 'Semana leve') : bloco.fase + (manutencao ? ' · manutenção, volume baixo' : ''),
-      exercicios: (bloco.days[nome] || []).map(ex => {
-        let sets = Number(ex.sets) || 0, reps = ex.reps, load = ex.load, rest = ex.rest;
-        if(leve){ sets = Math.min(sets, (leveP && leveP.sets) || 2); if(leveP){ reps = leveP.reps; load = leveP.carga; rest = leveP.rest; } }
-        else if(manutencao) sets = Math.max(2, sets - 2);
-        return { id: ex.id, nome: nomeExercicio(ex.id), sets, reps, load, rest, obs: ex.obs || '' };
-      })
-    }));
+    return Object.keys(bloco.days).map(nome => {
+      const pernas = PERNAS_RE.test(nome);
+      const lista = (bloco.days[nome] || []).filter(ex => !(pernas && /lower|legs|pernas|posterior/i.test(nome) && foraDoGrupo(ex)));
+      return {
+        nome,
+        pernas,
+        fase: leve ? ((leveP && leveP.fase) || 'Semana leve') : bloco.fase + (manutencao ? ' · manutenção, volume baixo' : ''),
+        exercicios: lista.map(ex => {
+          const base = corrigirExercicio({ id: ex.id, sets: Number(ex.sets) || 0, reps: ex.reps, load: ex.load, rest: ex.rest }, leve);
+          let { sets, reps, load, rest } = base;
+          if(base.tipo === 'forca'){
+            if(leve){ sets = Math.min(sets, (leveP && leveP.sets) || 2); if(leveP){ reps = leveP.reps; load = leveP.carga; rest = leveP.rest; } }
+            else if(manutencao) sets = Math.max(2, sets - 2);
+          }
+          return { id: ex.id, nome: nomeExercicio(ex.id), sets, reps, load, rest, tipo: base.tipo, obs: ex.obs || '' };
+        })
+      };
+    });
   }
 
   // Encaixa os treinos de força na semana de corrida. Treino com perna nunca
@@ -499,7 +636,7 @@ const PERIOD_CONFIG = {
       const sessions = sessoesDaSemana(sem, plano, ultima);
       const volumeSemana = um(sessions.reduce((a, x) => a + x.distKm, 0));
       run['Semana ' + sem.n] = {
-        meta: ultima ? `🏁 Semana da prova: ${(DISTANCIAS[plano.distancia] || {}).nome || ''}! Confie no processo`
+        meta: ultima ? `🏁 Semana da prova: ${nomeDaProva(plano)}! Confie no processo`
           : `${volumeSemana}km na semana · ${sem.faseNome}${sem.deload ? ' · semana mais leve' : ''}`,
         sessions, volumeSemana
       };
@@ -512,6 +649,7 @@ const PERIOD_CONFIG = {
     const erros = [];
     if(!cfg || (cfg.tipo !== 'corrida' && cfg.tipo !== 'musculacao')) erros.push('Escolha o objetivo: corrida ou musculação.');
     if(cfg && cfg.tipo === 'corrida' && !DISTANCIAS[cfg.distancia]) erros.push('Escolha a distância da prova.');
+    if(cfg && cfg.tipo === 'corrida' && cfg.distanciaKm != null && !(cfg.distanciaKm >= 3 && cfg.distanciaKm <= 50)) erros.push('A distância da prova precisa estar entre 3 e 50 km.');
     if(cfg && cfg.tipo === 'musculacao' && !FOCOS[cfg.foco]) erros.push('Escolha o foco da musculação.');
     if(!cfg || !NIVEIS[cfg.nivel]) erros.push('Escolha o nível do aluno.');
     const ini = cfg && lerData(cfg.inicio), fim = cfg && lerData(cfg.fim);
@@ -533,7 +671,6 @@ const PERIOD_CONFIG = {
     if(cfg && cfg.tipo === 'corrida'){
       const l = cfg.longaoAtualKm;
       if(l != null && !(l > 0 && l <= 60)) erros.push('O longão atual precisa estar entre 0,1 e 60 km.');
-      if(!(cfg.diasCorrida >= 2 && cfg.diasCorrida <= 7)) erros.push('Os dias para correr precisam estar entre 2 e 7.');
     }
     if(cfg && cfg.tipo === 'musculacao' && !(cfg.diasForca >= 1 && cfg.diasForca <= 6)) erros.push('Os dias de musculação precisam estar entre 1 e 6.');
     if(cfg && cfg.observacoes && String(cfg.observacoes).length > 2000) erros.push('As observações podem ter até 2000 caracteres.');
@@ -548,7 +685,7 @@ const PERIOD_CONFIG = {
       ? { distancia: String(cfg.referencia.distancia), tempo: String(cfg.referencia.tempo).trim() } : null;
     return {
       tipo: corrida ? 'corrida' : (cfg.tipo === 'musculacao' ? 'musculacao' : ''),
-      distancia: corrida ? String(cfg.distancia || '') : null,
+      distancia: corrida ? (DISTANCIAS[cfg.distancia] ? String(cfg.distancia) : faixaDaDistancia(numeroOuNulo(cfg.distanciaKm))) : null,
       associarForca: corrida ? !!cfg.associarForca : false,
       foco: corrida ? null : String(cfg.foco || ''),
       nivel: String(cfg.nivel || ''),
@@ -556,12 +693,29 @@ const PERIOD_CONFIG = {
       fim: String(cfg.fim || ''),
       referencia: corrida ? ref : null,
       longaoAtualKm: corrida ? numeroOuNulo(cfg.longaoAtualKm) : null,
-      diasCorrida: corrida ? (parseInt(cfg.diasCorrida, 10) || 4) : null,
+      distanciaKm: corrida ? distanciaNormalizada(cfg) : null,
       diasForca: corrida ? null : (parseInt(cfg.diasForca, 10) || 3),
       checkins: corrida ? limparMapa(cfg.checkins, v => CHECKINS[v] ? v : null) : {},
       ajustes: corrida ? limparMapa(cfg.ajustes, v => { const n = numeroOuNulo(v); return n > 0 && n <= 60 ? n : null; }) : {},
       observacoes: String(cfg.observacoes || '').trim().slice(0, 2000)
     };
+  }
+  // Distância exata da prova (km). Com uma das 4 distâncias, vale a dela; com
+  // "outra", vale o número digitado, e a chave da distância vira a mais
+  // próxima (taper e foco do pico seguem a faixa).
+  function distanciaNormalizada(cfg){
+    if(cfg.distancia === 'outra' || (cfg.distanciaKm != null && cfg.distanciaKm !== '' && !DISTANCIAS[cfg.distancia])){
+      return numeroOuNulo(cfg.distanciaKm);
+    }
+    const d = DISTANCIAS[cfg.distancia];
+    return d ? um(d.metros / 1000) : null;
+  }
+  function faixaDaDistancia(km){
+    if(!(km > 0)) return '';
+    if(km <= 7.5) return '5k';
+    if(km <= 15) return '10k';
+    if(km <= 31) return '21k';
+    return '42k';
   }
   function numeroOuNulo(v){
     if(v == null || v === '') return null;
@@ -614,18 +768,18 @@ const PERIOD_CONFIG = {
     if(corrida){
       const prog = progressaoLongao(semanas, cfg);
       semanas.forEach((sem, i) => {
-        const corridas = corridasNaSemana(sem.fase, cfg.diasCorrida);
-        Object.assign(sem, prog[i], { corridas, volumeKm: volumeSemanal(prog[i].longaoKm, corridas) });
+        Object.assign(sem, prog[i], { corridas: corridasNaSemana(sem.fase, cfg.nivel) });
         sem.checkin = cfg.checkins[sem.n] || null;
       });
       const li = longaoInicial(cfg);
       longao = { inicialKm: li.inicio, estimado: li.estimado, picoAlvoKm: li.pico };
     }
-    return { plano: {
+    const plano = {
       versao: VERSAO_LOGICA,
       tipo: cfg.tipo,
       alvo,
       distancia: corrida ? cfg.distancia : null,
+      distanciaKm: corrida ? cfg.distanciaKm : null,
       associarForca: cfg.associarForca,
       foco: cfg.foco,
       diasForca: cfg.diasForca,
@@ -638,14 +792,59 @@ const PERIOD_CONFIG = {
       ritmos: rit,
       longao,
       observacoes: cfg.observacoes
-    }, config: cfg };
+    };
+    // Volume da semana = soma das corridas que o plano prescreve. O volume não
+    // sobe mais de 15% sobre a última semana normal (ou 2 km, quando o volume
+    // ainda é pequeno), e o deload fica em até 75%
+    // dela: quando passaria disso, as rodagens e os treinos fortes encolhem
+    // (o longão fica como está).
+    if(corrida){
+      let anterior = null;
+      const soma = ses => um(ses.reduce((a, x) => a + x.distKm, 0));
+      plano.semanas.forEach((sem, i) => {
+        const ultima = i === plano.semanas.length - 1;
+        let ses = sessoesDaSemana(sem, plano, ultima);
+        let vol = soma(ses);
+        const normal = !sem.deload && !sem.taper && !ultima;
+        // Semana de deload: no máximo 75% da última semana normal.
+        const teto = anterior == null ? null : (normal ? Math.max(anterior * 1.15, anterior + 2) : (sem.deload ? anterior * 0.75 : null));
+        if(teto != null && vol > teto && vol > sem.longaoKm){
+          // Encolhe rodagens e treinos fortes até caber no teto. Com longão
+          // curto, os mínimos das sessões (3 km de rodagem, treino forte com
+          // aquecimento e volta à calma) ainda passam do teto: aí a semana leva
+          // uma corrida a menos, nunca menos de 3, e a escala é refeita.
+          for(let n = sem.corridas || 3; ; n--){
+            sem.corridasEfetivas = n === sem.corridas ? undefined : n;
+            sem.escala = 1;
+            ses = sessoesDaSemana(sem, plano, ultima);
+            vol = soma(ses);
+            if(vol > teto){
+              sem.escala = Math.max(0.4, Math.round(((teto - sem.longaoKm) / (vol - sem.longaoKm)) * 100) / 100);
+              ses = sessoesDaSemana(sem, plano, ultima);
+              vol = soma(ses);
+              // Os treinos fortes vão em séries inteiras: aperta um pouco mais.
+              while(vol > teto + 0.2 && sem.escala > 0.4){
+                sem.escala = Math.max(0.4, Math.round((sem.escala - 0.05) * 100) / 100);
+                ses = sessoesDaSemana(sem, plano, ultima);
+                vol = soma(ses);
+              }
+            }
+            if(vol <= teto + 0.2 || n <= 3) break;
+          }
+          if(sem.corridasEfetivas === undefined) delete sem.corridasEfetivas;
+        }
+        if(normal) anterior = vol;
+        sem.volumeKm = vol;
+        sem.fortes = ses.filter(x => !/^(Rodagem|Longão|🏁)/.test(x.type)).length;
+      });
+    }
+    return { plano, config: cfg };
   }
 
   function tituloPlano(plano){
     if(!plano) return 'Plano';
     if(plano.tipo === 'corrida'){
-      const d = DISTANCIAS[plano.distancia];
-      return 'Corrida ' + (d ? d.nome : '') + (plano.associarForca ? ' + musculação' : '');
+      return 'Corrida ' + nomeDaProva(plano) + (plano.associarForca ? ' + musculação' : '');
     }
     return 'Musculação' + (FOCOS[plano.foco] ? ' · ' + FOCOS[plano.foco] : '');
   }
@@ -716,9 +915,9 @@ const PERIOD_CONFIG = {
 
   P._logica = { semanasDoPrograma, fases, ehDeload, vo2, pctVo2max, vdot, velocidadeZona, segPorKm,
     formatarRitmo, lerTempo, ritmos, validar, normalizar, gerar, visaoAluno, tituloPlano,
-    progressaoLongao, corridasNaSemana, volumeSemanal, sessoesDaSemana, paraAiPlanRun, previsaoProva,
+    progressaoLongao, corridasNaSemana, picoLongaoKm, treinosFortes, sessoesDaSemana, paraAiPlanRun, previsaoProva,
     sessoesForca, objetivoMotor, forcaDaSemana, agendarForca, treinosDaSemana, SEMANA_MOTOR,
-    VDOT_PADRAO, ZONAS, TAPER, FORCA_CONCORRENTE, SEMANAS_MIN, SEMANAS_MAX, PICO_LONGAO_KM, CRESCIMENTO, CHECKINS };
+    VDOT_PADRAO, ZONAS, TAPER, FORCA_CONCORRENTE, SEMANAS_MIN, SEMANAS_MAX, CRESCIMENTO, CORRIDAS, CHECKINS };
 
   // ════════════════════════════════════════════════════════════════════
   // QUEM VÊ
@@ -825,7 +1024,7 @@ const PERIOD_CONFIG = {
     const ini = isoDe(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
     est.form = { tipo: 'corrida', distancia: '10k', associarForca: true, foco: 'hipertrofia', nivel: 'iniciante',
       inicio: ini, fim: isoDe(lerData(ini) + (12 * 7 - 1) * DIA), refDistancia: '', refTempo: '',
-      longaoAtualKm: '', diasCorrida: '4', diasForca: '3', observacoes: '' };
+      distanciaKm: '', longaoAtualKm: '', diasForca: '3', observacoes: '' };
     desenhar();
   };
   P.voltar = function(){ est.tela = 'lista'; est.previa = null; est.planoId = null; desenhar(); };
@@ -846,16 +1045,16 @@ const PERIOD_CONFIG = {
         </div>
       </div>
       ${corrida ? `
-        <div class="fg"><label class="fl" for="per-distancia">Distância</label>
-          <select class="fi" id="per-distancia" onchange="PERIOD.campo('distancia',this.value)">${opcoes(DISTANCIAS, f.distancia)}</select></div>
-        <label class="per-check"><input type="checkbox" id="per-associar" ${f.associarForca ? 'checked' : ''} onchange="PERIOD.campo('associarForca',this.checked)"/> Associar musculação ao plano de corrida</label>
         <div class="per-duas">
-          <div class="fg"><label class="fl" for="per-longao">Longão atual (km)</label>
-            <input class="fi" id="per-longao" inputmode="decimal" placeholder="Ex.: 10" value="${esc(f.longaoAtualKm)}" onchange="PERIOD.campo('longaoAtualKm',this.value)"/></div>
-          <div class="fg"><label class="fl" for="per-dias">Dias para correr</label>
-            <select class="fi" id="per-dias" onchange="PERIOD.campo('diasCorrida',this.value)">${[2,3,4,5,6,7].map(n => `<option value="${n}"${String(n) === String(f.diasCorrida) ? ' selected' : ''}>${n} por semana</option>`).join('')}</select></div>
+          <div class="fg"><label class="fl" for="per-distancia">Distância da prova</label>
+            <select class="fi" id="per-distancia" onchange="PERIOD.campo('distancia',this.value)">${opcoes(DISTANCIAS, f.distancia)}<option value="outra"${f.distancia === 'outra' ? ' selected' : ''}>Outra distância</option></select></div>
+          ${f.distancia === 'outra' ? `<div class="fg"><label class="fl" for="per-distancia-km">Distância (km)</label>
+            <input class="fi" id="per-distancia-km" inputmode="decimal" placeholder="Ex.: 20" value="${esc(f.distanciaKm)}" onchange="PERIOD.campo('distanciaKm',this.value)"/></div>` : ''}
         </div>
-        <div class="per-dica" style="margin:-8px 0 14px">O longão atual é a maior distância que o aluno corre hoje, sem sofrer. É dele que o plano parte. Sem ele, o plano usa uma estimativa pela distância da prova.</div>
+        <label class="per-check"><input type="checkbox" id="per-associar" ${f.associarForca ? 'checked' : ''} onchange="PERIOD.campo('associarForca',this.checked)"/> Associar musculação ao plano de corrida</label>
+        <div class="fg"><label class="fl" for="per-longao">Longão atual (km)</label>
+          <input class="fi" id="per-longao" inputmode="decimal" placeholder="Ex.: 10" value="${esc(f.longaoAtualKm)}" onchange="PERIOD.campo('longaoAtualKm',this.value)"/></div>
+        <div class="per-dica" style="margin:-8px 0 14px">O longão atual é a maior distância que o aluno corre hoje, sem sofrer: é só o ponto de partida. As corridas por semana, os treinos fortes e a musculação seguem a metodologia para o nível e a fase, e o aluno se adapta ao plano.</div>
       ` : `
         <div class="per-duas">
           <div class="fg"><label class="fl" for="per-foco">Foco</label>
@@ -897,7 +1096,7 @@ const PERIOD_CONFIG = {
     est.form[nome] = valor;
     // Qualquer mudança invalida a prévia; trocar o objetivo muda os campos.
     est.previa = null;
-    if(nome === 'tipo') desenhar();
+    if(nome === 'tipo' || nome === 'distancia') desenhar();
     else { const prev = document.querySelector('#per-conteudo .per-previa'); if(prev) prev.remove(); }
   };
 
@@ -907,7 +1106,7 @@ const PERIOD_CONFIG = {
       tipo: f.tipo, distancia: f.distancia, associarForca: f.associarForca, foco: f.foco, nivel: f.nivel,
       inicio: f.inicio, fim: f.fim,
       referencia: (f.refDistancia || f.refTempo) ? { distancia: f.refDistancia, tempo: f.refTempo } : null,
-      longaoAtualKm: f.longaoAtualKm, diasCorrida: f.diasCorrida, diasForca: f.diasForca,
+      distanciaKm: f.distancia === 'outra' ? f.distanciaKm : null, longaoAtualKm: f.longaoAtualKm, diasForca: f.diasForca,
       observacoes: f.observacoes
     };
   }
@@ -1175,7 +1374,7 @@ const PERIOD_CONFIG = {
         <td class="per-n">${esc(s.n)}</td>
         <td class="per-data">${esc(dataBr(s.inicio))}</td>
         <td>${esc(s.faseNome)}${marcas}</td>
-        ${corrida ? `<td>${s.longaoKm > 0 ? `<div class="per-vol"><b>Longão ${esc(s.longaoKm)} km</b> · ~${esc(s.volumeKm)} km/sem · ${esc(s.corridas)} corridas</div>` : ''}${esc(s.corrida && s.corrida.foco)}${s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
+        ${corrida ? `<td>${s.longaoKm > 0 ? `<div class="per-vol"><b>Longão ${esc(s.longaoKm)} km</b> · ~${esc(s.volumeKm)} km/sem · ${esc(s.corridas)} corridas${s.fortes ? ` (${esc(s.fortes)} ${s.fortes === 1 ? 'forte' : 'fortes'})` : ''}</div>` : ''}${esc(s.corrida && s.corrida.foco)}${s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
         ${comForca ? `<td>${forca}${!corrida && s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
         ${ajustes ? `<td class="per-ajustes">${celulaAjustes(s)}</td>` : ''}
       </tr>`;
