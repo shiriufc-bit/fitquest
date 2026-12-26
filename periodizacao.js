@@ -16,6 +16,13 @@
 // Duas visões do mesmo plano: a técnica (tabela completa, para o personal) e
 // a do aluno (texto simples por blocos de semanas, sem jargão).
 //
+// Treinos da semana: a corrida dia a dia (rodagens, qualidade, longão, prova)
+// e a musculação de verdade, gerada pelo motor de musculação do app
+// (RD_gerarGym: exercícios, séries, carga, descanso e RIR), um bloco por fase,
+// com a frequência de cada fase, semanas leves alinhadas ao plano e sem treino
+// de perna na véspera de limiar, tiros ou longão. Mostrados só na tela do
+// personal; a musculação não é enviada ao aluno.
+//
 // Envio ao treino do aluno: transforma as semanas de corrida no formato que a
 // tela de corrida do aluno já lê (aiPlan.run). Só funciona com
 // PERIOD_CONFIG.alunos = true; desligado, nada do aluno é tocado.
@@ -347,6 +354,131 @@ const PERIOD_CONFIG = {
       };
     });
   }
+  // ── musculação de verdade: um bloco por fase, pelo motor do app ──
+  const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  const DIAS_FORCA_SO = { 1: ['Qua'], 2: ['Seg', 'Qui'], 3: ['Seg', 'Qua', 'Sex'], 4: ['Seg', 'Ter', 'Qui', 'Sex'],
+    5: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'], 6: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] };
+  // Semana do motor usada em cada fase (a mesma a fase inteira: bloco estável).
+  // 1 = acumulação, 3 = intensificação, 5 = realização; nunca 4 ou 8, que o
+  // motor reserva para o próprio deload.
+  const SEMANA_MOTOR = { base: 1, desen: 3, pico: 5, taper: 5 };
+  const PERNAS_RE = /lower|legs|pernas|posterior|full body|funcional|hiit|corpo todo|quadr[íi]ceps|gl[úu]teo/i;
+
+  // Quantas sessões de força na semana.
+  // Com corrida: base 2 (iniciante) ou 3; desenvolvimento 2; pico 1 (2 no
+  // avançado); taper 1 leve, e nenhuma na semana da prova.
+  // Só musculação: os dias escolhidos pelo personal, em todas as fases.
+  function sessoesForca(plano, sem, ultima){
+    if(plano.tipo === 'musculacao') return Math.max(1, Math.min(6, Number(plano.diasForca) || 3));
+    if(!plano.associarForca) return 0;
+    if(sem.fase === 'base') return plano.nivel === 'iniciante' ? 2 : 3;
+    if(sem.fase === 'desen') return 2;
+    if(sem.fase === 'pico') return plano.nivel === 'avancado' ? 2 : 1;
+    return ultima ? 0 : 1;
+  }
+  // Objetivo do motor em cada fase. Com corrida: adaptação geral na base,
+  // força (cargas altas, longe da falha) no desenvolvimento e no pico.
+  function objetivoMotor(plano, fase){
+    if(plano.tipo === 'musculacao') return plano.foco || 'hipertrofia';
+    return fase === 'base' ? 'saude' : 'forca';
+  }
+  function motorDisponivel(){ return typeof RD_gerarGym === 'function' && typeof RD_perfil === 'function'; }
+  function nomeExercicio(id){
+    try{ const e = typeof getExById === 'function' ? getExById(id) : null; return (e && e.name) || String(id); }catch(e){ return String(id); }
+  }
+
+  // Perfil do motor a partir da anamnese do aluno (lesões, local, risco),
+  // com o nível do plano, os dias e o objetivo da fase.
+  function perfilDoAluno(aluno){
+    if(!motorDisponivel()) return null;
+    try{ return RD_perfil((aluno && aluno.anamnese) || {}, (aluno && (aluno.email || aluno.id)) || 0); }catch(e){ return null; }
+  }
+
+  // Treinos de força da semana (sem dia marcado), ou [] se não houver.
+  function forcaDaSemana(plano, sem, ultima, perfil, cache){
+    const n = sessoesForca(plano, sem, ultima);
+    if(!n || !perfil || !motorDisponivel()) return [];
+    const objetivo = objetivoMotor(plano, sem.fase);
+    const chave = [sem.fase, n, objetivo].join('|');
+    cache = cache || {};
+    if(!cache[chave]){
+      // Uma sessão só: o motor do iniciante monta corpo todo; o do
+      // intermediário montaria só membros superiores e as pernas ficariam de fora.
+      const nivel = n === 1 ? 'iniciante' : (plano.nivel || perfil.nivel);
+      const p = { ...perfil, nivel, dias: n, objetivo };
+      let semana = null;
+      try{ semana = RD_gerarGym(p)['Semana ' + SEMANA_MOTOR[sem.fase]]; }catch(e){ console.warn('Periodização, musculação:', e); }
+      cache[chave] = semana ? { fase: semana.fase, days: semana.days || {} } : { fase: '', days: {} };
+    }
+    const bloco = cache[chave];
+    const leve = sem.deload || sem.taper;
+    const manutencao = plano.tipo === 'corrida' && sem.fase === 'pico';
+    let leveP = null;
+    if(leve && typeof RD_prescricao === 'function'){ try{ leveP = RD_prescricao({ objetivo }, 1, true); }catch(e){} }
+    return Object.keys(bloco.days).map(nome => ({
+      nome,
+      pernas: PERNAS_RE.test(nome),
+      fase: leve ? ((leveP && leveP.fase) || 'Semana leve') : bloco.fase + (manutencao ? ' · manutenção, volume baixo' : ''),
+      exercicios: (bloco.days[nome] || []).map(ex => {
+        let sets = Number(ex.sets) || 0, reps = ex.reps, load = ex.load, rest = ex.rest;
+        if(leve){ sets = Math.min(sets, (leveP && leveP.sets) || 2); if(leveP){ reps = leveP.reps; load = leveP.carga; rest = leveP.rest; } }
+        else if(manutencao) sets = Math.max(2, sets - 2);
+        return { id: ex.id, nome: nomeExercicio(ex.id), sets, reps, load, rest, obs: ex.obs || '' };
+      })
+    }));
+  }
+
+  // Encaixa os treinos de força na semana de corrida. Treino com perna nunca
+  // vai na véspera (nem no dia) de limiar, tiros, ritmo de prova ou longão;
+  // dias sem corrida vêm primeiro, e evita dois dias de força seguidos.
+  function agendarForca(treinos, corridas){
+    const diaDe = {};
+    corridas.forEach(c => { diaDe[c.day] = c; });
+    const duro = d => { const c = diaDe[d]; return !!c && !/^(Rodagem|Trote)/.test(c.type); };
+    const idx = d => DIAS_SEMANA.indexOf(d);
+    const vesperaDeDuro = d => duro(DIAS_SEMANA[(idx(d) + 1) % 7]);
+    const usados = [];
+    const ordem = [...treinos].sort((a, b) => (b.pernas ? 1 : 0) - (a.pernas ? 1 : 0));
+    const saida = [];
+    ordem.forEach(t => {
+      const livres = DIAS_SEMANA.filter(d => !usados.includes(d) && !duro(d) && !(t.pernas && vesperaDeDuro(d)));
+      const nota = d => (usados.some(u => Math.abs(idx(u) - idx(d)) === 1) ? 2 : 0) + (diaDe[d] ? 1 : 0);
+      livres.sort((a, b) => nota(a) - nota(b) || idx(a) - idx(b));
+      let dia = livres[0], aviso = null;
+      if(!dia){
+        dia = DIAS_SEMANA.find(d => !usados.includes(d) && !duro(d)) || DIAS_SEMANA.find(d => !usados.includes(d));
+        aviso = 'Sem dia livre longe dos treinos fortes de corrida nesta semana: faça este treino leve nas pernas.';
+      }
+      usados.push(dia);
+      saida.push({ ...t, dia, aviso });
+    });
+    return saida.sort((a, b) => idx(a.dia) - idx(b.dia));
+  }
+
+  // A semana inteira, dia a dia: [{ dia, corrida, forca: [] }].
+  function treinosDaSemana(plano, n, aluno, cache){
+    if(!plano || !Array.isArray(plano.semanas)) return null;
+    const i = plano.semanas.findIndex(x => x.n === n);
+    if(i < 0) return null;
+    const sem = plano.semanas[i];
+    const ultima = i === plano.semanas.length - 1;
+    const corridas = plano.tipo === 'corrida' && sem.longaoKm > 0 ? sessoesDaSemana(sem, plano, ultima) : [];
+    const perfil = perfilDoAluno(aluno);
+    const treinos = forcaDaSemana(plano, sem, ultima, perfil, cache);
+    let forca;
+    if(plano.tipo === 'corrida') forca = agendarForca(treinos, corridas);
+    else {
+      const dias = DIAS_FORCA_SO[treinos.length] || DIAS_SEMANA.slice(0, treinos.length);
+      forca = treinos.map((t, k) => ({ ...t, dia: dias[k], aviso: null }));
+    }
+    const dias = DIAS_SEMANA.map(dia => ({
+      dia,
+      corrida: corridas.find(c => c.day === dia) || null,
+      forca: forca.filter(t => t.dia === dia)
+    })).filter(d => d.corrida || d.forca.length);
+    return { semana: sem, ultima, dias, semPerfil: !perfil, frequenciaForca: treinos.length };
+  }
+
   // Tempo previsto (minutos) para a distância com este VDOT: resolve
   // vdot(metros, t) = VDOT por bisseção (o VDOT cai quando o tempo sobe).
   function previsaoProva(vd, metros){
@@ -403,6 +535,7 @@ const PERIOD_CONFIG = {
       if(l != null && !(l > 0 && l <= 60)) erros.push('O longão atual precisa estar entre 0,1 e 60 km.');
       if(!(cfg.diasCorrida >= 2 && cfg.diasCorrida <= 7)) erros.push('Os dias para correr precisam estar entre 2 e 7.');
     }
+    if(cfg && cfg.tipo === 'musculacao' && !(cfg.diasForca >= 1 && cfg.diasForca <= 6)) erros.push('Os dias de musculação precisam estar entre 1 e 6.');
     if(cfg && cfg.observacoes && String(cfg.observacoes).length > 2000) erros.push('As observações podem ter até 2000 caracteres.');
     return erros;
   }
@@ -424,6 +557,7 @@ const PERIOD_CONFIG = {
       referencia: corrida ? ref : null,
       longaoAtualKm: corrida ? numeroOuNulo(cfg.longaoAtualKm) : null,
       diasCorrida: corrida ? (parseInt(cfg.diasCorrida, 10) || 4) : null,
+      diasForca: corrida ? null : (parseInt(cfg.diasForca, 10) || 3),
       checkins: corrida ? limparMapa(cfg.checkins, v => CHECKINS[v] ? v : null) : {},
       ajustes: corrida ? limparMapa(cfg.ajustes, v => { const n = numeroOuNulo(v); return n > 0 && n <= 60 ? n : null; }) : {},
       observacoes: String(cfg.observacoes || '').trim().slice(0, 2000)
@@ -494,6 +628,7 @@ const PERIOD_CONFIG = {
       distancia: corrida ? cfg.distancia : null,
       associarForca: cfg.associarForca,
       foco: cfg.foco,
+      diasForca: cfg.diasForca,
       nivel: cfg.nivel,
       inicio: cfg.inicio,
       fim: cfg.fim,
@@ -582,6 +717,7 @@ const PERIOD_CONFIG = {
   P._logica = { semanasDoPrograma, fases, ehDeload, vo2, pctVo2max, vdot, velocidadeZona, segPorKm,
     formatarRitmo, lerTempo, ritmos, validar, normalizar, gerar, visaoAluno, tituloPlano,
     progressaoLongao, corridasNaSemana, volumeSemanal, sessoesDaSemana, paraAiPlanRun, previsaoProva,
+    sessoesForca, objetivoMotor, forcaDaSemana, agendarForca, treinosDaSemana, SEMANA_MOTOR,
     VDOT_PADRAO, ZONAS, TAPER, FORCA_CONCORRENTE, SEMANAS_MIN, SEMANAS_MAX, PICO_LONGAO_KM, CRESCIMENTO, CHECKINS };
 
   // ════════════════════════════════════════════════════════════════════
@@ -689,7 +825,7 @@ const PERIOD_CONFIG = {
     const ini = isoDe(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
     est.form = { tipo: 'corrida', distancia: '10k', associarForca: true, foco: 'hipertrofia', nivel: 'iniciante',
       inicio: ini, fim: isoDe(lerData(ini) + (12 * 7 - 1) * DIA), refDistancia: '', refTempo: '',
-      longaoAtualKm: '', diasCorrida: '4', observacoes: '' };
+      longaoAtualKm: '', diasCorrida: '4', diasForca: '3', observacoes: '' };
     desenhar();
   };
   P.voltar = function(){ est.tela = 'lista'; est.previa = null; est.planoId = null; desenhar(); };
@@ -721,8 +857,12 @@ const PERIOD_CONFIG = {
         </div>
         <div class="per-dica" style="margin:-8px 0 14px">O longão atual é a maior distância que o aluno corre hoje, sem sofrer. É dele que o plano parte. Sem ele, o plano usa uma estimativa pela distância da prova.</div>
       ` : `
-        <div class="fg"><label class="fl" for="per-foco">Foco</label>
-          <select class="fi" id="per-foco" onchange="PERIOD.campo('foco',this.value)">${opcoes(FOCOS, f.foco)}</select></div>
+        <div class="per-duas">
+          <div class="fg"><label class="fl" for="per-foco">Foco</label>
+            <select class="fi" id="per-foco" onchange="PERIOD.campo('foco',this.value)">${opcoes(FOCOS, f.foco)}</select></div>
+          <div class="fg"><label class="fl" for="per-dias-forca">Dias de musculação</label>
+            <select class="fi" id="per-dias-forca" onchange="PERIOD.campo('diasForca',this.value)">${[1,2,3,4,5,6].map(n => `<option value="${n}"${String(n) === String(f.diasForca) ? ' selected' : ''}>${n} por semana</option>`).join('')}</select></div>
+        </div>
       `}
       <div class="fg"><label class="fl" for="per-nivel">Nível</label>
         <select class="fi" id="per-nivel" onchange="PERIOD.campo('nivel',this.value)">${opcoes(NIVEIS, f.nivel)}</select></div>
@@ -767,7 +907,7 @@ const PERIOD_CONFIG = {
       tipo: f.tipo, distancia: f.distancia, associarForca: f.associarForca, foco: f.foco, nivel: f.nivel,
       inicio: f.inicio, fim: f.fim,
       referencia: (f.refDistancia || f.refTempo) ? { distancia: f.refDistancia, tempo: f.refTempo } : null,
-      longaoAtualKm: f.longaoAtualKm, diasCorrida: f.diasCorrida,
+      longaoAtualKm: f.longaoAtualKm, diasCorrida: f.diasCorrida, diasForca: f.diasForca,
       observacoes: f.observacoes
     };
   }
@@ -818,7 +958,8 @@ const PERIOD_CONFIG = {
 
   // ── um plano salvo ──
   P.verPlano = function(id){ est.tela = 'plano'; est.planoId = id; est.aba = 'tecnica'; desenhar(); };
-  P.aba = function(a){ est.aba = a === 'aluno' ? 'aluno' : 'tecnica'; desenhar(); };
+  P.aba = function(a){ est.aba = (a === 'aluno' || a === 'semana') ? a : 'tecnica'; desenhar(); };
+  P.verSemana = function(n){ est.semanaVista = Number(n) || 1; desenhar(); };
 
   P.mudarStatus = async function(status){
     if(!STATUS[status]) return;
@@ -905,7 +1046,12 @@ const PERIOD_CONFIG = {
     const p = est.planos.find(x => x.id === est.planoId);
     if(!p) return `<div class="per-vazio">Plano não encontrado.</div><button class="st-btn" onclick="PERIOD.voltar()">← Voltar</button>`;
     const pl = p.plano || {};
-    const tec = est.aba !== 'aluno';
+    const aba = est.aba || 'tecnica';
+    const tec = aba === 'tecnica';
+    let corpo;
+    if(aba === 'semana') corpo = telaSemana(pl);
+    else if(aba === 'aluno') corpo = visaoAlunoHtml(pl);
+    else corpo = visaoTecnica(pl, true);
     return `<div class="per-cab">
         <div>
           <div class="per-item-nome">${esc(tituloPlano(pl))}</div>
@@ -918,9 +1064,10 @@ const PERIOD_CONFIG = {
       </div>
       <div class="per-abas per-abas-visao">
         <button type="button" class="st-cat-btn${tec ? ' active' : ''}" onclick="PERIOD.aba('tecnica')">📋 Visão técnica</button>
-        <button type="button" class="st-cat-btn${!tec ? ' active' : ''}" onclick="PERIOD.aba('aluno')">🙂 Visão do aluno</button>
+        <button type="button" class="st-cat-btn${aba === 'semana' ? ' active' : ''}" onclick="PERIOD.aba('semana')">🗓️ Treinos da semana</button>
+        <button type="button" class="st-cat-btn${aba === 'aluno' ? ' active' : ''}" onclick="PERIOD.aba('aluno')">🙂 Visão do aluno</button>
       </div>
-      ${tec ? visaoTecnica(pl, true) : visaoAlunoHtml(pl)}
+      ${corpo}
       ${pl.tipo === 'corrida' ? blocoEnvio(pl) : ''}
       <button type="button" class="st-btn" onclick="PERIOD.voltar()">← Voltar</button>`;
   }
@@ -932,6 +1079,76 @@ const PERIOD_CONFIG = {
     const enviado = pl.enviadoEm ? `<div class="per-dica">Enviado em ${esc(dataBrAno(String(pl.enviadoEm).slice(0, 10)))}. Check-ins e ajustes do longão atualizam o treino dele na hora.</div>` : '';
     return `<div class="per-envio">${enviado}<button type="button" class="btn-p" onclick="PERIOD.enviarAoTreino()">${pl.enviadoEm ? '🔁 Enviar de novo ao treino do aluno' : '📲 Enviar ao treino do aluno'}</button></div>`;
   }
+
+  // ── treinos da semana (corrida dia a dia + musculação do motor) ──
+  function semanaAtual(pl){
+    const ini = lerData(pl.inicio);
+    if(ini == null) return 1;
+    const hoje = new Date();
+    const t = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    const n = Math.floor((t - ini) / (7 * DIA)) + 1;
+    return Math.max(1, Math.min(pl.totalSemanas || 1, n));
+  }
+  function telaSemana(pl){
+    if(!pl || !Array.isArray(pl.semanas) || !pl.semanas.length) return `<div class="per-vazio">Sem semanas neste plano.</div>`;
+    const total = pl.semanas.length;
+    if(!(est.semanaVista >= 1 && est.semanaVista <= total) || est.semanaVistaPlano !== est.planoId){
+      est.semanaVista = semanaAtual(pl); est.semanaVistaPlano = est.planoId;
+    }
+    const n = est.semanaVista;
+    if(pl.tipo === 'corrida' && !pl.semanas.some(s => s.longaoKm > 0)){
+      return `<div class="per-vazio">Este plano foi gerado numa versão anterior, sem os treinos do dia a dia. Gere um plano novo para ver os treinos.</div>`;
+    }
+    est.cacheForca = est.cacheForca || {};
+    const chaveCache = est.planoId + '|' + (est.aluno && est.aluno.email);
+    est.cacheForca[chaveCache] = est.cacheForca[chaveCache] || {};
+    const w = treinosDaSemana(pl, n, est.aluno, est.cacheForca[chaveCache]);
+    if(!w) return '';
+    const sem = w.semana;
+    const nav = `<div class="per-semana-nav">
+      <button type="button" class="st-btn" ${n <= 1 ? 'disabled' : ''} onclick="PERIOD.verSemana(${n - 1})" aria-label="Semana anterior">‹</button>
+      <div><b>Semana ${esc(n)} de ${esc(total)}</b> · ${esc(dataBr(sem.inicio))}<div class="per-dica">${esc(sem.faseNome)}${sem.deload ? ' · deload, ponto de reavaliação' : ''}${w.ultima && pl.tipo === 'corrida' ? ' · semana da prova' : ''}</div></div>
+      <button type="button" class="st-btn" ${n >= total ? 'disabled' : ''} onclick="PERIOD.verSemana(${n + 1})" aria-label="Próxima semana">›</button>
+    </div>`;
+    const avisos = [];
+    if(w.semPerfil && (pl.tipo === 'musculacao' || pl.associarForca)) avisos.push('O motor de musculação não está disponível aqui, então os treinos de força não foram montados.');
+    else if((pl.tipo === 'musculacao' || pl.associarForca) && !(est.aluno && est.aluno.anamnese)) avisos.push('Este aluno não tem anamnese: a musculação usa o perfil padrão do app (sem lesões e academia completa).');
+    if(pl.tipo === 'corrida' && pl.associarForca) avisos.push(`Força nesta semana: ${w.frequenciaForca}x. Treinos de perna nunca ficam na véspera de limiar, tiros, ritmo de prova ou longão.`);
+    const dias = w.dias.map(d => `<div class="per-dia">
+      <div class="per-dia-tit">${esc(d.dia)}</div>
+      ${d.corrida ? cartaoCorrida(d.corrida) : ''}
+      ${d.forca.map(cartaoForca).join('')}
+    </div>`).join('');
+    return `${nav}
+      ${avisos.map(a => `<div class="per-dica per-aviso">${esc(a)}</div>`).join('')}
+      <div class="per-dias">${dias || '<div class="per-vazio">Semana sem treinos.</div>'}</div>
+      <div class="per-dica">Corrida e musculação mostradas só para você. O treino do aluno no app não muda.</div>`;
+  }
+  function cartaoCorrida(c){
+    return `<div class="per-treino per-treino-corrida">
+      <div class="per-treino-cab"><span>🏃 ${esc(c.type)}</span><b>${esc(c.dist)}</b></div>
+      <div class="per-treino-meta">Ritmo ${esc(c.pace)} · ${esc(c.dur)} · ${esc(c.fc)}</div>
+      <div class="per-dica">${esc(c.texto)}</div>
+    </div>`;
+  }
+  function cartaoForca(t){
+    const linhas = t.exercicios.map(ex => `<tr>
+      <td>${esc(ex.nome)}</td>
+      <td class="per-sr">${esc(ex.sets)}x${esc(ex.reps)}</td>
+      <td>${esc(ex.load)}</td>
+      <td class="per-sr">${esc(ex.rest)}s</td>
+    </tr>`).join('');
+    return `<div class="per-treino per-treino-forca">
+      <div class="per-treino-cab"><span>🏋️ ${esc(t.nome)}</span>${t.pernas ? '<span class="per-tag per-tag-deload">pernas</span>' : ''}</div>
+      <div class="per-treino-meta">${esc(t.fase)}</div>
+      ${t.aviso ? `<div class="per-dica per-aviso">${esc(t.aviso)}</div>` : ''}
+      <div class="per-tabela-wrap"><table class="per-tabela per-tabela-ex">
+        <thead><tr><th>Exercício</th><th>Séries</th><th>Carga</th><th>Desc.</th></tr></thead>
+        <tbody>${linhas}</tbody>
+      </table></div>
+    </div>`;
+  }
+  P._telaSemana = telaSemana;
 
   function visaoTecnica(pl, comAjustes){
     if(!pl || !Array.isArray(pl.semanas)) return '';
