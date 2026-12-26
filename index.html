@@ -1459,6 +1459,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 <link rel="stylesheet" href="nutricao.css">
 <!-- Planejador de periodização (periodizacao.js) -->
 <link rel="stylesheet" href="periodizacao.css">
+<link rel="stylesheet" href="interpretacao.css">
 </head>
 <body>
 
@@ -2525,6 +2526,9 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           <button class="btn-p" onclick="openEvalModal()">
             + Nova avaliação
           </button>
+          <button class="btn-p" style="background:rgba(155,89,182,.12);color:#9b59b6;border:1px solid rgba(155,89,182,.35);margin-top:8px" onclick="INTERP.abrirObsAluno()">
+            + Observação
+          </button>
 
           <!-- ══ AVALIAÇÃO POSTURAL ══ -->
           <div class="evo-hero" style="margin-top:28px">
@@ -3037,6 +3041,12 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 <!-- Periodização do aluno (periodizacao.js): por enquanto só o admin abre. Fica depois do
      detalhe do cliente para abrir por cima dele. -->
 <div class="modal-ov" id="modal-periodizacao" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="per-titulo">📅 Periodização</span><button class="modal-cl" onclick="closeModal('modal-periodizacao')">✕</button></div><div id="per-conteudo"></div></div></div>
+
+<!-- Interpretação de avaliação (interpretacao.js): por enquanto só o admin abre. -->
+<div class="modal-ov" id="modal-interpretacao" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="interp-titulo">🧠 Interpretação de Avaliação</span><button class="modal-cl" onclick="closeModal('modal-interpretacao')">✕</button></div><div id="interp-conteudo"></div></div></div>
+
+<!-- Observação livre do aluno (interpretacao.js): qualquer aluno pode abrir, na tela de evolução dele. -->
+<div class="modal-ov" id="modal-obs-aluno"><div class="modal-bx"><div class="modal-t"><span>📝 Nova observação</span><button class="modal-cl" onclick="closeModal('modal-obs-aluno')">✕</button></div><div id="obs-aluno-conteudo"></div></div></div>
 <div class="modal-ov" id="modal-run-fb" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runfb-title">Como foi o treino?</span><button class="modal-cl" onclick="closeModal('modal-run-fb')">✕</button></div><div id="runfb-body"></div></div></div>
 <div class="modal-ov" id="modal-run-edit" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runed-title">🏃 Editar corrida</span><button class="modal-cl" onclick="closeModal('modal-run-edit')">✕</button></div><div id="runed-body"></div></div></div>
 <div class="modal-ov" id="modal-anam"><div class="modal-bx"><div class="modal-t"><span>📋 Anamnese</span><button class="modal-cl" onclick="closeModal('modal-anam')">✕</button></div><div id="modal-anam-content"></div></div></div>
@@ -3776,7 +3786,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
 <script>
 // ══ SUPABASE ══
-const FQ_VERSION='v123';console.log('%cFitQuest '+FQ_VERSION,'color:#E10600;font-weight:bold;font-size:14px');
+const FQ_VERSION='v124';console.log('%cFitQuest '+FQ_VERSION,'color:#E10600;font-weight:bold;font-size:14px');
 // ══ PROXY DE IA (Cloudflare Worker) ══
 // Quando preenchido, a IA real funciona em produção com a chave protegida no servidor.
 // Deixe '' para usar o plano local (fallback). Ex: 'https://fitquest-ai.SEU-USUARIO.workers.dev'
@@ -18617,6 +18627,7 @@ function admStudentCard(u, compact=false, contexto='admin'){
       <button class="st-btn" onclick="abrirAvaliacoesAdmin('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📊 Avaliações</button>
       <button class="st-btn" onclick="admAbrirPacoteCliente('${escJs(u.email)}')" style="background:rgba(229,9,20,.12);color:var(--r);border:1px solid rgba(229,9,20,.3)">📦 Pacote do Cliente</button>
       ${(window.PERIOD&&PERIOD.botaoCliente)?PERIOD.botaoCliente(u,contexto):''}
+      ${(window.INTERP&&INTERP.botaoCliente)?INTERP.botaoCliente(u,contexto):''}
     </div>
     <div class="st-actions" data-cat-group="financeiro" style="display:none">
       <button class="st-btn" onclick="abrirMarcarPago('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">💳 Marcar como pago</button>
@@ -25793,5 +25804,6 @@ function renderHomeMissoesCard(){
 <script src="novo-layout.js"></script>
 <script src="nutricao.js"></script>
 <script src="periodizacao.js"></script>
+<script src="interpretacao.js"></script>
 </body>
 </html>
