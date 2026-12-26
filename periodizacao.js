@@ -1192,6 +1192,21 @@ const PERIOD_CONFIG = {
     });
   }
 
+  // ── corrida da anamnese do aluno (RD_gerarRun no index.html) ──
+  // O plano que o aluno recebe ao preencher a anamnese usa a mesma planilha,
+  // com as semanas até a prova (posição no fim). Só devolve os códigos de cada
+  // dia; o index.html monta as sessões com os ritmos e a FC do aluno.
+  P.semanasDaPlanilha = function(faixa, nivel){ return planoDaPlanilha(faixa, nivel).length; };
+  P.planilhaDaAnamnese = function(o){
+    o = o || {};
+    const faixa = FAIXA_PLANILHA[o.faixa] ? o.faixa : '10k';
+    const nivel = NIVEL_PLANILHA[o.nivel] ? o.nivel : 'intermediario';
+    const total = Math.max(MIN_SEMANAS[faixa], Math.min(SEMANAS_MAX, parseInt(o.semanas, 10) || planoDaPlanilha(faixa, nivel).length));
+    return sequenciaDeSemanas(faixa, nivel, total, o.posicao === 'comeco' ? 'comeco' : 'fim')
+      .map(s => ({ treinos: s.treinos.map(t => t.slice()), origem: { ...s.origem } }));
+  };
+  P.testeDaPlanilha = virarTeste;
+
   P._logica = { semanasDoPrograma, fases, ehDeload,
     formatarRitmo, lerTempo, ritmos, validar, normalizar, gerar, visaoAluno, tituloPlano,
     PLANILHA_CORRIDA, planoDaPlanilha, sequenciaDeSemanas, reduzirSemana, reduzirCodigo, fasesDaCorrida,
