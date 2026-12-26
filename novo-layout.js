@@ -393,6 +393,7 @@
         <div class="nl-col">${corrBloco}${kidsBloco}</div>
       </div>
       ${(window.NUTRI && NUTRI.cartaoInicio) ? NUTRI.cartaoInicio(u) : ''}
+      ${(window.PERIOD && PERIOD.cartaoInicio) ? PERIOD.cartaoInicio(u) : ''}
       <button type="button" class="nl-missao" onclick="NL.irPara('missoes')" aria-label="${esc(missao.titulo+': '+missao.texto+(missao.xp ? `, vale ${missao.xp} XP` : ''))}">
         <span class="nl-missao-ico">${icone('bolt', 20, '#FF4D5A', 2)}</span>
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
