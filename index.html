@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v350</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v351</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2807,7 +2807,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v350</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v351</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -4920,6 +4920,144 @@ let EXERCISE_BANK=[
 // depois, pelos mesmos campos que já existem no editor de musculação.
 // ══════════════════════════════════════════════════════════════════════
 const TREINOS_PRONTOS = {
+  // ── 🏃 Para corredores ──
+  // Pacotes para quem corre e faz musculação junto, pela fase da corrida.
+  // Os mesmos princípios da musculação do corredor do planejador: força geral
+  // e prevenção na base, força pesada e saltos no desenvolvimento, potência
+  // com pouco volume no pico e ativação leve na redução.
+  corredor_base_prevencao: {
+    nome: '🏃 Base: prevenção de lesão',
+    dia: 'Corredor — Prevenção de lesão',
+    exercicios: [
+      {id:'e048', sets:3, reps:'12-15', load:'Moderada: sobram 3 repetições', rest:60},
+      {id:'e027', sets:3, reps:'12-15', load:'Moderada: sobram 3 repetições', rest:60},
+      {id:'e035', sets:3, reps:'15 (cada lado)', load:'Elástico médio', rest:45},
+      {id:'e090', sets:3, reps:'15 (cada perna)', load:'Peso do corpo', rest:45},
+      {id:'e039', sets:3, reps:'30s (cada lado)', load:'Peso do corpo', rest:45},
+      {id:'e040', sets:3, reps:'10 (cada lado)', load:'Peso do corpo', rest:45}
+    ]
+  },
+  corredor_base_unilateral: {
+    nome: '🏃 Base: unilateral e estabilidade',
+    dia: 'Corredor — Unilateral e estabilidade',
+    exercicios: [
+      {id:'e127', sets:3, reps:'10 (cada perna)', load:'Moderada: sobram 3 repetições', rest:60},
+      {id:'e084', sets:3, reps:'10 (cada perna)', load:'Moderada: sobram 3 repetições', rest:60},
+      {id:'e037', sets:3, reps:'10 (cada perna)', load:'Moderada', rest:60},
+      {id:'e128', sets:2, reps:'10 (cada lado)', load:'Leve', rest:60},
+      {id:'e134', sets:3, reps:'10 (cada lado)', load:'Moderada', rest:45}
+    ]
+  },
+  corredor_forca_maxima: {
+    nome: '🏃 Desenvolvimento: força máxima de pernas',
+    dia: 'Corredor — Força de pernas',
+    exercicios: [
+      {id:'e019', sets:4, reps:'4-6', load:'Pesada: sobram 2 a 3 repetições', rest:150},
+      {id:'e021', sets:4, reps:'6', load:'Pesada: sobram 2 a 3 repetições', rest:150},
+      {id:'e079', sets:3, reps:'6 (cada perna)', load:'Pesada: sobram 2 a 3 repetições', rest:120},
+      {id:'e025', sets:3, reps:'10', load:'Pesada', rest:60},
+      {id:'e039', sets:3, reps:'40s (cada lado)', load:'Peso do corpo', rest:45}
+    ]
+  },
+  corredor_pliometria: {
+    nome: '🏃 Desenvolvimento: pliometria',
+    dia: 'Corredor — Pliometria',
+    exercicios: [
+      {id:'e117', sets:3, reps:'5 (explosivo)', load:'Peso do corpo', rest:90},
+      {id:'e118', sets:3, reps:'4 (explosivo)', load:'Peso do corpo', rest:90},
+      {id:'e119', sets:3, reps:'6 (cada lado)', load:'Peso do corpo', rest:90},
+      {id:'e208', sets:3, reps:'15', load:'Peso do corpo', rest:60},
+      {id:'e116', sets:3, reps:'4 (explosivo)', load:'Caixa baixa a média', rest:90}
+    ]
+  },
+  corredor_pico_potencia: {
+    nome: '🏃 Pico: potência e manutenção',
+    dia: 'Corredor — Potência e manutenção',
+    exercicios: [
+      {id:'e019', sets:2, reps:'3-5', load:'A mesma do desenvolvimento: sobram 3 repetições', rest:150},
+      {id:'e021', sets:2, reps:'5', load:'A mesma do desenvolvimento: sobram 3 repetições', rest:150},
+      {id:'e118', sets:3, reps:'4 (explosivo)', load:'Peso do corpo', rest:90},
+      {id:'e090', sets:2, reps:'12 (cada perna)', load:'Peso do corpo', rest:45},
+      {id:'e029', sets:2, reps:'40s', load:'Peso do corpo', rest:45}
+    ]
+  },
+  corredor_ativacao_prova: {
+    nome: '🏃 Redução: ativação pré-prova',
+    dia: 'Corredor — Ativação pré-prova',
+    exercicios: [
+      {id:'e048', sets:2, reps:'8', load:'Leve (50-60% do habitual)', rest:60},
+      {id:'e130', sets:2, reps:'10 (cada perna)', load:'Peso do corpo', rest:45},
+      {id:'e035', sets:2, reps:'15 (cada lado)', load:'Elástico leve', rest:45},
+      {id:'e090', sets:2, reps:'12 (cada perna)', load:'Peso do corpo', rest:45},
+      {id:'e040', sets:2, reps:'8 (cada lado)', load:'Peso do corpo', rest:45}
+    ]
+  },
+  corredor_core: {
+    nome: '🏃 Core do corredor',
+    dia: 'Corredor — Core',
+    exercicios: [
+      {id:'e040', sets:3, reps:'10 (cada lado)', load:'Peso do corpo', rest:45},
+      {id:'e136', sets:3, reps:'10 (cada lado)', load:'Peso do corpo', rest:45},
+      {id:'e134', sets:3, reps:'10 (cada lado)', load:'Moderada', rest:45},
+      {id:'e039', sets:3, reps:'30s (cada lado)', load:'Peso do corpo', rest:45},
+      {id:'e132', sets:2, reps:'20s (cada lado)', load:'Peso do corpo', rest:45}
+    ]
+  },
+  corredor_panturrilha_tornozelo: {
+    nome: '🏃 Panturrilha e tornozelo (canelite e fascite)',
+    dia: 'Corredor — Panturrilha e tornozelo',
+    exercicios: [
+      {id:'e025', sets:3, reps:'12', load:'Moderada, descida em 3s', rest:60},
+      {id:'e090', sets:3, reps:'12 (cada perna)', load:'Peso do corpo, descida em 3s', rest:45},
+      {id:'e089', sets:3, reps:'15', load:'Moderada', rest:45},
+      {id:'e208', sets:3, reps:'15', load:'Peso do corpo', rest:60},
+      {id:'e160', sets:2, reps:'30s (cada perna)', load:'Peso do corpo', rest:30}
+    ]
+  },
+  corredor_posterior: {
+    nome: '🏃 Posterior e prevenção de distensão',
+    dia: 'Corredor — Posterior de coxa',
+    exercicios: [
+      {id:'e131', sets:3, reps:'5', load:'Peso do corpo, descida bem lenta', rest:120},
+      {id:'e084', sets:3, reps:'8 (cada perna)', load:'Moderada: sobram 3 repetições', rest:75},
+      {id:'e024', sets:3, reps:'10', load:'Moderada', rest:60},
+      {id:'e031', sets:3, reps:'10 (cada perna)', load:'Moderada', rest:60}
+    ]
+  },
+  corredor_joelho: {
+    nome: '🏃 Joelho do corredor (dor no joelho e banda iliotibial)',
+    dia: 'Corredor — Joelho',
+    exercicios: [
+      {id:'e088', sets:3, reps:'12 (cada lado)', load:'Leve a moderada', rest:45},
+      {id:'e036', sets:3, reps:'30s', load:'Peso do corpo', rest:45},
+      {id:'e037', sets:3, reps:'10 (cada perna)', load:'Leve a moderada', rest:60},
+      {id:'e130', sets:3, reps:'10 (cada perna)', load:'Peso do corpo', rest:45},
+      {id:'e128', sets:2, reps:'10 (cada lado)', load:'Leve', rest:60}
+    ]
+  },
+  corredor_superiores: {
+    nome: '🏃 Superiores e postura do corredor',
+    dia: 'Corredor — Superiores e postura',
+    exercicios: [
+      {id:'e007', sets:3, reps:'10 (cada lado)', load:'Moderada: sobram 3 repetições', rest:60},
+      {id:'e055', sets:3, reps:'10', load:'Peso do corpo', rest:60},
+      {id:'e010', sets:3, reps:'10', load:'Moderada', rest:60},
+      {id:'e030', sets:3, reps:'12', load:'Moderada', rest:60},
+      {id:'e133', sets:2, reps:'10 (cada lado)', load:'Peso do corpo', rest:45}
+    ]
+  },
+  corredor_casa: {
+    nome: '🏃 Corredor em casa (sem equipamento)',
+    dia: 'Corredor — Em casa',
+    exercicios: [
+      {id:'e129', sets:3, reps:'8 (cada lado)', load:'Peso do corpo', rest:60},
+      {id:'e130', sets:3, reps:'12 (cada perna)', load:'Peso do corpo', rest:45},
+      {id:'e539', sets:3, reps:'15 (cada lado)', load:'Peso do corpo', rest:45},
+      {id:'e532', sets:3, reps:'20', load:'Peso do corpo', rest:45},
+      {id:'e039', sets:3, reps:'30s (cada lado)', load:'Peso do corpo', rest:45},
+      {id:'e041', sets:3, reps:'12', load:'Peso do corpo', rest:45}
+    ]
+  },
   emagrecimento: {
     nome: '🔥 Emagrecimento',
     dia: 'Emagrecimento',
@@ -5488,6 +5626,7 @@ const TREINOS_PRONTOS = {
 // a lógica de aplicação, que continua usando a chave em TREINOS_PRONTOS).
 const PACK_GRUPOS = [
   ['📋 Combos prontos', ['emagrecimento','gluteos_pernas','peito_triceps','costas_biceps','geral','retorno_corrida']],
+  ['🏃 Para corredores', ['corredor_base_prevencao','corredor_base_unilateral','corredor_forca_maxima','corredor_pliometria','corredor_pico_potencia','corredor_ativacao_prova','corredor_core','corredor_panturrilha_tornozelo','corredor_posterior','corredor_joelho','corredor_superiores','corredor_casa']],
   ['💪 Peito', ['peito_maquina','peito_livre','peito_funcional','peito_volume','peito_avancado']],
   ['🎣 Costas', ['costas_maquina','costas_livre','costas_funcional','costas_volume','costas_avancado']],
   ['🎯 Ombro', ['ombro_maquina','ombro_livre','ombro_funcional','ombro_volume','ombro_avancado']],
