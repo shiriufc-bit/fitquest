@@ -909,6 +909,72 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     } finally { ctx.admGetAluno = antes; fq.setSb(null); }
   });
 
+  // ── gerador de corrida no editor de corrida do cliente ──────────
+  await teste('gerador: distância, nível e semanas digitadas viram o plano de corrida, prova no último dia', () => {
+    const G = P._gerador;
+    const f = { distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '26', inicio: '2027-01-04', longaoAtualKm: '' };
+    igual(G.errosDoGerador(f), []);
+    const r = L.gerar(G.configDoGerador(f));
+    assert.ok(!r.erros, r.erros && r.erros.join(' '));
+    assert.strictEqual(r.plano.totalSemanas, 26);
+    assert.strictEqual(r.plano.fim, '2027-07-04');
+    assert.strictEqual(r.plano.associarForca, false);
+    const run = G.runDoGerador(r.plano);
+    igual(Object.keys(run), Array.from({ length: 26 }, (_, i) => 'Semana ' + (i + 1)));
+    const ultima = run['Semana 26'].sessions.slice(-1)[0];
+    assert.strictEqual(ultima.chave, 'PROVA'); assert.strictEqual(ultima.day, 'Dom');
+    for (const k of Object.keys(run)) for (const x of run[k].sessions) assert.ok(Array.isArray(x.blocos) && x.blocos.length >= 1, 'blocos para o editor');
+    for (const s of ['3', '53', '', '26.5', 'abc']) assert.match(G.errosDoGerador({ ...f, semanas: s }).join(' '), /número de semanas/);
+    const outra = L.gerar(G.configDoGerador({ ...f, distancia: 'outra', distanciaKm: '20', nivel: 'iniciante', semanas: '8', longaoAtualKm: '6' })).plano;
+    assert.strictEqual(outra.distanciaKm, 20); assert.strictEqual(outra.totalSemanas, 8); assert.strictEqual(outra.semanas[0].longaoKm, 6);
+    assert.match(G.errosDoGerador({ ...f, distancia: 'outra', distanciaKm: '' }).join(' '), /Escolha a distância/);
+    assert.match(G.proximaSegunda(), /^\d{4}-\d{2}-\d{2}$/);
+    assert.strictEqual(new Date(G.proximaSegunda() + 'T00:00:00Z').getUTCDay(), 1, 'segunda-feira');
+  });
+
+  await teste('gerador na tela: só o admin vê; aplicar troca a corrida e volta para a semana 1, sem gravar até salvar', async () => {
+    const aluno = { ...JSON.parse(JSON.stringify(ALUNO)), runWeek: 7, runDone: { 'Semana 1': [0] }, runInicio: '2026-01-01T00:00:00.000Z',
+      aiPlan: { run: { 'Semana 1': { meta: 'antigo', sessions: [{ day: 'Seg', type: 'Corrida Leve', dist: '5 km' }] } } } };
+    const antes = ctx.admGetAluno;
+    ctx.admGetAluno = (email) => (email === aluno.email ? aluno : null);
+    let syncs = 0; ctx.syncAlunoAdmin = async () => { syncs++; };
+    try {
+      eu = PERSONAL;
+      vm.runInContext('openEditRun(' + JSON.stringify(aluno.email) + ')', ctx);
+      assert.doesNotMatch(el('runed-body').innerHTML, /runed-gerador/, 'personal não vê');
+      assert.strictEqual(P.geradorDisponivel(), false);
+      eu = ADMIN;
+      vm.runInContext('openEditRun(' + JSON.stringify(aluno.email) + ')', ctx);
+      assert.match(el('runed-body').innerHTML, /runed-gerador/);
+      assert.match(el('runed-gerador').innerHTML, /Gerar pela metodologia/);
+      P.geradorAbrir();
+      assert.match(el('runed-gerador').innerHTML, /id="per-ger-sem"/);
+      P.geradorCampo('distancia', '21k'); P.geradorCampo('semanas', '2'); P.geradorPrevia();
+      assert.match(el('runed-gerador').innerHTML, /de 4 a 52/);
+      P.geradorCampo('semanas', '26'); P.geradorCampo('inicio', '2027-01-04'); P.geradorCampo('longaoAtualKm', '10');
+      P.geradorPrevia();
+      const html = el('runed-gerador').innerHTML;
+      assert.match(html, /26 semanas/);
+      assert.match(html, /volta? na semana 1|de volta na semana 1/);
+      assert.match(html, /Salvar plano de corrida/);
+      await P.geradorAplicar();
+      const run = aluno.aiPlan.run;
+      assert.strictEqual(Object.keys(run).length, 26);
+      assert.ok(!Object.values(run).some(w => w.meta === 'antigo'), 'plano antigo trocado');
+      assert.strictEqual(aluno.runWeek, 1); igual(aluno.runDone, {});
+      assert.strictEqual(aluno.runInicio, '2027-01-04T00:00:00.000Z');
+      assert.strictEqual(run['Semana 1'].sessions.slice(-1)[0].distKm, 10, 'longão atual na semana 1');
+      assert.strictEqual(syncs, 0, 'nada vai ao servidor antes de salvar');
+      assert.match(el('runed-content').innerHTML, /Salvar plano de corrida/, 'editor recarregado');
+      assert.match(el('runed-tabs').innerHTML, /Semana 26/);
+      // salvar pelo editor envia ao cliente
+      fq.setSb({ from: () => ({}) });
+      await vm.runInContext('salvarRunEd("Semana 1")', ctx);
+      assert.strictEqual(syncs, 1);
+      assert.strictEqual(aluno.trainApproved, true);
+    } finally { ctx.admGetAluno = antes; fq.setSb(null); eu = ADMIN; }
+  });
+
   // ── segurança das telas ─────────────────────────────────────────
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
@@ -938,7 +1004,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 345, 'cache subiu');
+    assert.ok(+v >= 346, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 

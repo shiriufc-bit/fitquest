@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v345</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v346</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2815,7 +2815,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v345</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v346</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -20161,9 +20161,22 @@ function openEditRun(email){
     <div style="font-size:10.5px;color:var(--mu);line-height:1.5;margin-bottom:10px">
       Aluno está na <strong style="color:#fff">${escHtml('Semana '+(u.runWeek||1))}</strong>${u.anamneseCorrida&&u.anamneseCorrida.mc&&u.anamneseCorrida.mc.length?' · meta: '+escHtml(u.anamneseCorrida.mc.join(', ')):''}
     </div>
+    ${(window.PERIOD&&PERIOD.geradorDisponivel&&PERIOD.geradorDisponivel())?'<div id="runed-gerador" style="margin-bottom:12px"></div>':''}
     <div class="wsel" id="runed-tabs"></div>
     <div id="runed-content"></div>`;
   abrirModal('modal-run-edit');
+  if(window.PERIOD&&PERIOD.geradorDisponivel&&PERIOD.geradorDisponivel()) PERIOD.geradorMontar(email);
+  runEdRenderTabs(u);
+  renderRunEdW(runEdW);
+}
+
+// Recarrega as abas e a semana do editor (usado pelo gerador da periodização
+// depois de trocar o plano de corrida inteiro).
+function runEdRecarregar(w){
+  const u=runEdGetU(); if(!u)return;
+  ensureAP(u);
+  const wks=runEdSemanas(u);
+  runEdW = wks.includes(w) ? w : (wks[0]||'Semana 1');
   runEdRenderTabs(u);
   renderRunEdW(runEdW);
 }

@@ -1838,4 +1838,138 @@ const PERIOD_CONFIG = {
     if(el) el.innerHTML = `<div class="per-item-nome" style="margin-bottom:10px">${esc(tituloPlano(doAluno.plano.plano))}</div>${visaoAlunoHtml(doAluno.plano.plano)}`;
     if(typeof abrirModal === 'function') abrirModal('modal-periodizacao');
   };
+
+  // ════════════════════════════════════════════════════════════════════
+  // GERADOR DE CORRIDA NO EDITOR DE CORRIDA DO CLIENTE (só a conta de admin)
+  // O personal escolhe distância, nível e número de semanas; o motor do
+  // planejador monta as semanas, e elas substituem a corrida do cliente
+  // quando ele toca em "Salvar plano de corrida" no editor.
+  // ════════════════════════════════════════════════════════════════════
+  function proximaSegunda(){
+    const h = new Date();
+    const t = Date.UTC(h.getFullYear(), h.getMonth(), h.getDate());
+    const dow = new Date(t).getUTCDay(); // 0 = domingo
+    return isoDe(t + ((8 - dow) % 7 || 7) * DIA);
+  }
+  const ger = { email: null, aberto: false, form: null, previa: null, erros: null };
+  function formPadrao(){ return { distancia: '10k', distanciaKm: '', nivel: 'intermediario', semanas: '12', inicio: proximaSegunda(), longaoAtualKm: '' }; }
+  P.geradorDisponivel = function(){ const me = eu(); return !!(me && me.isAdmin); };
+  // Config do planejador a partir do formulário do gerador.
+  function configDoGerador(f){
+    const sem = parseInt(f.semanas, 10);
+    const ini = lerData(f.inicio);
+    const fim = ini != null && sem > 0 ? isoDe(ini + (sem * 7 - 1) * DIA) : '';
+    return {
+      tipo: 'corrida', distancia: f.distancia, distanciaKm: f.distancia === 'outra' ? f.distanciaKm : '',
+      associarForca: false, nivel: f.nivel, inicio: f.inicio, fim,
+      longaoAtualKm: f.longaoAtualKm, observacoes: ''
+    };
+  }
+  function errosDoGerador(f){
+    const sem = parseInt(f.semanas, 10);
+    if(!(String(f.semanas).trim() && sem >= SEMANAS_MIN && sem <= SEMANAS_MAX && String(sem) === String(f.semanas).trim())) return [`Digite o número de semanas, de ${SEMANAS_MIN} a ${SEMANAS_MAX}.`];
+    return validar(normalizar(configDoGerador(f)));
+  }
+  // Plano de corrida do gerador no formato da tela do aluno, com os blocos
+  // que o editor mostra.
+  function runDoGerador(plano){
+    const run = paraAiPlanRun(plano);
+    Object.keys(run).forEach(k => {
+      run[k].sessions = run[k].sessions.map(x => ({
+        ...x,
+        blocos: (x.segmentos || []).map(g => `${g.label}: ${g.ref} (${g.min} min)`)
+      }));
+    });
+    return run;
+  }
+  function htmlGerador(){
+    const f = ger.form;
+    if(!ger.aberto){
+      return `<button type="button" class="btn-addex per-ger-abrir" onclick="PERIOD.geradorAbrir()">🤖 Gerar pela metodologia</button>`;
+    }
+    const pv = ger.previa;
+    const previa = pv ? `<div class="per-ger-previa">
+        <div class="per-vol"><b>${esc(tituloPlano(pv).replace(' + musculação', ''))}</b> · ${esc(NIVEIS[pv.nivel])} · ${esc(pv.totalSemanas)} semanas · ${esc(dataBrAno(pv.inicio))} a ${esc(dataBrAno(pv.fim))}</div>
+        <div class="per-dica">Ritmos pelo VDOT ${esc(pv.ritmos.vdot)}${pv.ritmos.estimado ? ' (estimativa pelo nível)' : ''}. Longão de ${esc(pv.longao.inicialKm)} km${pv.longao.estimado ? ' (estimado)' : ''} até ${esc(pv.longao.picoAlvoKm)} km.</div>
+        <div class="per-tabela-wrap"><table class="per-tabela per-tabela-ex">
+          <thead><tr><th>Sem.</th><th>Fase</th><th>Volume</th><th>Corridas</th></tr></thead>
+          <tbody>${pv.semanas.map((sem, i) => {
+            const ses = sessoesFinais(pv, i);
+            return `<tr><td class="per-n">${esc(sem.n)}</td><td>${esc(sem.faseNome)}${sem.deload ? '<span class="per-tag per-tag-deload">leve</span>' : ''}</td><td class="per-sr">${esc(String(sem.volumeKm).replace('.', ','))} km</td><td>${ses.map(x => esc(x.day + ' ' + x.type + ' ' + String(x.distKm).replace('.', ',') + ' km')).join('<br>')}</td></tr>`;
+          }).join('')}</tbody>
+        </table></div>
+        <div class="per-dica per-aviso"><b>Aplicar troca a corrida atual do cliente por estas ${esc(pv.totalSemanas)} semanas e o põe de volta na semana 1, a partir de ${esc(dataBrAno(pv.inicio))}.</b> Depois de aplicar, você ainda edita cada semana aqui embaixo. Para o cliente, nada muda até você tocar em "💾 Salvar plano de corrida".</div>
+        <button type="button" class="btn-p" onclick="PERIOD.geradorAplicar()">Aplicar no plano de corrida</button>
+      </div>` : '';
+    const outra = f.distancia === 'outra';
+    return `<div class="per-ger">
+      <div class="per-item-nome" style="margin-bottom:8px">🤖 Gerar pela metodologia</div>
+      <div class="per-duas">
+        <div class="fg"><label class="fl" for="per-ger-dist">Distância</label>
+          <select class="fi" id="per-ger-dist" onchange="PERIOD.geradorCampo('distancia',this.value)">${opcoes(DISTANCIAS, f.distancia)}<option value="outra"${outra ? ' selected' : ''}>Outra distância</option></select></div>
+        ${outra ? `<div class="fg"><label class="fl" for="per-ger-km">Distância (km)</label>
+          <input class="fi" id="per-ger-km" inputmode="decimal" placeholder="Ex.: 20" value="${esc(f.distanciaKm)}" onchange="PERIOD.geradorCampo('distanciaKm',this.value)"/></div>` : ''}
+        <div class="fg"><label class="fl" for="per-ger-nivel">Nível</label>
+          <select class="fi" id="per-ger-nivel" onchange="PERIOD.geradorCampo('nivel',this.value)">${opcoes(NIVEIS, f.nivel)}</select></div>
+        <div class="fg"><label class="fl" for="per-ger-sem">Semanas</label>
+          <input class="fi" id="per-ger-sem" type="number" inputmode="numeric" min="${SEMANAS_MIN}" max="${SEMANAS_MAX}" value="${esc(f.semanas)}" onchange="PERIOD.geradorCampo('semanas',this.value)"/></div>
+        <div class="fg"><label class="fl" for="per-ger-ini">Início</label>
+          <input class="fi" id="per-ger-ini" type="date" value="${esc(f.inicio)}" onchange="PERIOD.geradorCampo('inicio',this.value)"/></div>
+        <div class="fg"><label class="fl" for="per-ger-longao">Longão atual (km, opcional)</label>
+          <input class="fi" id="per-ger-longao" inputmode="decimal" placeholder="Em branco: estimado" value="${esc(f.longaoAtualKm)}" onchange="PERIOD.geradorCampo('longaoAtualKm',this.value)"/></div>
+      </div>
+      <div class="per-dica" style="margin:-4px 0 10px">A prova fica no último dia da última semana. Corridas por semana, treinos fortes e volume seguem a metodologia do planejador.</div>
+      ${ger.erros ? `<div class="per-erros">${ger.erros.map(esc).join('<br>')}</div>` : ''}
+      <div class="per-acoes">
+        <button type="button" class="btn-p" onclick="PERIOD.geradorPrevia()">Ver prévia</button>
+        <button type="button" class="st-btn" onclick="PERIOD.geradorFechar()">Fechar</button>
+      </div>
+      ${previa}
+    </div>`;
+  }
+  function desenharGerador(){
+    const el = typeof document !== 'undefined' ? document.getElementById('runed-gerador') : null;
+    if(el) el.innerHTML = P.geradorDisponivel() ? htmlGerador() : '';
+  }
+  // Chamado pelo editor de corrida ao abrir o cliente.
+  P.geradorMontar = function(email){
+    ger.email = email; ger.aberto = false; ger.form = formPadrao(); ger.previa = null; ger.erros = null;
+    desenharGerador();
+  };
+  P.geradorAbrir = function(){ if(!P.geradorDisponivel()) return; ger.aberto = true; desenharGerador(); };
+  P.geradorFechar = function(){ ger.aberto = false; ger.previa = null; ger.erros = null; desenharGerador(); };
+  P.geradorCampo = function(nome, valor){
+    if(!ger.form || !(nome in ger.form)) return;
+    ger.form[nome] = String(valor == null ? '' : valor);
+    ger.previa = null; ger.erros = null;
+    if(nome === 'distancia') desenharGerador();
+  };
+  P.geradorPrevia = function(){
+    if(!P.geradorDisponivel() || !ger.form) return;
+    const erros = errosDoGerador(ger.form);
+    if(erros.length){ ger.erros = erros; ger.previa = null; desenharGerador(); return; }
+    const r = gerar(configDoGerador(ger.form));
+    if(r.erros){ ger.erros = r.erros; ger.previa = null; desenharGerador(); return; }
+    ger.erros = null; ger.previa = r.plano;
+    desenharGerador();
+  };
+  P.geradorAplicar = async function(){
+    if(!P.geradorDisponivel() || !ger.previa) return;
+    const u = typeof admGetAluno === 'function' ? admGetAluno(ger.email) : null;
+    if(!u){ avisar('Cliente não encontrado.', 'warn'); return; }
+    const pv = ger.previa;
+    if(typeof fqConfirm === 'function' && !await fqConfirm('Trocar a corrida do cliente?',
+      `O plano de corrida de ${u.name || 'o cliente'} passa a ter estas ${pv.totalSemanas} semanas, e ele volta para a semana 1 a partir de ${dataBrAno(pv.inicio)}. Ele só vê a mudança depois que você tocar em "Salvar plano de corrida".`, 'Aplicar', '🤖')) return;
+    if(typeof ensureAP === 'function') ensureAP(u);
+    u.aiPlan = u.aiPlan || {};
+    u.aiPlan.run = runDoGerador(pv);
+    u.runWeek = 1; u.runDone = {};
+    u.runInicio = new Date(lerData(pv.inicio)).toISOString();
+    if(typeof runEdPersistLocal === 'function') runEdPersistLocal(u);
+    ger.aberto = false; ger.previa = null;
+    desenharGerador();
+    if(typeof runEdRecarregar === 'function') runEdRecarregar('Semana 1');
+    avisar(`🤖 ${pv.totalSemanas} semanas aplicadas. Revise e toque em "Salvar plano de corrida" para enviar ao cliente.`, 'ok', 7000);
+  };
+  P._gerador = { configDoGerador, errosDoGerador, runDoGerador, proximaSegunda, estado: ger };
 })();
