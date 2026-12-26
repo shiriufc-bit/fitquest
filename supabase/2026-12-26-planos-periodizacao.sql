@@ -8,20 +8,24 @@
 --     frequência de força);
 --   • status: ativo, pausado ou concluido. Só um plano ativo por aluno.
 --
--- Quem pode o quê depois disso:
+-- Quem pode o quê depois disso (por enquanto o planejador é só seu):
 --   • o admin (alunos.is_admin = true) lê e grava planos de qualquer aluno;
---   • o personal ATUAL do aluno (alunos.personal_id = id dele), com cadastro
---     de personal aprovado, lê e grava os planos desse aluno. Se o aluno
---     trocar de personal, o antigo deixa de ver os planos;
+--   • os outros personais: NÃO leem nem gravam nada, nem pela API. A liberação
+--     para eles está na PARTE B, para rodar só quando você decidir abrir;
 --   • o próprio aluno: NÃO lê nada por enquanto. A leitura do aluno está na
---     PARTE B, para rodar só quando você liberar a periodização para os alunos.
+--     PARTE C, para rodar só quando você liberar a periodização para os alunos;
 --   • quem não está logado não vê nada.
 --
 -- COMO APLICAR
 --   1) Dashboard > SQL Editor > colar a PARTE A inteira > Run.
 --      Pode rodar de novo sem problema (tudo usa "if not exists"/"or replace").
---   2) Testar (PARTE C).
---   3) Só quando for liberar para os alunos: rodar a PARTE B e mudar
+--      Se você já tinha rodado a versão anterior desta PARTE A (a que deixava
+--      os personais aprovados gerirem os próprios alunos), rode a PARTE A de
+--      novo: ela troca a função de permissão e fecha esse acesso.
+--   2) Testar (PARTE D).
+--   3) Só quando for liberar para os outros personais: rodar a PARTE B e mudar
+--      PERIOD_CONFIG.personais para true em periodizacao.js (num PR).
+--   4) Só quando for liberar para os alunos: rodar a PARTE C e mudar
 --      PERIOD_CONFIG.alunos para true em periodizacao.js (num PR).
 --
 -- O app funciona sem esta tabela: o painel só avisa que falta rodar a migração.
@@ -96,7 +100,9 @@ create trigger fq_periodizacao_protege
   for each row execute function public.fq_periodizacao_protege();
 
 -- Quem está logado pode gerir (ler e gravar) os planos deste aluno?
--- "security definer" para consultar alunos sem depender das regras de leitura dela.
+-- Por enquanto: só o admin. "security definer" para consultar alunos sem
+-- depender das regras de leitura dela. (O parâmetro aluno já fica aqui para a
+-- versão da PARTE B, que olha o personal de cada aluno.)
 create or replace function public.fq_pode_gerir_periodizacao(aluno uuid)
 returns boolean
 language sql
@@ -104,18 +110,10 @@ stable
 security definer
 set search_path = public
 as $$
-  select auth.uid() is not null and (
-    -- 1) admin
-    exists (select 1 from public.alunos a
-            where a.id::text = auth.uid()::text and a.is_admin is true)
-    -- 2) personal atual do aluno, com cadastro de personal aprovado
-    or exists (select 1
-                 from public.alunos al
-                 join public.alunos p on p.id::text = auth.uid()::text
-                where al.id::text = aluno::text
-                  and al.personal_id::text = auth.uid()::text
-                  and p.personal_status = 'aprovado')
-  )
+  select auth.uid() is not null
+    and aluno is not null
+    and exists (select 1 from public.alunos a
+                where a.id::text = auth.uid()::text and a.is_admin is true)
 $$;
 
 revoke all on function public.fq_pode_gerir_periodizacao(uuid) from public, anon;
@@ -147,7 +145,34 @@ create policy "fq_periodizacao_apagar"
   on public.planos_periodizacao for delete to authenticated
   using (public.fq_pode_gerir_periodizacao(aluno_id));
 
--- ═══════════════ PARTE B — liberar a leitura para o aluno (AINDA NÃO) ═══════════════
+-- ═══════════════ PARTE B — liberar para os outros personais (AINDA NÃO) ═══════════════
+-- Rodar só quando for abrir o planejador para os outros personais. Cada
+-- personal aprovado passa a ler e gravar os planos dos alunos vinculados a ele
+-- (alunos.personal_id = id dele). Se o aluno trocar de personal, o antigo
+-- deixa de ver os planos. O admin continua vendo tudo.
+--
+-- create or replace function public.fq_pode_gerir_periodizacao(aluno uuid)
+-- returns boolean
+-- language sql
+-- stable
+-- security definer
+-- set search_path = public
+-- as $$
+--   select auth.uid() is not null and (
+--     exists (select 1 from public.alunos a
+--             where a.id::text = auth.uid()::text and a.is_admin is true)
+--     or exists (select 1
+--                  from public.alunos al
+--                  join public.alunos p on p.id::text = auth.uid()::text
+--                 where al.id::text = aluno::text
+--                   and al.personal_id::text = auth.uid()::text
+--                   and p.personal_status = 'aprovado')
+--   )
+-- $$;
+--
+-- Para voltar atrás: rodar de novo a função da PARTE A (só admin).
+
+-- ═══════════════ PARTE C — liberar a leitura para o aluno (AINDA NÃO) ═══════════════
 -- Rodar só quando for liberar a periodização para os alunos. O aluno só lê
 -- os próprios planos; continua sem poder criar, editar ou apagar.
 --
@@ -158,12 +183,14 @@ create policy "fq_periodizacao_apagar"
 --
 -- Para voltar atrás: drop policy "fq_periodizacao_ler_aluno" on public.planos_periodizacao;
 
--- ═══════════════ PARTE C — testar ═══════════════
+-- ═══════════════ PARTE D — testar ═══════════════
 -- • Entrar como admin > abrir um aluno > aba Treino > "📅 Periodização" >
 --   Novo plano > Gerar periodização > Salvar plano. O plano aparece na lista.
 -- • Criar um segundo plano para o mesmo aluno: o primeiro fica Pausado.
 -- • Entrar como aluno: nada de periodização aparece no app (e, pela API, a
---   tabela volta vazia para ele enquanto a PARTE B não for rodada).
+--   tabela volta vazia para ele enquanto a PARTE C não for rodada).
+-- • Entrar como outro personal: nada de periodização aparece no painel (e,
+--   pela API, a tabela volta vazia para ele enquanto a PARTE B não for rodada).
 -- • Conferir no SQL Editor:
 --   select aluno_id, status, data_inicio, data_fim, plano->>'totalSemanas' as semanas
 --     from public.planos_periodizacao order by criado_em desc;

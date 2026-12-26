@@ -392,7 +392,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
-  await teste('migração: tabela, um ativo por aluno, RLS e aluno ainda sem leitura', () => {
+  await teste('migração: tabela, um ativo por aluno, RLS só para o admin, personais e alunos ainda sem acesso', () => {
     assert.match(sql, /create table if not exists public\.planos_periodizacao/);
     for (const col of ['aluno_id', 'personal_id', 'status', 'config', 'plano', 'data_inicio', 'data_fim', 'versao_logica', 'criado_em', 'atualizado_em']) {
       assert.match(sql, new RegExp('\\n  ' + col + '\\s'), 'coluna ' + col);
@@ -401,11 +401,14 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sql, /create unique index if not exists planos_periodizacao_um_ativo[\s\S]*where status = 'ativo'/);
     assert.match(sql, /enable row level security/);
     assert.match(sql, /revoke all on table public\.planos_periodizacao from anon/);
-    assert.match(sql, /personal_status = 'aprovado'/);
-    assert.match(sql, /al\.personal_id::text = auth\.uid\(\)::text/);
     assert.match(sql, /with check \(personal_id::text = auth\.uid\(\)::text/);
-    // Leitura do aluno só nas linhas comentadas da PARTE B.
     const ativas = sql.split('\n').filter(l => !l.trim().startsWith('--')).join('\n');
+    // Por enquanto só o admin gere: a regra do personal fica nas linhas comentadas da PARTE B.
+    const funcao = ativas.match(/create or replace function public\.fq_pode_gerir_periodizacao[\s\S]*?\$\$;/)[0];
+    assert.match(funcao, /a\.is_admin is true/);
+    assert.doesNotMatch(funcao, /personal_id|personal_status/, 'personais ainda sem acesso no banco');
+    assert.match(sql, /--\s+and p\.personal_status = 'aprovado'/);
+    // Leitura do aluno só nas linhas comentadas da PARTE C.
     assert.doesNotMatch(ativas, /fq_periodizacao_ler_aluno/);
     assert.match(sql, /-- create policy "fq_periodizacao_ler_aluno"/);
     for (const pol of ['fq_periodizacao_ler_gestor', 'fq_periodizacao_criar', 'fq_periodizacao_editar', 'fq_periodizacao_apagar']) {
