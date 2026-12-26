@@ -1031,7 +1031,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
 
   // ── segurança das telas ─────────────────────────────────────────
   // ── plano de corrida da anamnese do aluno ───────────────────────
-  await teste('anamnese: o plano do aluno sai da planilha, com as semanas até a prova e os dias da planilha', () => {
+  await teste('anamnese: o plano do aluno sai da planilha, com as semanas até a prova e os dias da planilha, sem perguntar os dias', () => {
     const emDias = d => { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() + d); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
     const an = { tempo: 'Intermediário (6 meses - 2 anos)', dias: '3x', dur: '60-90 min', local: 'Academia completa', obj: ['Correr'],
       nasc: '1994-05-10', peso: '70', altura: '170', lesoes: ['Nenhuma dor ou lesão'], saude: ['Nenhuma das anteriores'],
@@ -1064,6 +1064,11 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     // Lesão no joelho ainda baixa um nível.
     const joelho = gerar({ lesoes: ['Joelho'], dataProva: '' });
     igual(joelho.semanas['Semana 1'].sessions.map(x => x.codigo), L.PLANILHA_CORRIDA.ini21[0].map(t => t[1]), 'lesão: planilha do iniciante');
+    // A anamnese não pergunta mais os dias de corrida.
+    assert.doesNotMatch(html_index, /name="diascorrida"|Quantos dias por semana você consegue correr/);
+    assert.doesNotMatch(html_index, /gr\('diascorrida'\)/);
+    const semDias = gerar({ diasCorrida: undefined, dataProva: '' });
+    assert.strictEqual(semDias.semanas['Semana 1'].sessions.length, L.PLANILHA_CORRIDA.int21[0].length, 'sem a resposta, o plano sai igual');
     // Sem o periodizacao.js carregado: planos fixos de antes, com os dias do aluno.
     const guardado = P.planilhaDaAnamnese;
     try {

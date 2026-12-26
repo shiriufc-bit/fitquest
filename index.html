@@ -1899,14 +1899,6 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="fg"><label class="fl" data-i18n="anam.176129adf1">Qual seu ritmo confortável atual de corrida? <span style="font-weight:400;color:var(--mu)" data-i18n="ui.1f329f6dd2">(opcional — deixe em branco se não sabe)</span></label>
         <input class="fi" type="text" id="a-ritmoatual" placeholder="Ex: 6:30 (min por km)"/>
       </div>
-      <div class="fg" data-required="1"><label class="fl">Quantos dias por semana você consegue correr?</label>
-        <div class="rg" id="rg-diascorrida">
-          <label class="ro"><input type="radio" name="diascorrida" value="2x">2x</label>
-          <label class="ro"><input type="radio" name="diascorrida" value="3x">3x</label>
-          <label class="ro"><input type="radio" name="diascorrida" value="4x">4x</label>
-          <label class="ro"><input type="radio" name="diascorrida" value="5x">5x</label>
-        </div>
-      </div>
       <div class="fg"><label class="fl">Data da prova <span style="font-weight:400;color:var(--mu)">(opcional — se você já tem uma prova marcada)</span></label>
         <input class="fi" type="date" id="a-dataprova"/>
       </div>
@@ -8050,7 +8042,8 @@ async function submitAnamCorrida(){
   if(!ehPagoAgora) mcBruto = mcBruto.filter(v=>!PREMIUM_MC.includes(v));
   const especifica={
     mc:mcBruto,nivelCorrida:gr('nivelcorrida'),ritmoAtual:gv('a-ritmoatual'),
-    diasCorrida:gr('diascorrida'),dataProva:gv('a-dataprova'),
+    // Sem a pergunta de dias de corrida: as corridas por semana são as da planilha.
+    dataProva:gv('a-dataprova'),
     lesoes:gc('cg-lesoes-corrida'),dorInt:gr('dorint-corrida'),dorTempo:gr('dortempo-corrida'),
     temJoelho:gc('cg-lesoes-corrida').some(l=>l.includes('Joelho')),
     temLombar:gc('cg-lesoes-corrida').some(l=>l.includes('Lombar')||l.includes('Hérnia')),
@@ -8293,7 +8286,9 @@ function RD_perfil(an,semente){
     if(!(ritmoAtual>=3&&ritmoAtual<=15))ritmoAtual=null;
   }
 
-  // Dias por semana disponíveis pra correr (2 a 5 — nunca 1) e data da prova, se informada
+  // Dias por semana pra correr: a anamnese não pergunta mais (o plano segue os
+  // dias da planilha). Fica só para anamneses antigas e para os planos fixos,
+  // usados quando o periodizacao.js não carrega (padrão 3). Data da prova, se informada.
   const diasCorrida=parseInt((an.diasCorrida||'3x').replace(/\D/g,''))||3;
   const dataProva=an.dataProva||null;
 
