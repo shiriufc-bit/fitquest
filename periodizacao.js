@@ -1379,7 +1379,8 @@ const PERIOD_CONFIG = {
   // Botão no detalhe do cliente (aba Treino).
   P.botaoCliente = function(u, contexto){
     if(!u || !P.podeUsar(contexto)) return '';
-    return `<button class="st-btn per-btn-cliente" onclick="PERIOD.abrir('${escA(u.email)}','${escA(contexto)}')">📅 Periodização</button>`;
+    return `<button class="st-btn per-btn-cliente" onclick="PERIOD.abrir('${escA(u.email)}','${escA(contexto)}')">📅 Periodização</button>`
+      + (P.resumoDisponivel() ? `<button class="st-btn per-btn-cliente" onclick="PERIOD.resumoAbrir('${escA(u.email)}')">📈 Resumo da corrida (PDF)</button>` : '');
   };
 
   // ════════════════════════════════════════════════════════════════════
@@ -2276,4 +2277,248 @@ const PERIOD_CONFIG = {
     avisar(`🤖 ${pv.totalSemanas} semanas aplicadas${gym ? ', com a musculação' : ''}. Revise e toque em "Salvar plano de corrida" para enviar ao cliente.`, 'ok', 7000);
   };
   P._gerador = { configDoGerador, errosDoGerador, runDoGerador, gymDoGerador, proximaSegunda, estado: ger };
+  // ════════════════════════════════════════════════════════════════════
+  // RESUMO DA CORRIDA PARA O CLIENTE (imagem e PDF)
+  // A partir do plano de corrida salvo do cliente (aiPlan.run): um gráfico
+  // com os km de cada semana, mês a mês, e os períodos até a prova em
+  // linguagem simples. Só o primeiro nome do cliente aparece. Só o admin.
+  // ════════════════════════════════════════════════════════════════════
+  const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const DIA_IDX = { Seg: 0, Ter: 1, Qua: 2, Qui: 3, Sex: 4, 'Sáb': 5, Dom: 6 };
+  const TITULO_PERIODO = { base: 'Construindo a base', desen: 'Ganhando resistência', pico: 'Fase mais forte', taper: 'Reta final e prova' };
+  function dataUTC(t){ return new Date(t); }
+  function dataCurta(t){ const d = dataUTC(t); return d.getUTCDate() + ' ' + MESES_CURTOS[d.getUTCMonth()]; }
+  function dataLonga(t){ const d = dataUTC(t); return d.getUTCDate() + ' de ' + MESES_LONGOS[d.getUTCMonth()] + ' de ' + d.getUTCFullYear(); }
+  function diaDaSemana(t){ return DIAS_LONGOS[dataUTC(t).getUTCDay()]; }
+  function km1(v){ return String(Math.round(v * 10) / 10).replace('.', ','); }
+  function kmInt(v){ return String(Math.round(v)); }
+  function primeiroNome(u){ return String((u && u.name) || '').trim().split(/\s+/)[0] || 'Você'; }
+  function nomeDaProvaKm(km){
+    if(Math.abs(km - 21.1) < 0.6) return { curto: '21 km', longo: 'meia maratona', frase: 'a meia maratona: 21 km' };
+    if(Math.abs(km - 42.2) < 1) return { curto: '42 km', longo: 'maratona', frase: 'a maratona: 42 km' };
+    const t = km1(km) + ' km';
+    return { curto: t, longo: 'prova de ' + t, frase: 'a prova de ' + t };
+  }
+  function ehProva(s){ return !!s && (s.chave === 'PROVA' || /prova/i.test(s.type || '') && !/ritmo de prova/i.test(s.type || '')); }
+  function ehTeste(s){ return !!s && (s.chave === 'TESTE' || /^teste/i.test(s.type || '')); }
+  // Dados do resumo. dataProvaIso: a data real da prova ('AAAA-MM-DD'); sem
+  // ela, vale a da anamnese do cliente e, por último, o dia da prova no plano.
+  function resumoCorrida(u, dataProvaIso){
+    const run = u && u.aiPlan && u.aiPlan.run;
+    const chaves = run ? Object.keys(run).filter(k => /^Semana \d+$/.test(k) && run[k] && Array.isArray(run[k].sessions))
+      .sort((a, b) => parseInt(a.split(' ')[1], 10) - parseInt(b.split(' ')[1], 10)) : [];
+    if(chaves.length < 2) return { erro: 'Este cliente ainda não tem um plano de corrida com semanas.' };
+    const iniIso = String((u && u.runInicio) || '').slice(0, 10);
+    const t0 = lerData(iniIso);
+    if(t0 == null) return { erro: 'O plano de corrida deste cliente não tem data de início.' };
+    const semanas = chaves.map((k, i) => {
+      const ses = run[k].sessions.filter(Boolean);
+      const ultima = i === chaves.length - 1;
+      const corridas = ses.filter(s => !(ultima && ehProva(s)));
+      const vol = Number(run[k].volumeSemana) > 0 ? Number(run[k].volumeSemana) : ses.reduce((a, s) => a + (Number(s.distKm) || 0), 0);
+      return { n: i + 1, inicio: t0 + i * 7 * DIA, volumeKm: Math.round(vol * 10) / 10, corridas: ses.length,
+        longaoKm: Math.max(0, ...corridas.map(s => Number(s.distKm) || 0)), sessoes: ses };
+    });
+    const ult = semanas[semanas.length - 1];
+    const prova = ult.sessoes.find(ehProva);
+    if(!prova) return { erro: 'A última semana do plano não tem a prova.' };
+    const kmProva = Number(prova.distKm) || 0;
+    const tPlano = ult.inicio + (DIA_IDX[prova.day] != null ? DIA_IDX[prova.day] : 6) * DIA;
+    const tInformada = lerData(dataProvaIso) != null ? lerData(dataProvaIso) : lerData(u && u.anamnese && u.anamnese.dataProva);
+    const tProva = tInformada != null && tInformada >= ult.inicio - 7 * DIA ? tInformada : tPlano;
+    const testes = [];
+    semanas.forEach(s => s.sessoes.filter(ehTeste).forEach(x => {
+      const km = Number((/(\d+(?:[.,]\d+)?)\s*km/i.exec(x.type || '') || [])[1] ? String((/(\d+(?:[.,]\d+)?)\s*km/i.exec(x.type) || [])[1]).replace(',', '.') : x.distKm) || 0;
+      testes.push({ semana: s.n, km, t: s.inicio + (DIA_IDX[x.day] != null ? DIA_IDX[x.day] : 5) * DIA });
+    }));
+    const faixa = kmProva >= 30 ? '42k' : (kmProva >= 15 ? '21k' : (kmProva >= 7.5 ? '10k' : '5k'));
+    const ids = fasesDaCorrida(semanas, faixa);
+    const periodos = [];
+    ids.forEach((id, i) => {
+      const p = periodos[periodos.length - 1];
+      if(p && p.id === id) p.semanas.push(semanas[i]); else periodos.push({ id, semanas: [semanas[i]] });
+    });
+    const nome = nomeDaProvaKm(kmProva);
+    let corridasAntes = null;
+    periodos.forEach((p, k) => {
+      const ss = p.semanas, ultimoP = k === periodos.length - 1;
+      const a = ss[0].n, b = ss[ss.length - 1].n;
+      p.titulo = TITULO_PERIODO[p.id];
+      p.datas = (a === b ? `Semana ${a}` : (b === a + 1 ? `Semanas ${a} e ${b}` : `Semanas ${a} a ${b}`)) + ' · '
+        + dataCurta(ss[0].inicio) + ' a ' + dataCurta(ultimoP ? tProva : ss[ss.length - 1].inicio + 6 * DIA);
+      const semProva = ultimoP ? ss.slice(0, -1) : ss;
+      const base = semProva.length ? semProva : ss;
+      const vols = base.map(s => s.volumeKm), corr = base.map(s => s.corridas);
+      const cMin = Math.min(...corr), cMax = Math.max(...corr);
+      const corrTxt = cMin === cMax ? `${cMax} corridas por semana` : `${cMin} a ${cMax} corridas por semana`;
+      const vMin = Math.min(...vols), vMax = Math.max(...vols), lMax = Math.max(...base.map(s => s.longaoKm));
+      const testesP = testes.filter(t => t.semana >= a && t.semana <= b);
+      const frasesTeste = testesP.map(t => `No ${diaDaSemana(t.t)} ${dataUTC(t.t).getUTCDate()} de ${MESES_LONGOS[dataUTC(t.t).getUTCMonth()]}, um teste de ${km1(t.km)} km mostra quanto você evoluiu.`);
+      let txt;
+      if(p.id === 'base') txt = `Você começa com ${corrTxt}, entre ${kmInt(vMin)} e ${kmInt(vMax)} km, misturando corridas leves com treinos de ritmo variado.`;
+      else if(p.id === 'desen') txt = `${corridasAntes != null && cMax > corridasAntes ? 'Passam a ser' : 'São'} ${corrTxt} e o volume sobe aos poucos, de ${kmInt(vMin)} para perto de ${kmInt(vMax)} km. A corrida mais longa da semana cresce até ${kmInt(lMax)} km.`;
+      else if(p.id === 'pico') txt = `É o ponto alto do plano: a corrida mais longa chega a ${kmInt(lMax)} km${kmProva > 0 && lMax >= kmProva * 0.75 ? ', perto da distância da prova' : ''}.`;
+      else txt = `Os treinos ficam mais curtos para você chegar à prova com as pernas descansadas e com energia. No ${diaDaSemana(tProva)} ${dataUTC(tProva).getUTCDate()} de ${MESES_LONGOS[dataUTC(tProva).getUTCMonth()]}, ${nome.frase}! A última barra do gráfico já inclui a prova.`;
+      p.texto = [txt].concat(frasesTeste).join(' ');
+      corridasAntes = cMax;
+    });
+    return {
+      nome: primeiroNome(u), kmProva, prova: nome, tInicio: t0, tProva,
+      periodo: dataLonga(t0) + ' a ' + dataLonga(tProva),
+      semanas: semanas.map((s, i) => ({ n: s.n, inicio: s.inicio, volumeKm: s.volumeKm, fase: ids[i] })),
+      testes, periodos: periodos.map(p => ({ id: p.id, titulo: p.titulo, datas: p.datas, texto: p.texto }))
+    };
+  }
+
+  // Desenho em canvas (1080 px de largura, formato de celular).
+  const COR_FASE = { base: '#FF8C78', desen: '#F03C28', pico: '#E10600', taper: '#969696' };
+  const NOME_FASE = { base: 'Base', desen: 'Resistência', pico: 'Mais forte', taper: 'Reta final' };
+  function desenharResumo(d){
+    if(typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas');
+    const ctx = cv && cv.getContext ? cv.getContext('2d') : null;
+    if(!ctx) return null;
+    const W = 1080, pad = 60, cw = W - 2 * pad;
+    const fonte = (peso, px) => `${peso} ${px}px Inter, system-ui, sans-serif`;
+    const quebra = (txt, f, larg) => {
+      ctx.font = f; const linhas = []; let atual = '';
+      String(txt).split(/\s+/).forEach(p => { const t = (atual + ' ' + p).trim(); if(ctx.measureText(t).width <= larg) atual = t; else { if(atual) linhas.push(atual); atual = p; } });
+      if(atual) linhas.push(atual); return linhas;
+    };
+    const blocos = d.periodos.map(p => quebra(p.texto, fonte(400, 28), cw - 80));
+    const alturaCards = blocos.reduce((a, l) => a + 24 + 48 + 44 + l.length * 40 + 20 + 24, 0);
+    const H = 230 + 640 + 70 + 64 + alturaCards + 90;
+    cv.width = W; cv.height = H;
+    ctx.fillStyle = '#080808'; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, '#2c0605'); g.addColorStop(1, '#080808');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 380);
+    ctx.textBaseline = 'top';
+    let y = pad;
+    ctx.fillStyle = '#E10600'; ctx.font = fonte(800, 22); ctx.fillText('FITQUEST · CORRIDA', pad, y); y += 44;
+    ctx.fillStyle = '#fff'; ctx.font = fonte(900, 56); ctx.fillText(`${d.nome}, rumo aos ${d.prova.curto}`, pad, y, cw); y += 76;
+    ctx.fillStyle = '#bebebe'; ctx.font = fonte(400, 30); ctx.fillText(`Quantos km você corre por semana, até a ${d.prova.longo}`, pad, y, cw); y += 46;
+    ctx.fillStyle = '#828282'; ctx.font = fonte(600, 24); ctx.fillText(d.periodo, pad, y, cw); y += 60;
+    // gráfico
+    const gx0 = pad + 50, gx1 = W - pad, gy0 = y + 30, gy1 = y + 560;
+    const vMaxDados = Math.max(...d.semanas.map(s => s.volumeKm), 1);
+    const passo = vMaxDados > 60 ? 20 : 10;
+    const vmax = Math.ceil((vMaxDados * 1.1) / passo) * passo;
+    ctx.font = fonte(400, 22); ctx.fillStyle = '#828282'; ctx.fillText('km por semana', pad, gy0 - 40);
+    for(let v = 0; v <= vmax; v += passo){
+      const yy = gy1 - (gy1 - gy0) * v / vmax;
+      ctx.strokeStyle = '#282828'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, yy); ctx.lineTo(gx1, yy); ctx.stroke();
+      ctx.fillStyle = '#828282'; ctx.fillText(String(v), pad, yy - 13);
+    }
+    const n = d.semanas.length, slot = (gx1 - gx0) / n, bw = slot * 0.68;
+    const barra = (x, yy, w, h, r) => { ctx.beginPath(); ctx.moveTo(x, yy + h); ctx.lineTo(x, yy + r); ctx.quadraticCurveTo(x, yy, x + r, yy); ctx.lineTo(x + w - r, yy); ctx.quadraticCurveTo(x + w, yy, x + w, yy + r); ctx.lineTo(x + w, yy + h); ctx.closePath(); ctx.fill(); };
+    d.semanas.forEach((s, i) => {
+      const x = gx0 + i * slot + (slot - bw) / 2, yy = gy1 - (gy1 - gy0) * s.volumeKm / vmax;
+      ctx.fillStyle = COR_FASE[s.fase] || '#F03C28'; barra(x, yy, bw, gy1 - yy, Math.min(6, bw / 2));
+    });
+    const marca = (i, txt) => {
+      const s = d.semanas[i]; const x = gx0 + i * slot + slot / 2, yy = gy1 - (gy1 - gy0) * s.volumeKm / vmax;
+      ctx.font = fonte(700, 22); const tw = ctx.measureText(txt).width;
+      const bx = Math.min(Math.max(x - tw / 2 - 10, gx0), gx1 - tw - 20);
+      ctx.fillStyle = '#282828'; ctx.beginPath(); ctx.rect(bx, yy - 52, tw + 20, 36); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, bx + 10, yy - 47);
+    };
+    d.testes.forEach(t => marca(t.semana - 1, `Teste ${km1(t.km)} km`));
+    marca(n - 1, `Prova ${d.prova.curto}`);
+    let mesAnt = null;
+    ctx.font = fonte(700, 26);
+    d.semanas.forEach((s, i) => {
+      const m = dataUTC(s.inicio + 6 * DIA).getUTCMonth();
+      if(m !== mesAnt){
+        const x = gx0 + i * slot;
+        if(mesAnt != null){ ctx.strokeStyle = '#3c3c3c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, gy1 + 6); ctx.lineTo(x, gy1 + 46); ctx.stroke(); }
+        if(slot * (d.semanas.length - i) > 40){ ctx.fillStyle = '#bebebe'; ctx.fillText(MESES_CURTOS[m].toUpperCase(), x + 8, gy1 + 14); }
+        mesAnt = m;
+      }
+    });
+    y = gy1 + 80;
+    let lx = pad; ctx.font = fonte(600, 24);
+    [...new Set(d.semanas.map(s => s.fase))].forEach(f => {
+      ctx.fillStyle = COR_FASE[f]; ctx.fillRect(lx, y + 6, 22, 22);
+      ctx.fillStyle = '#bebebe'; ctx.fillText(NOME_FASE[f], lx + 32, y + 2);
+      lx += 32 + ctx.measureText(NOME_FASE[f]).width + 40;
+    });
+    y += 70;
+    ctx.fillStyle = '#fff'; ctx.font = fonte(800, 36); ctx.fillText('Como vai ser cada período', pad, y); y += 64;
+    d.periodos.forEach((p, k) => {
+      const linhas = blocos[k];
+      const h = 24 + 48 + 44 + linhas.length * 40 + 20;
+      ctx.fillStyle = '#171717'; ctx.fillRect(pad, y, cw, h);
+      ctx.fillStyle = COR_FASE[p.id]; ctx.fillRect(pad, y, 10, h);
+      let yy = y + 24;
+      ctx.fillStyle = '#fff'; ctx.font = fonte(800, 34); ctx.fillText(p.titulo, pad + 40, yy); yy += 48;
+      ctx.fillStyle = p.id === 'taper' ? '#bebebe' : COR_FASE[p.id]; ctx.font = fonte(600, 24); ctx.fillText(p.datas, pad + 40, yy); yy += 44;
+      ctx.fillStyle = '#dcdcdc'; ctx.font = fonte(400, 28);
+      linhas.forEach(l => { ctx.fillText(l, pad + 40, yy); yy += 40; });
+      y += h + 24;
+    });
+    ctx.fillStyle = '#828282'; ctx.font = fonte(400, 24); ctx.fillText('Cada semana vem com os treinos do dia no app FitQuest.', pad, y + 10);
+    return cv;
+  }
+
+  // Tela: data da prova, prévia e os botões de baixar.
+  const res = { email: null, data: '' };
+  P.resumoDisponivel = function(){ const me = eu(); return !!(me && me.isAdmin); };
+  P.resumoAbrir = function(email){
+    if(!P.resumoDisponivel()) return;
+    const u = alunoPorEmail(email);
+    if(!u){ avisar('Cliente não encontrado.', 'warn'); return; }
+    res.email = email;
+    const r = resumoCorrida(u);
+    res.data = r.erro ? '' : isoDe(r.tProva);
+    desenharResumoTela();
+    if(typeof abrirModal === 'function') abrirModal('modal-periodizacao');
+  };
+  function desenharResumoTela(){
+    const tit = document.getElementById('per-titulo'), el = document.getElementById('per-conteudo');
+    const u = alunoPorEmail(res.email);
+    if(tit) tit.textContent = '📈 Resumo da corrida' + (u ? ' · ' + primeiroNome(u) : '');
+    if(!el) return;
+    const r = u ? resumoCorrida(u, res.data) : { erro: 'Cliente não encontrado.' };
+    if(r.erro){ el.innerHTML = `<div class="per-erros">${esc(r.erro)}</div><div class="per-dica">Gere ou edite o plano em "🏃 Editar corrida" e salve antes.</div>`; return; }
+    const cv = desenharResumo(r);
+    let img = '';
+    try{ img = cv && cv.toDataURL ? cv.toDataURL('image/png') : ''; }catch(e){ img = ''; }
+    el.innerHTML = `<div class="per-form">
+      <div class="fg"><label class="fl" for="per-res-data">Data da prova</label>
+        <input class="fi" type="date" id="per-res-data" value="${esc(res.data)}" onchange="PERIOD.resumoData(this.value)"/>
+        <div class="per-dica">${esc(diaDaSemana(r.tProva).replace(/^./, c => c.toUpperCase()))}, ${esc(dataLonga(r.tProva))}. Confira antes de enviar: a imagem usa esta data.</div></div>
+      <div class="per-acoes">
+        <button type="button" class="btn-p" onclick="PERIOD.resumoBaixar('pdf')">📄 Baixar PDF</button>
+        <button type="button" class="st-btn" onclick="PERIOD.resumoBaixar('png')">🖼️ Baixar imagem</button>
+      </div>
+      ${img ? `<img class="per-res-previa" alt="Prévia do resumo da corrida" src="${esc(img)}" style="width:100%;border-radius:12px;margin-top:12px"/>` : '<div class="per-dica">A prévia aparece aqui.</div>'}
+      <div class="per-dica" style="margin-top:8px">Só o primeiro nome do cliente aparece. Os km são os do plano de corrida salvo dele.</div>
+    </div>`;
+  }
+  P.resumoData = function(v){ res.data = lerData(v) != null ? v : ''; desenharResumoTela(); };
+  P.resumoBaixar = async function(formato){
+    if(!P.resumoDisponivel()) return;
+    const u = alunoPorEmail(res.email);
+    const r = u ? resumoCorrida(u, res.data) : { erro: 'Cliente não encontrado.' };
+    if(r.erro){ avisar(r.erro, 'warn'); return; }
+    try{ if(document.fonts && document.fonts.load) await Promise.all(['400', '600', '700', '800', '900'].map(w => document.fonts.load(`${w} 30px Inter`))); }catch(e){}
+    const cv = desenharResumo(r);
+    if(!cv){ avisar('Não consegui desenhar o resumo neste aparelho.', 'warn'); return; }
+    const base = `Resumo-corrida-${r.nome}`.replace(/[^\wÀ-ÿ-]+/g, '-');
+    if(formato === 'png'){
+      const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+      if(blob && typeof fqEntregarImagem === 'function') await fqEntregarImagem(blob, base + '.png');
+      return;
+    }
+    if(typeof garantirPDFPronto === 'function' && !(await garantirPDFPronto())){ avisar('Gerador de PDF indisponível agora. Use "Baixar imagem".', 'warn', 8000); return; }
+    const { jsPDF } = window.jspdf;
+    const wMm = 210, hMm = wMm * cv.height / cv.width;
+    const doc = new jsPDF({ unit: 'mm', format: [wMm, hMm], orientation: 'portrait' });
+    doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, wMm, hMm, undefined, 'FAST');
+    if(typeof baixarPDFRobusto === 'function') await baixarPDFRobusto(doc, base + '.pdf'); else doc.save(base + '.pdf');
+  };
+  P._resumo = { resumoCorrida, desenharResumo, estado: res };
+
 })();
