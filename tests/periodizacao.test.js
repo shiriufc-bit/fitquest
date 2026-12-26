@@ -1,6 +1,6 @@
 // Testes do Planejador de periodização (periodizacao.js): fases, deload, taper,
-// VDOT e ritmos, força por fase, longão a partir do volume atual, check-ins e
-// ajustes, treinos da semana (corrida dia a dia e musculação pelo motor do
+// corrida pela planilha (no fim ou no começo, menos semanas, distância livre),
+// zonas pelo teste de 3.200 m, força por fase, check-ins e ajustes, treinos da semana (corrida dia a dia e musculação pelo motor do
 // app, por fase), envio ao treino do aluno (desligado), visão do aluno, quem vê
 // a seção, gravação e a migração SQL.
 // Como rodar (precisa do Node 18+):  node tests/periodizacao.test.js
@@ -141,45 +141,24 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.strictEqual(L.ehDeload(28, h), false, 'semana 28 está no taper');
   });
 
-  // ── VDOT e ritmos ───────────────────────────────────────────────
-  await teste('VDOT de Daniels & Gilbert bate com a tabela', () => {
-    perto(L.vdot(5000, 20), 49.8, 0.05, '5 km em 20:00');
-    perto(L.vdot(42195, 180), 53.5, 0.1, 'maratona em 3:00:00');
-    perto(L.vdot(10000, 50), 40.0, 0.1, '10 km em 50:00');
-  });
-
-  await teste('ritmo-alvo pela fórmula de Bhaskara volta ao VO2 da zona', () => {
-    for (const vd of [30, 42, 50, 52, 65]) {
-      for (const z of L.ZONAS) {
-        const v = L.velocidadeZona(vd, z.pct);
-        perto(L.vo2(v), z.pct * vd, 1e-9, `VDOT ${vd} ${z.id}`);
-      }
-    }
-    igual(L.ZONAS.map(z => [z.id, z.pct]),
-      [['facil', 0.70], ['maratona', 0.83], ['limiar', 0.88], ['intervalado', 0.975], ['tiros', 1.07]]);
-  });
-
-  await teste('ritmos para VDOT 50: limiar 4:15/km e intervalado 3:55/km, como na tabela de Daniels', () => {
-    const r = n => L.formatarRitmo(L.segPorKm(L.velocidadeZona(50, n)));
-    assert.strictEqual(r(0.70), '5:07');
-    assert.strictEqual(r(0.83), '4:28');
-    assert.strictEqual(r(0.88), '4:15');
-    assert.strictEqual(r(0.975), '3:55');
-    assert.strictEqual(r(1.07), '3:38');
-  });
-
-  await teste('sem tempo de referência: VDOT padrão por nível, marcado como estimativa', () => {
-    igual({ ...L.VDOT_PADRAO }, { iniciante: 30, intermediario: 42, avancado: 52 });
-    for (const [nivel, vd] of [['iniciante', 30], ['intermediario', 42], ['avancado', 52]]) {
-      const r = L.ritmos({ nivel });
-      assert.strictEqual(r.vdot, vd);
-      assert.strictEqual(r.estimado, true);
-    }
-    const r = L.ritmos({ nivel: 'iniciante', referencia: { distancia: '5k', tempo: '20:00' } });
+  // ── zonas e ritmos da planilha ──────────────────────────────────
+  await teste('zonas da planilha: % da velocidade do teste de 3.200 m', () => {
+    igual(L.ZONAS.map(z => [z.id, z.pct]), [['Z1', 0.65], ['Z2', 0.75], ['Z3', 0.85], ['Z4', 0.95], ['Z5', 1.05]]);
+    const r = L.ritmos({ nivel: 'iniciante', teste3200: '16:00' }); // 5:00/km no teste
     assert.strictEqual(r.estimado, false);
-    assert.strictEqual(r.vdot, 49.8);
+    assert.strictEqual(r.teste, '16:00');
+    assert.strictEqual(r.testPace, 5);
+    igual(r.zonas.map(z => z.ritmo), ['7:42', '6:40', '5:53', '5:16', '4:46']);
     const tempos = r.zonas.map(z => z.segPorKm);
     assert.ok(tempos.every((t, i) => !i || t < tempos[i - 1]), 'zonas do mais lento ao mais rápido');
+  });
+
+  await teste('sem teste: ritmo confortável (Z3) estimado pelo nível', () => {
+    for (const [nivel, z3] of [['iniciante', '7:30'], ['intermediario', '6:30'], ['avancado', '5:30']]) {
+      const r = L.ritmos({ nivel });
+      assert.strictEqual(r.estimado, true);
+      assert.strictEqual(r.zonas[2].ritmo, z3, nivel);
+    }
   });
 
   await teste('lê o tempo de referência em mm:ss e h:mm:ss', () => {
@@ -196,45 +175,50 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.ok(L.validar({}).length >= 3);
     igual(L.validar(L.normalizar(BASE)), []);
     assert.match(L.validar(L.normalizar({ ...BASE, fim: '2027-01-01' })).join(' '), /depois da data de início/);
-    assert.match(L.validar(L.normalizar({ ...BASE, fim: '2027-01-20' })).join(' '), /pelo menos 4 semanas/);
+    assert.match(L.validar(L.normalizar({ ...BASE, fim: '2027-03-28' })).join(' '), /42 km precisa de pelo menos 16 semanas/);
+    assert.match(L.validar(L.normalizar({ tipo: 'musculacao', foco: 'forca', nivel: 'iniciante', inicio: '2027-01-04', fim: '2027-01-20' })).join(' '), /pelo menos 4 semanas/);
     assert.match(L.validar(L.normalizar({ ...BASE, fim: '2028-06-01' })).join(' '), /no máximo 52/);
     assert.match(L.validar(L.normalizar({ ...BASE, tipo: 'musculacao', foco: '' })).join(' '), /foco/);
-    assert.match(L.validar({ ...L.normalizar(BASE), referencia: { distancia: '5k', tempo: '' } }).join(' '), /distância e o tempo/);
-    assert.match(L.validar(L.normalizar({ ...BASE, referencia: { distancia: '5k', tempo: '5:00' } })).join(' '), /fora do esperado/);
-    assert.match(L.validar(L.normalizar({ ...BASE, referencia: { distancia: '5k', tempo: '20:61' } })).join(' '), /inválido/);
+    assert.match(L.validar(L.normalizar({ ...BASE, teste3200: '5:00' })).join(' '), /entre 9:00 e 40:00/);
+    assert.match(L.validar(L.normalizar({ ...BASE, teste3200: '15:61' })).join(' '), /entre 9:00 e 40:00/);
+    assert.match(L.validar({ ...L.normalizar(BASE), posicao: 'meio' }).join(' '), /no fim ou no começo/);
+    assert.strictEqual(L.normalizar(BASE).posicao, 'fim', 'sem escolha, o plano fica no fim');
+    assert.strictEqual(L.normalizar({ ...BASE, posicao: 'comeco' }).posicao, 'comeco');
   });
 
-  await teste('gera corrida com musculação: fases, deload como reavaliação, taper e força por fase', () => {
+  await teste('gera corrida com musculação: semanas da planilha, fases, taper e força por fase', () => {
     const { plano } = L.gerar(BASE);
     assert.strictEqual(plano.totalSemanas, 16);
-    assert.strictEqual(plano.semanas.length, 16);
+    assert.strictEqual(plano.versao, 4);
     assert.strictEqual(plano.semanas[0].inicio, '2027-01-04');
     assert.strictEqual(plano.semanas[1].inicio, '2027-01-11');
-    igual(plano.semanas.filter(s => s.deload).map(s => s.n), [4, 8, 12]);
-    assert.ok(plano.semanas.every(s => s.reavaliacao === s.deload));
-    igual(plano.semanas.filter(s => s.taper).map(s => s.n), [15, 16]);
+    igual(plano.semanas.map(s => s.treinos.map(t => [t[0], t[1]])), L.PLANILHA_CORRIDA.int42, 'semanas iguais às da planilha');
+    igual(plano.semanas.filter(s => s.deload).map(s => s.n), [], 'nenhuma semana leve sem marcar');
+    igual(plano.semanas.filter(s => s.taper).map(s => s.n), [14, 15, 16], 'maratona reduz 3 semanas');
     const freq = id => plano.semanas.find(s => s.fase === id).forca.frequencia;
     assert.strictEqual(freq('base'), '2-3x/semana');
     assert.strictEqual(freq('desen'), '2x/semana');
     assert.strictEqual(freq('pico'), '1-2x/semana');
     assert.strictEqual(freq('taper'), '0-1x/semana');
     assert.match(plano.semanas.find(s => s.fase === 'desen').forca.nota, /perna pesada no dia anterior/);
-    assert.ok(plano.semanas.every(s => s.corrida && s.corrida.foco));
+    assert.ok(plano.semanas.every(s => s.corrida && /planilha de 42 km/.test(s.corrida.foco)));
     assert.strictEqual(plano.ritmos.estimado, true);
-    assert.strictEqual(plano.ritmos.vdot, 42);
+    assert.strictEqual(plano.ritmos.zonas[2].ritmo, '6:30');
   });
 
   await teste('corrida sem musculação não tem coluna de força', () => {
-    const { plano } = L.gerar({ ...BASE, associarForca: false, distancia: '10k', referencia: { distancia: '10k', tempo: '50:00' } });
+    const { plano } = L.gerar({ ...BASE, associarForca: false, distancia: '10k', teste3200: '16:00' });
     assert.ok(plano.semanas.every(s => s.forca === null));
     assert.strictEqual(plano.ritmos.estimado, false);
-    assert.strictEqual(plano.ritmos.vdot, 40);
-    assert.match(P._visaoTecnica(plano), /VDOT 40/);
-    assert.doesNotMatch(P._visaoTecnica(plano), /Força \(como combinar\)/);
+    const h = P._visaoTecnica(plano);
+    assert.match(h, /Zonas da planilha/);
+    assert.match(h, /Teste de 3\.200 m em 16:00/);
+    assert.match(h, /Planilha de 10 km no fim, com 6 semanas de preparação antes/);
+    assert.doesNotMatch(h, /Força \(como combinar\)/);
   });
 
   await teste('só musculação: sem ritmos, taper de 1 semana e texto pelo foco', () => {
-    const { plano } = L.gerar({ tipo: 'musculacao', foco: 'forca', nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', distancia: '42k', referencia: { distancia: '5k', tempo: '20:00' } });
+    const { plano } = L.gerar({ tipo: 'musculacao', foco: 'forca', nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', distancia: '42k', teste3200: '15:00' });
     assert.strictEqual(plano.distancia, null, 'distância ignorada');
     assert.strictEqual(plano.ritmos, null);
     assert.ok(plano.semanas.every(s => s.corrida === null && s.forca && s.forca.nota));
@@ -247,16 +231,17 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     for (const cfg of [BASE, { ...BASE, distancia: '5k', associarForca: false }, { tipo: 'musculacao', foco: 'emagrecimento', nivel: 'iniciante', inicio: '2027-01-04', fim: '2027-04-25' }]) {
       const { plano } = L.gerar(cfg);
       const blocos = L.visaoAluno(plano);
-      assert.strictEqual(blocos.length, 4);
+      assert.strictEqual(blocos.length, plano.fases.length);
+      assert.ok(blocos.length >= 3);
       const texto = blocos.map(b => b.titulo + ' ' + b.texto.join(' ')).join(' ');
-      assert.doesNotMatch(texto, /vdot|limiar|deload|taper|intervalad|vo2|%|concorrente|z\d/i);
+      assert.doesNotMatch(texto, /vdot|limiar|deload|taper|intervalad|vo2|%|concorrente|z\d|longão|planilha/i);
       assert.match(blocos[0].titulo, /^Semanas? 1/);
     }
-    const blocos = L.visaoAluno(L.gerar(BASE).plano);
-    assert.match(blocos[0].texto[0], /5:53 por km/, 'ritmo leve aparece em linguagem simples');
-    assert.match(blocos[0].texto.join(' '), /semana 4/, 'semana mais leve avisada');
+    const { plano } = L.gerar(BASE);
+    const blocos = L.visaoAluno(plano);
+    assert.match(blocos[0].texto[0], new RegExp(plano.ritmos.zonas[1].ritmo + ' por km'), 'ritmo leve aparece em linguagem simples');
     assert.match(blocos[0].periodo, /^04\/01 a /);
-    assert.strictEqual(blocos[3].periodo, '12/04 a 25/04', 'termina no dia da prova');
+    assert.strictEqual(blocos[blocos.length - 1].periodo.slice(-5), '25/04', 'termina no dia da prova');
   });
 
   // ── quem vê ─────────────────────────────────────────────────────
@@ -327,7 +312,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.strictEqual(P._estado.planos.length, 1);
     assert.match(el('per-conteudo').innerHTML, /Novo plano/);
     P.novo();
-    Object.assign(P._estado.form, { tipo: 'corrida', distancia: '21k', associarForca: true, nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', refDistancia: '10k', refTempo: '40:00' });
+    Object.assign(P._estado.form, { tipo: 'corrida', distancia: '21k', associarForca: true, nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', teste3200: '13:30', posicao: 'fim' });
     const r = P.gerarPrevia();
     assert.ok(r.plano, 'prévia gerada');
     assert.match(el('per-conteudo').innerHTML, /Salvar plano/);
@@ -342,8 +327,9 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.strictEqual(ins.dados.status, 'ativo');
     assert.strictEqual(ins.dados.data_inicio, '2027-01-04');
     assert.strictEqual(ins.dados.data_fim, '2027-03-28');
-    assert.strictEqual(ins.dados.versao_logica, 3);
-    assert.strictEqual(ins.dados.config.referencia.tempo, '40:00');
+    assert.strictEqual(ins.dados.versao_logica, 4);
+    assert.strictEqual(ins.dados.config.teste3200, '13:30');
+    assert.strictEqual(ins.dados.config.posicao, 'fim');
     assert.strictEqual(ins.dados.plano.totalSemanas, 12);
     assert.strictEqual(P._estado.tela, 'plano');
     assert.match(el('per-conteudo').innerHTML, /Visão técnica/);
@@ -361,156 +347,168 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     fq.setSb(null);
   });
 
-  // ── volume real: longão, check-ins e ajustes ────────────────────
-  const CORRIDA21 = { tipo: 'corrida', distancia: '21k', associarForca: true, nivel: 'intermediario', inicio: '2027-01-04', fim: '2027-03-28', longaoAtualKm: 10, diasCorrida: 4 };
+  // ── corrida pela planilha ───────────────────────────────────────
+  const CORRIDA21 = { tipo: 'corrida', distancia: '21k', associarForca: true, nivel: 'intermediario', inicio: '2027-01-04', fim: '2027-03-28' };
+  const fimDe = sem => { const d = new Date(Date.UTC(2027, 0, 4) + (sem * 7 - 1) * 864e5); return d.toISOString().slice(0, 10); };
+  const origens = p => p.semanas.map(s => [s.origem.faixa, s.origem.semana, s.origem.papel]);
 
-  await teste('longão parte do volume atual e cresce até perto da distância da prova no início do pico', () => {
-    const { plano } = L.gerar({ ...CORRIDA21, fim: '2027-06-27' });
-    const km = plano.semanas.map(s => s.longaoKm);
-    assert.strictEqual(km[0], 10, 'semana 1 = longão atual');
-    const pico = plano.semanas.find(s => s.fase === 'pico');
-    const normais = plano.semanas.filter(s => !s.deload && !s.taper);
-    for (let i = 1; i < normais.length; i++) assert.ok(normais[i].longaoKm >= normais[i - 1].longaoKm, 'não cai fora do deload e do taper');
-    for (let i = 1; i < plano.semanas.length; i++) assert.ok(plano.semanas[i].picoInternoKm <= plano.semanas[i - 1].picoInternoKm * 1.065, 'no máximo 6% por semana (intermediário)');
-    const curto = L.gerar(CORRIDA21).plano.semanas;
-    for (let i = 1; i < curto.length; i++) assert.ok(curto[i].picoInternoKm <= curto[i - 1].picoInternoKm * 1.065, 'prazo curto: cresce no teto de 6%, sem pular');
-    perto(pico.longaoKm, 20, 0.05, 'chega ao pico do 21k (20 km) no início da fase específica');
-    igual({ inicialKm: plano.longao.inicialKm, estimado: plano.longao.estimado, picoAlvoKm: plano.longao.picoAlvoKm }, { inicialKm: 10, estimado: false, picoAlvoKm: 20 });
-    igual([5, 10, 21.0975, 42.195, 20].map(L.picoLongaoKm), [10, 14, 20, 32, 19.4]);
-    const sem = L.gerar({ ...CORRIDA21, longaoAtualKm: '' }).plano;
-    assert.strictEqual(sem.semanas[0].longaoKm, 7, 'sem longão atual: 35% do pico');
-    assert.strictEqual(sem.longao.estimado, true);
+  await teste('com as semanas da planilha, o plano é exatamente o da planilha (12 planos)', () => {
+    const SEM = { '5k': 8, '10k': 10, '21k': 12, '42k': 16 };
+    const NV = { iniciante: 'ini', intermediario: 'int', avancado: 'ava' };
+    for (const nivel of Object.keys(NV)) for (const distancia of Object.keys(SEM)) {
+      const { plano, erros } = L.gerar({ ...CORRIDA21, nivel, distancia, fim: fimDe(SEM[distancia]) });
+      assert.ok(!erros, erros && erros.join(' '));
+      const k = NV[nivel] + distancia.replace('k', '');
+      igual(plano.semanas.map(s => s.treinos.map(t => [t[0], t[1]])), L.PLANILHA_CORRIDA[k], k);
+      const run = L.paraAiPlanRun(plano);
+      plano.semanas.forEach(s => assert.strictEqual(run['Semana ' + s.n].sessions.length, L.PLANILHA_CORRIDA[k][s.n - 1].length, `${k} sem ${s.n}: corridas da planilha`));
+      const ult = run['Semana ' + plano.totalSemanas].sessions.slice(-1)[0];
+      assert.strictEqual(ult.chave, 'PROVA', k + ': prova no fim');
+      assert.strictEqual(ult.type, '🏁 Prova');
+    }
+    const ava42 = L.gerar({ ...CORRIDA21, nivel: 'avancado', distancia: '42k', fim: fimDe(16) }).plano;
+    assert.strictEqual(ava42.semanas[0].corridas, 6, 'avançado 42 km: 6 corridas, como na planilha');
+    assert.strictEqual(ava42.semanas[15].corridas, 5);
   });
 
-  await teste('deload mostra 70% do longão, e o taper reduz aos poucos', () => {
-    const { plano } = L.gerar({ ...BASE, longaoAtualKm: 12, diasCorrida: 5 });
-    const s4 = plano.semanas[3];
-    assert.strictEqual(s4.deload, true);
-    perto(s4.longaoKm, s4.picoInternoKm * 0.7, 0.06, 'deload a 70%');
-    assert.ok(plano.semanas[4].longaoKm > s4.longaoKm, 'depois do deload o longão volta a subir');
-    const taper = plano.semanas.filter(s => s.taper);
-    igual(taper.map(s => s.n), [15, 16]);
-    perto(taper[0].longaoKm, taper[0].picoInternoKm * 0.6, 0.06, 'taper 1 de 2: 60%');
-    perto(taper[1].longaoKm, taper[1].picoInternoKm * 0.35, 0.06, 'taper 2 de 2: 35%');
+  await teste('mais semanas, plano no fim: plano da distância menor antes, e a prova dele vira teste', () => {
+    const { plano } = L.gerar({ ...CORRIDA21, fim: fimDe(26) });
+    const o = origens(plano);
+    igual(o.slice(0, 4), [1, 2, 3, 4].map(n => ['5k', n, 'preparacao']), 'semanas 1 a 4: começo do 5 km');
+    igual(o.slice(4, 14), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ['10k', n, 'preparacao']), 'semanas 5 a 14: 10 km');
+    igual(o.slice(14), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => ['21k', n, 'plano']), 'semanas 15 a 26: 21 km');
+    const run = L.paraAiPlanRun(plano);
+    const teste14 = run['Semana 14'].sessions.find(x => x.chave === 'TESTE');
+    assert.ok(teste14, 'a prova de 10 km vira teste na semana 14');
+    assert.strictEqual(teste14.type, 'Teste de 10 km');
+    assert.ok(plano.semanas[13].reavaliacao);
+    assert.strictEqual(run['Semana 26'].sessions.slice(-1)[0].distKm, 21.1);
+    assert.strictEqual(plano.posicao, 'fim');
+    // 42 km com 40 semanas: 21 km, 10 km e o começo do 5 km antes.
+    const m = L.gerar({ ...CORRIDA21, distancia: '42k', fim: fimDe(40) }).plano;
+    igual(origens(m).map(x => x[0]).filter((x, i, a) => x !== a[i - 1]), ['5k', '10k', '21k', '42k']);
+    assert.strictEqual(m.semanas.filter(s => s.reavaliacao).length, 2, 'testes de 10 km e de 21 km');
+    // 5 km com 11 semanas: as primeiras semanas do próprio 5 km, repetidas antes.
+    const c = L.gerar({ ...CORRIDA21, distancia: '5k', fim: fimDe(11) }).plano;
+    igual(origens(c).slice(0, 3), [['5k', 1, 'adaptacao'], ['5k', 2, 'adaptacao'], ['5k', 3, 'adaptacao']]);
   });
 
-  await teste('o planejador decide as corridas por semana pela metodologia, não pela rotina do aluno', () => {
-    const por = (nivel, extra) => { const p = L.gerar({ ...CORRIDA21, nivel, ...extra }).plano; const f = id => p.semanas.find(s => s.fase === id).corridas; return [f('base'), f('desen'), f('pico'), f('taper')]; };
-    igual(por('iniciante'), [3, 3, 4, 3]);
-    igual(por('intermediario'), [3, 4, 4, 3]);
-    igual(por('avancado'), [4, 5, 5, 4]);
-    igual(por('intermediario', { diasCorrida: 2, corridasHoje: 2 }), [3, 4, 4, 3], 'quem corre 2x hoje recebe o que o plano pede');
-    assert.match(L.validar(L.normalizar({ ...CORRIDA21, longaoAtualKm: 80 })).join(' '), /entre 0,1 e 60/);
+  await teste('mais semanas, plano no começo: as 4 semanas antes da redução se repetem até a redução', () => {
+    const { plano } = L.gerar({ ...CORRIDA21, fim: fimDe(26), posicao: 'comeco' });
+    const sem = plano.semanas.map(s => s.origem.semana);
+    igual(sem.slice(0, 10), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    igual(sem.slice(10, 24), [7, 8, 9, 10, 7, 8, 9, 10, 7, 8, 9, 10, 7, 8], 'rodízio das semanas 7 a 10');
+    igual(sem.slice(24), [11, 12], 'redução e prova no fim');
+    assert.ok(plano.semanas.slice(10, 24).every(s => s.origem.papel === 'rodizio'));
+    assert.strictEqual(plano.posicao, 'comeco');
+    const m = L.gerar({ ...CORRIDA21, distancia: '42k', fim: fimDe(20), posicao: 'comeco' }).plano;
+    igual(m.semanas.map(s => s.origem.semana), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 10, 11, 12, 13, 14, 15, 16], 'maratona: redução de 3 semanas');
+    const igualFim = L.gerar({ ...CORRIDA21, posicao: 'fim' }).plano, igualComeco = L.gerar({ ...CORRIDA21, posicao: 'comeco' }).plano;
+    igual(igualFim.semanas.map(s => s.treinos), igualComeco.semanas.map(s => s.treinos), 'com as semanas da planilha, as duas opções dão o mesmo plano');
   });
 
-  await teste('distância exata: 20 km vira a prova de 20 km, com o taper da faixa de 21 km', () => {
+  await teste('menos semanas: corta o começo e mantém pico, redução e prova; mínimos 6, 8, 12 e 16', () => {
+    const { plano } = L.gerar({ ...CORRIDA21, distancia: '10k', fim: fimDe(8) });
+    igual(plano.semanas.map(s => s.origem.semana), [3, 4, 5, 6, 7, 8, 9, 10]);
+    const c = L.gerar({ ...CORRIDA21, distancia: '5k', fim: fimDe(6) }).plano;
+    igual(c.semanas.map(s => s.origem.semana), [3, 4, 5, 6, 7, 8]);
+    for (const [distancia, min] of [['5k', 6], ['10k', 8], ['21k', 12], ['42k', 16]]) {
+      assert.match(L.validar(L.normalizar({ ...CORRIDA21, distancia, fim: fimDe(min - 1) })).join(' '), new RegExp('pelo menos ' + min + ' semanas'), distancia);
+      igual(L.validar(L.normalizar({ ...CORRIDA21, distancia, fim: fimDe(min) })), [], distancia + ' no mínimo');
+    }
+  });
+
+  await teste('distância livre: 20 km usa o plano de 21 km e só a prova muda', () => {
     const { plano, erros } = L.gerar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '20' });
     assert.ok(!erros, erros && erros.join(' '));
     assert.strictEqual(plano.distanciaKm, 20);
-    assert.strictEqual(plano.distancia, '21k', 'faixa para taper e foco');
+    assert.strictEqual(plano.distancia, '21k');
     assert.strictEqual(L.tituloPlano(plano), 'Corrida 20 km + musculação');
+    igual(plano.semanas.map(s => s.treinos), L.gerar(CORRIDA21).plano.semanas.map(s => s.treinos), 'mesmos treinos do 21 km');
     const run = L.paraAiPlanRun(plano);
-    const prova = run['Semana ' + plano.totalSemanas].sessions.slice(-1)[0];
+    const prova = run['Semana 12'].sessions.slice(-1)[0];
     assert.strictEqual(prova.distKm, 20);
-    assert.match(prova.texto, /20 km/);
+    assert.match(prova.texto, /PROVA DE 20 KM/);
+    assert.match(prova.segmentos.find(g => g.label !== 'Aquecimento').ref, /20 KM/);
     assert.strictEqual(L.tituloPlano(L.gerar(CORRIDA21).plano), 'Corrida 21 km + musculação');
+    assert.strictEqual(L.gerar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '7' }).plano.distancia, '5k');
+    assert.strictEqual(L.gerar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '35', fim: fimDe(16) }).plano.distancia, '42k');
     assert.match(L.validar(L.normalizar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '' })).join(' '), /Escolha a distância/);
     assert.match(L.validar(L.normalizar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '70' })).join(' '), /entre 3 e 50/);
   });
 
-  await teste('rodagens e treinos fortes nunca passam do longão, e o volume não sobe mais de 15% (ou 2 km) por semana', () => {
-    for (const nivel of ['iniciante', 'intermediario', 'avancado']) {
-      for (const distancia of ['5k', '10k', '21k', '42k']) {
-        for (const longaoAtualKm of [4, 10, 18]) {
-          const { plano } = L.gerar({ ...CORRIDA21, nivel, distancia, longaoAtualKm, fim: '2027-06-27' });
-          const run = L.paraAiPlanRun(plano);
-          let anterior = null;
-          plano.semanas.forEach((sem, i) => {
-            const ses = run['Semana ' + sem.n].sessions;
-            const ultima = i === plano.semanas.length - 1;
-            if (!ultima) for (const x of ses.filter(x => x.type !== 'Longão')) assert.ok(x.distKm < sem.longaoKm || x.distKm <= 5, `${nivel} ${distancia} ${longaoAtualKm} sem ${sem.n}: ${x.type} ${x.distKm} >= longão ${sem.longaoKm}`);
-            const normal = !sem.deload && !sem.taper && !ultima;
-            // escala 0,4 = já nos mínimos das sessões (rodagem de 3 km, treino forte com aquecimento): não dá para encolher mais.
-            if (normal && anterior != null && sem.escala !== 0.4) assert.ok(sem.volumeKm <= Math.max(anterior * 1.15, anterior + 2) + 0.2, `${nivel} ${distancia} sem ${sem.n}: ${sem.volumeKm} > ${anterior} + 15%`);
-            if (sem.deload && anterior != null && sem.longaoKm >= 6) assert.ok(sem.volumeKm <= anterior * 0.75 + 0.2, `deload ${nivel} ${distancia} ${longaoAtualKm} sem ${sem.n}: ${sem.volumeKm} > 75% de ${anterior}`);
-            if (normal) anterior = sem.volumeKm;
-          });
-        }
-      }
-    }
-  });
-
-  await teste('treinos fortes por fase: nenhum na base, limiar e intervalado no desenvolvimento, específicos no pico', () => {
-    const { plano } = L.gerar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '20', fim: '2027-06-27' });
-    const run = L.paraAiPlanRun(plano);
-    const tipos = n => run['Semana ' + n].sessions.map(x => x.type);
-    const base = plano.semanas.find(s => s.fase === 'base' && !s.deload).n;
-    assert.ok(tipos(base).every(t => /Rodagem|Longão/.test(t)));
-    assert.match(run['Semana ' + base].sessions.map(x => x.texto).join(' '), /acelerações/);
-    const desen = plano.semanas.find(s => s.fase === 'desen' && !s.deload).n;
-    igual(tipos(desen), ['Rodagem', 'Limiar', 'Intervalado (Tiros)', 'Longão']);
-    assert.match(run['Semana ' + desen].sessions[2].texto, /x 800 m em ritmo de intervalado/);
-    const pico = plano.semanas.find(s => s.fase === 'pico' && !s.deload).n;
-    igual(tipos(pico), ['Rodagem', 'Ritmo de Prova', 'Limiar', 'Longão']);
-    const deload = plano.semanas.find(s => s.deload).n;
-    assert.ok(tipos(deload).every(t => /Rodagem|Longão/.test(t)), 'deload sem treino forte');
-    const curto = L.paraAiPlanRun(L.gerar({ ...CORRIDA21, distancia: '5k', fim: '2027-06-27' }).plano);
-    const p5 = L.gerar({ ...CORRIDA21, distancia: '5k', fim: '2027-06-27' }).plano.semanas.find(s => s.fase === 'pico' && !s.deload).n;
-    igual(curto['Semana ' + p5].sessions.map(x => x.type), ['Rodagem', 'Intervalado (Tiros)', 'Tiros curtos', 'Longão']);
-    const ritmo = run['Semana ' + pico].sessions[1];
-    const prova = run['Semana ' + plano.totalSemanas].sessions.slice(-1)[0];
-    assert.strictEqual(ritmo.pace, prova.pace, 'ritmo de prova = ritmo previsto da prova');
-  });
-
-  await teste('check-in da semana anterior muda o crescimento; ajuste manual fixa o longão', () => {
-    const base = L.gerar(CORRIDA21).plano.semanas;
-    const facil = L.gerar({ ...CORRIDA21, checkins: { 2: 'tranquila' } }).plano.semanas;
-    const dificil = L.gerar({ ...CORRIDA21, checkins: { 2: 'dificil' } }).plano.semanas;
-    const dor = L.gerar({ ...CORRIDA21, checkins: { 2: 'dor' } }).plano.semanas;
-    assert.ok(facil[2].longaoKm > base[2].longaoKm, 'tranquila acelera');
-    assert.ok(dificil[2].longaoKm < base[2].longaoKm, 'difícil freia');
-    assert.ok(dor[2].longaoKm < dificil[2].longaoKm, 'dor reduz');
-    igual(facil[0], base[0], 'semanas antes do check-in não mudam');
-    assert.strictEqual(facil[1].checkin, 'tranquila');
-    const aj = L.gerar({ ...CORRIDA21, ajustes: { 5: 8 } }).plano.semanas;
-    assert.strictEqual(aj[4].longaoKm, 8);
-    assert.strictEqual(aj[4].ajustado, true);
-    perto(aj[5].longaoKm, 8 * 1.06, 0.05, 'a semana seguinte cresce a partir do ajuste');
-    const lixo = L.normalizar({ ...CORRIDA21, checkins: { 2: 'x', 0: 'dor', '3a': 'dor', 4: 'dor' }, ajustes: { 5: -3, 6: 'abc', 7: 9 } });
-    igual(lixo.checkins, { 4: 'dor' });
-    igual(lixo.ajustes, { 7: 9 });
-  });
-
-  await teste('semanas viram o formato da tela de corrida do aluno (aiPlan.run)', () => {
-    const { plano } = L.gerar(CORRIDA21);
+  await teste('cartões no formato da tela do aluno, com os ritmos das zonas do teste', () => {
+    const { plano } = L.gerar({ ...CORRIDA21, teste3200: '16:00' });
     const run = L.paraAiPlanRun(plano);
     igual(Object.keys(run), plano.semanas.map(s => 'Semana ' + s.n));
-    const s6 = run['Semana 6'];
-    assert.strictEqual(s6.sessions.length, 4);
-    for (const x of s6.sessions) {
-      for (const k of ['day', 'type', 'texto', 'dist', 'distKm', 'pace', 'fc', 'dur', 'segmentos', 'tip']) assert.ok(x[k] != null, 'falta ' + k);
-      assert.match(x.pace, /^\d+:\d{2}\/km$/);
-    }
-    assert.strictEqual(s6.sessions[3].type, 'Longão');
-    assert.strictEqual(s6.sessions[3].distKm, plano.semanas[5].longaoKm);
-    assert.strictEqual(s6.sessions[1].pace, plano.ritmos.zonas.find(z => z.id === 'limiar').ritmo + '/km', 'qualidade no ritmo de limiar');
-    perto(s6.volumeSemana, s6.sessions.reduce((a, x) => a + x.distKm, 0), 0.05, 'volume = soma das sessões');
-    const ultima = run['Semana 12'];
-    assert.strictEqual(ultima.sessions[ultima.sessions.length - 1].type, '🏁 Prova');
-    assert.strictEqual(ultima.sessions[ultima.sessions.length - 1].distKm, 21.1);
-    assert.ok(ultima.sessions.slice(0, -1).every(x => x.distKm <= 5), 'na semana da prova as outras corridas são curtas');
+    const z = id => plano.ritmos.zonas.find(x => x.id === id).ritmo + '/km';
+    plano.semanas.forEach(s => {
+      const ses = run['Semana ' + s.n].sessions;
+      for (const x of ses) {
+        for (const k of ['day', 'type', 'texto', 'dist', 'distKm', 'pace', 'fc', 'dur', 'segmentos', 'blocos', 'tip', 'chave', 'codigo']) assert.ok(x[k] != null, `sem ${s.n}: falta ${k}`);
+        assert.match(x.pace, /^\d+:\d{2}\/km$/);
+        assert.strictEqual(x.pace, z(x.fc), `sem ${s.n} ${x.codigo}: pace da zona ${x.fc}`);
+      }
+      perto(run['Semana ' + s.n].volumeSemana, ses.reduce((a, x) => a + x.distKm, 0), 0.05, 'volume = soma das sessões');
+      assert.strictEqual(s.volumeKm, run['Semana ' + s.n].volumeSemana);
+    });
+    assert.ok(run['Semana 1'].sessions.some(x => x.chave === 'RODAGEM' && x.pace === z('Z3')), 'rodagem em Z3');
+    perto(plano.longao.picoKm, 19, 0.2, 'maior longão do 21 km intermediário: 19 km');
+    assert.strictEqual(plano.longao.semanaPico, 9);
     assert.strictEqual(L.paraAiPlanRun(L.gerar({ tipo: 'musculacao', foco: 'forca', nivel: 'iniciante', inicio: '2027-01-04', fim: '2027-03-28' }).plano), null);
   });
 
-  await teste('ritmo da prova sai do VDOT: VDOT 50 faz a maratona em 3:10:49, como na tabela de Daniels', () => {
-    perto(L.previsaoProva(50, 42195), 190.8, 0.3, 'maratona');
-    perto(L.previsaoProva(L.vdot(5000, 20), 5000), 20, 0.01, 'volta ao tempo de referência');
+  await teste('fases pela posição: redução no fim, pico nas semanas do maior longão, base no começo', () => {
+    const { plano } = L.gerar(CORRIDA21);
+    const f = plano.semanas.map(s => s.fase);
+    assert.strictEqual(f[0], 'base');
+    igual(plano.semanas.filter(s => s.taper).map(s => s.n), [11, 12]);
+    assert.strictEqual(f[8], 'pico', 'semana 9 (longão de 19 km) é pico');
+    f.forEach((x, i) => assert.ok(!i || ['base', 'desen', 'pico', 'taper'].indexOf(x) >= ['base', 'desen', 'pico', 'taper'].indexOf(f[i - 1]), 'fases em ordem'));
+    igual(plano.fases.map(x => x.id), [...new Set(f)]);
+    assert.strictEqual(plano.fases.reduce((a, x) => a + x.semanas, 0), 12);
+  });
+
+  await teste('check-in: difícil deixa a semana seguinte 10% mais leve; dor, 20% e sem treino forte', () => {
+    const base = L.gerar(CORRIDA21).plano;
+    const dif = L.gerar({ ...CORRIDA21, checkins: { 4: 'dificil' } }).plano;
+    const dor = L.gerar({ ...CORRIDA21, checkins: { 4: 'dor' } }).plano;
+    const ok = L.gerar({ ...CORRIDA21, checkins: { 4: 'tranquila' } }).plano;
+    igual(ok.semanas[4].treinos, base.semanas[4].treinos, 'tranquila não muda nada');
+    igual(dif.semanas[3].treinos, base.semanas[3].treinos, 'a semana do check-in não muda');
+    igual(dif.semanas[5].treinos, base.semanas[5].treinos, 'só a semana seguinte muda');
+    assert.strictEqual(dif.semanas[3].checkin, 'dificil');
+    assert.strictEqual(dif.semanas[4].reduzida, 'leve');
+    assert.ok(dif.semanas[4].volumeKm < base.semanas[4].volumeKm, 'difícil reduz');
+    assert.ok(dif.semanas[4].longaoKm <= base.semanas[4].longaoKm * 0.9 + 0.2, 'longão até 90%');
+    assert.strictEqual(dif.semanas[4].fortes, base.semanas[4].fortes, 'difícil mantém os treinos fortes');
+    assert.strictEqual(dor.semanas[4].reduzida, 'forte');
+    assert.strictEqual(dor.semanas[4].fortes, 0, 'dor: sem treino forte');
+    assert.ok(dor.semanas[4].volumeKm < dif.semanas[4].volumeKm, 'dor reduz mais');
+    assert.ok(dor.semanas[4].longaoKm <= base.semanas[4].longaoKm * 0.8 + 0.2, 'longão até 80%');
+    const lixo = L.normalizar({ ...CORRIDA21, checkins: { 2: 'x', 0: 'dor', '3a': 'dor', 4: 'dor' }, ajustes: { 5: -3, 6: 'abc', 7: 9 } });
+    igual(lixo.checkins, { 4: 'dor' });
+    igual(lixo.ajustes, { 7: 9 });
+    igual(L.reduzirCodigo('LON18', 0.9), 'LON16');
+    igual(L.reduzirCodigo('LON16', 0.8), 'ROD12');
+    igual(L.reduzirCodigo('TRO45', 0.8), 'TRO35');
+    igual(L.reduzirCodigo('INTERVALADO-QUALQUER', 0.8), 'INTERVALADO-QUALQUER', 'código sem volume fica igual');
+  });
+
+  await teste('ajuste manual do longão vale para a maior corrida da semana', () => {
+    const base = L.gerar(CORRIDA21).plano;
+    const aj = L.gerar({ ...CORRIDA21, ajustes: { 5: 8 } }).plano;
+    assert.strictEqual(aj.semanas[4].longaoKm, 8);
+    assert.strictEqual(aj.semanas[4].ajustado, true);
+    igual(aj.semanas[5].treinos, base.semanas[5].treinos, 'as outras semanas não mudam');
+    const ses = L.paraAiPlanRun(aj)['Semana 5'].sessions;
+    assert.ok(ses.some(x => x.distKm === 8 && x.ajustada));
   });
 
   await teste('visão do aluno mostra o longão em linguagem simples', () => {
     const blocos = L.visaoAluno(L.gerar(CORRIDA21).plano);
-    assert.match(blocos[0].texto.join(' '), /mais longa da semana vai de 10 km até 11,9 km/);
-    assert.doesNotMatch(blocos.map(b => b.texto.join(' ')).join(' '), /longão|deload|taper|vdot|limiar/i);
+    assert.match(blocos.map(b => b.texto.join(' ')).join(' '), /A corrida mais longa da semana (vai de|fica em) /);
+    assert.doesNotMatch(blocos.map(b => b.texto.join(' ')).join(' '), /longão|deload|taper|vdot|limiar|planilha/i);
   });
 
   await teste('check-in e ajuste no plano salvo recalculam e gravam o plano, sem tocar no aluno', async () => {
@@ -623,7 +621,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
   });
 
   await teste('semanas de deload e taper usam a prescrição leve do motor; pico é manutenção', () => {
-    const { plano } = L.gerar({ ...LONGO21, nivel: 'avancado' });
+    const { plano } = L.gerar({ ...LONGO21, nivel: 'avancado', edicoes: { 4: { leve: true } } });
     const cache = {};
     const s4 = plano.semanas[3];
     assert.strictEqual(s4.deload, true);
@@ -641,7 +639,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(pico[0].fase, /manutenção/);
   });
 
-  await teste('treino de perna nunca cai na véspera nem no dia de limiar, tiros, ritmo de prova ou longão', () => {
+  await teste('treino de perna nunca cai na véspera nem no dia de treino forte, longão ou rodagem de 12 km ou mais', () => {
     const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     let semanasConferidas = 0, pernas = 0;
     for (const nivel of ['iniciante', 'intermediario', 'avancado']) {
@@ -651,10 +649,13 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
           const cache = {};
           for (const sem of plano.semanas) {
             const w = L.treinosDaSemana(plano, sem.n, ALUNO_ANAM, cache);
-            const duro = new Set(w.dias.filter(d => d.corrida && !/^(Rodagem|Trote)/.test(d.corrida.type)).map(d => d.dia));
+            const leve = c => ['RODAGEM', 'TROTE', 'CAMINHADA', 'INICIANTE'].includes(c.chave) && !(c.chave === 'RODAGEM' && c.distKm >= 12);
+            const duro = new Set(w.dias.filter(d => d.corrida && !leve(d.corrida)).map(d => d.dia));
             for (const d of w.dias) {
               for (const t of d.forca) {
-                assert.ok(!duro.has(d.dia), `força no dia de treino forte (${nivel} ${diasCorrida}d ${distancia} sem ${sem.n})`);
+                // Com 5 ou 6 corridas fortes na semana pode não sobrar dia: aí vem o aviso de treino leve.
+                const semLivre = DIAS.every(x => duro.has(x) || w.dias.some(y => y.dia === x && y.forca.length));
+                assert.ok(!duro.has(d.dia) || (t.aviso && semLivre), `força no dia de treino forte (${nivel} ${diasCorrida}d ${distancia} sem ${sem.n})`);
                 if (t.pernas && !t.aviso) {
                   pernas++;
                   const amanha = DIAS[(DIAS.indexOf(d.dia) + 1) % 7];
@@ -735,7 +736,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       P.verSemana(6);
       const html = el('per-conteudo').innerHTML;
       assert.match(html, /Semana 6 de 16/);
-      assert.match(html, /🏃 Longão/);
+      assert.match(html, /🏃 /);
       assert.match(html, /🏋️ /);
       assert.match(html, /Exercício/);
       assert.match(html, /PERIOD\.verSemana\(5\)/);
@@ -752,10 +753,10 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
   await teste('edições: só valores aceitos ficam na config; copiar e leve não andam juntos', () => {
     const e = L.limparEdicaoSemana({
       leve: true, copiaDe: 3,
-      corridas: { Ter: { tipo: 'LIMIAR', distKm: '8,5', ritmo: '4:50', texto: ' Blocos ' }, Qua: { tipo: 'XYZ', distKm: 99, ritmo: '1:00' }, Dom: { remover: true }, Foo: { tipo: 'LIMIAR' } },
+      corridas: { Ter: { tipo: 'FARTLEK', distKm: '8,5', ritmo: '4:50', texto: ' Blocos ' }, Qua: { tipo: 'XYZ', distKm: 99, ritmo: '1:00' }, Dom: { remover: true }, Foo: { tipo: 'FARTLEK' } },
       forca: { 'Legs — Pernas': { e001: { sets: '4', reps: '8-10', load: 'Moderada', rest: '90', troca: 'e002' }, 'x y': { sets: 3 }, e003: { remover: true }, e004: { sets: 0 } } }
     });
-    igual(e, { copiaDe: 3, corridas: { Ter: { tipo: 'LIMIAR', distKm: 8.5, ritmo: '4:50', texto: 'Blocos' }, Dom: { remover: true } },
+    igual(e, { copiaDe: 3, corridas: { Ter: { tipo: 'FARTLEK', distKm: 8.5, ritmo: '4:50', texto: 'Blocos' }, Dom: { remover: true } },
       forca: { 'Legs — Pernas': { e001: { troca: 'e002', sets: 4, reps: '8-10', load: 'Moderada', rest: 90 }, e003: { remover: true } } } });
     igual(L.limparEdicaoSemana({ leve: false }), { leve: false });
     assert.strictEqual(L.limparEdicaoSemana({ corridas: { Ter: {} } }), null);
@@ -763,33 +764,35 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
   });
 
   await teste('corrida editada muda a sessão, o volume e o envio, e continua depois do recálculo', () => {
+    // Semana 6 do 21 km intermediário: Seg trote, Qua fartlek, Sex rodagem, Dom rodagem.
     const base = L.gerar(CORRIDA21).plano;
     const s6 = L.paraAiPlanRun(base)['Semana 6'].sessions;
-    const ter = s6.find(x => x.day === 'Ter');
-    const edicoes = { 6: { corridas: { Ter: { tipo: 'RITMO', distKm: 9, ritmo: '5:05' }, Seg: { remover: true }, Qui: { texto: 'Intervalado na pista' } } } };
+    igual(s6.map(x => [x.day, x.chave]), [['Seg', 'TROTE'], ['Qua', 'FARTLEK'], ['Sex', 'RODAGEM'], ['Dom', 'RODAGEM']]);
+    const sex = s6.find(x => x.day === 'Sex');
+    const edicoes = { 6: { corridas: { Sex: { tipo: 'RITMO', distKm: 9, ritmo: '5:05' }, Seg: { remover: true }, Qua: { texto: 'Fartlek na pista' } } } };
     const { plano } = L.gerar({ ...CORRIDA21, edicoes });
     const run = L.paraAiPlanRun(plano)['Semana 6'];
-    const t = run.sessions.find(x => x.day === 'Ter');
+    const t = run.sessions.find(x => x.day === 'Sex');
     assert.strictEqual(t.chave, 'RITMO'); assert.strictEqual(t.distKm, 9); assert.strictEqual(t.pace, '5:05/km'); assert.strictEqual(t.editada, true);
     assert.ok(!run.sessions.some(x => x.day === 'Seg'), 'Seg removida');
-    const qui = run.sessions.find(x => x.day === 'Qui');
-    assert.strictEqual(qui.texto, 'Intervalado na pista');
-    assert.strictEqual(qui.distKm, s6.find(x => x.day === 'Qui').distKm, 'só o texto mudou');
+    const qua = run.sessions.find(x => x.day === 'Qua');
+    assert.strictEqual(qua.texto, 'Fartlek na pista');
+    assert.strictEqual(qua.distKm, s6.find(x => x.day === 'Qua').distKm, 'só o texto mudou');
     const sem = plano.semanas[5];
     assert.strictEqual(sem.editada, true);
-    assert.strictEqual(sem.corridasEditadas, run.sessions.length);
+    assert.strictEqual(sem.corridas, run.sessions.length);
     assert.strictEqual(sem.volumeKm, Math.round(run.sessions.reduce((a, x) => a + x.distKm, 0) * 10) / 10);
-    assert.notStrictEqual(ter.distKm, 9);
-    igual(plano.semanas[4].longaoKm, base.semanas[4].longaoKm, 'outras semanas iguais');
+    assert.notStrictEqual(sex.distKm, 9);
+    igual(plano.semanas[4].treinos, base.semanas[4].treinos, 'outras semanas iguais');
     // recálculo com check-in: a edição continua
     const r2 = L.gerar({ ...CORRIDA21, edicoes, checkins: { 3: 'dor' } }).plano;
-    const t2 = L.paraAiPlanRun(r2)['Semana 6'].sessions.find(x => x.day === 'Ter');
+    const t2 = L.paraAiPlanRun(r2)['Semana 6'].sessions.find(x => x.day === 'Sex');
     assert.strictEqual(t2.distKm, 9); assert.strictEqual(t2.chave, 'RITMO');
     // ritmo vazio com tipo novo: ritmo da zona do tipo
-    const lim = L.gerar({ ...CORRIDA21, edicoes: { 6: { corridas: { Seg: { tipo: 'LIMIAR' } } } } }).plano;
-    const seg = L.paraAiPlanRun(lim)['Semana 6'].sessions.find(x => x.day === 'Seg');
-    assert.strictEqual(seg.pace, lim.ritmos.zonas.find(z => z.id === 'limiar').ritmo + '/km');
-    assert.strictEqual(lim.semanas[5].fortes, base.semanas[5].fortes + 1);
+    const far = L.gerar({ ...CORRIDA21, edicoes: { 6: { corridas: { Seg: { tipo: 'FARTLEK' } } } } }).plano;
+    const seg = L.paraAiPlanRun(far)['Semana 6'].sessions.find(x => x.day === 'Seg');
+    assert.strictEqual(seg.pace, far.ritmos.zonas.find(z => z.id === 'Z4').ritmo + '/km');
+    assert.strictEqual(far.semanas[5].fortes, base.semanas[5].fortes + 1);
   });
 
   await teste('semana: copiar de outra repete corrida e musculação; marcar leve vira deload; prova não copia', () => {
@@ -800,19 +803,22 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.strictEqual(s7.find(x => x.day === 'Dom').distKm, 12, 'edição da semana vale por cima da cópia');
     assert.ok(run['Semana 16'].sessions.some(x => x.chave === 'PROVA'), 'semana da prova não copia');
     const w6 = L.treinosDaSemana(plano, 6, ALUNO_ANAM, {}), w7 = L.treinosDaSemana(plano, 7, ALUNO_ANAM, {});
-    igual(w7.dias.flatMap(d => d.forca).map(t => t.exercicios.map(e => [e.id, e.sets, e.reps])), w6.dias.flatMap(d => d.forca).map(t => t.exercicios.map(e => [e.id, e.sets, e.reps])));
+    // Mesmos treinos de força (o dia pode mudar, porque o Dom editado vira uma corrida mais longa).
+    const porNome = w => w.dias.flatMap(d => d.forca).sort((x, y) => x.nome < y.nome ? -1 : 1).map(t => [t.nome, t.exercicios.map(e => [e.id, e.sets, e.reps])]);
+    igual(porNome(w7), porNome(w6));
     assert.strictEqual(w7.copiaDe, 6);
     // leve
     const base = L.gerar(LONGO21).plano;
-    const nNormal = base.semanas.find(s => s.fase === 'desen' && !s.deload).n;
-    const nDeload = base.semanas.find(s => s.deload).n;
-    const lv = L.gerar({ ...LONGO21, edicoes: { [nNormal]: { leve: true }, [nDeload]: { leve: false } } }).plano;
-    const a = lv.semanas[nNormal - 1], b = lv.semanas[nDeload - 1];
+    const nNormal = base.semanas.find(s => s.fase === 'desen').n;
+    const nOutra = nNormal + 1;
+    const lv = L.gerar({ ...LONGO21, edicoes: { [nNormal]: { leve: true }, [nOutra]: { leve: false } } }).plano;
+    const a = lv.semanas[nNormal - 1], b = lv.semanas[nOutra - 1];
     assert.ok(a.deload && a.leveManual === true && a.editada);
     assert.ok(a.longaoKm < base.semanas[nNormal - 1].longaoKm, 'longão mais curto');
     assert.strictEqual(a.fortes, 0, 'sem treino forte');
     assert.ok(L.treinosDaSemana(lv, nNormal, ALUNO_ANAM, {}).dias.flatMap(d => d.forca).every(t => t.exercicios.filter(e => e.tipo === 'forca').every(e => /Leve/.test(e.load))), 'musculação leve');
-    assert.ok(!b.deload && b.leveManual === false, 'deload tirado');
+    assert.ok(!b.deload && b.leveManual === false, 'leve: false não muda a semana');
+    igual(b.treinos, base.semanas[nOutra - 1].treinos);
     const tp = L.gerar({ ...LONGO21, edicoes: { 16: { leve: true } } }).plano;
     assert.ok(!tp.semanas[15].deload, 'última semana não vira leve');
   });
@@ -858,15 +864,15 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       await P.abrir(aluno.email, 'admin');
       P.verPlano('p41'); P.aba('semana'); P.verSemana(6);
       let html = el('per-conteudo').innerHTML;
-      assert.match(html, /PERIOD\.abrirEdicao\('corrida','Ter'\)/);
+      assert.match(html, /PERIOD\.abrirEdicao\('corrida','Seg'\)/);
       assert.match(html, /PERIOD\.copiarSemana\(\)/);
       assert.match(html, /Marcar como leve/);
-      P.abrirEdicao('corrida', 'Ter');
+      P.abrirEdicao('corrida', 'Seg');
       html = el('per-conteudo').innerHTML;
       assert.match(html, /id="per-ed-tipo"/);
       el('per-ed-tipo').value = 'RITMO'; el('per-ed-km').value = '7,5'; el('per-ed-ritmo').value = '5:00'; el('per-ed-texto').value = '<img src=x onerror=alert(1)>';
-      await P.salvarCorrida('Ter');
-      igual(updates[0].config.edicoes, { 6: { corridas: { Ter: { tipo: 'RITMO', distKm: 7.5, ritmo: '5:00', texto: '<img src=x onerror=alert(1)>' } } } });
+      await P.salvarCorrida('Seg');
+      igual(updates[0].config.edicoes, { 6: { corridas: { Seg: { tipo: 'RITMO', distKm: 7.5, ritmo: '5:00', texto: '<img src=x onerror=alert(1)>' } } } });
       html = el('per-conteudo').innerHTML;
       assert.match(html, /editado/);
       assert.doesNotMatch(html, /<img src=x/, 'texto escapado');
@@ -875,9 +881,9 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       await P.salvarCorrida('Dom');
       assert.strictEqual(updates.length, 1, 'ritmo inválido não grava');
       P.cancelarEdicao();
-      // exercício, na fase toda (semana 7: desenvolvimento, com o deload na 8)
-      P.verSemana(7);
-      const w = L.treinosDaSemana(updates[0].plano, 7, aluno, {});
+      // exercício, na fase toda (semana 9: desenvolvimento, que vai da 8 à 12)
+      P.verSemana(9);
+      const w = L.treinosDaSemana(updates[0].plano, 9, aluno, {});
       const t = w.dias.flatMap(d => d.forca)[0];
       const ex = t.exercicios.find(e => e.tipo === 'forca');
       P.abrirEdicao('ex', t.nome, ex.id);
@@ -886,10 +892,10 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       el('per-ed-fase').checked = true;
       await P.salvarExercicio(t.nome, ex.id);
       const ed = updates[1].config.edicoes;
-      igual(ed[7].forca[t.nome][ex.id], { sets: 4 }, 'só o que mudou');
-      igual(Object.keys(ed).map(Number).filter(n => n !== 6), [7, 9, 10, 11], 'próximas semanas normais da fase; o deload da 8 fica leve');
-      assert.ok([9, 10, 11].every(n => ed[n].forca[t.nome][ex.id].sets === 4));
-      assert.ok(ed[6].corridas.Ter, 'edição de corrida mantida');
+      igual(ed[9].forca[t.nome][ex.id], { sets: 4 }, 'só o que mudou');
+      igual(Object.keys(ed).map(Number).filter(n => n !== 6), [9, 10, 11, 12], 'próximas semanas da fase');
+      assert.ok([10, 11, 12].every(n => ed[n].forca[t.nome][ex.id].sets === 4));
+      assert.ok(ed[6].corridas.Seg, 'edição de corrida mantida');
       // check-in não apaga edições
       await P.checkin(5, 'tranquila');
       igual(updates[2].config.edicoes, ed);
@@ -912,7 +918,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
   // ── gerador de corrida no editor de corrida do cliente ──────────
   await teste('gerador: distância, nível e semanas digitadas viram o plano de corrida, prova no último dia', () => {
     const G = P._gerador;
-    const f = { distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '26', inicio: '2027-01-04', longaoAtualKm: '' };
+    const f = { distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '26', inicio: '2027-01-04', posicao: 'fim', teste3200: '' };
     igual(G.errosDoGerador(f), []);
     const r = L.gerar(G.configDoGerador(f));
     assert.ok(!r.erros, r.erros && r.erros.join(' '));
@@ -924,9 +930,15 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     const ultima = run['Semana 26'].sessions.slice(-1)[0];
     assert.strictEqual(ultima.chave, 'PROVA'); assert.strictEqual(ultima.day, 'Dom');
     for (const k of Object.keys(run)) for (const x of run[k].sessions) assert.ok(Array.isArray(x.blocos) && x.blocos.length >= 1, 'blocos para o editor');
-    for (const s of ['3', '53', '', '26.5', 'abc']) assert.match(G.errosDoGerador({ ...f, semanas: s }).join(' '), /número de semanas/);
-    const outra = L.gerar(G.configDoGerador({ ...f, distancia: 'outra', distanciaKm: '20', nivel: 'iniciante', semanas: '8', longaoAtualKm: '6' })).plano;
-    assert.strictEqual(outra.distanciaKm, 20); assert.strictEqual(outra.totalSemanas, 8); assert.strictEqual(outra.semanas[0].longaoKm, 6);
+    for (const s of ['3', '11', '53', '', '26.5', 'abc']) assert.match(G.errosDoGerador({ ...f, semanas: s }).join(' '), /número de semanas, de 12 a 52/);
+    assert.match(G.errosDoGerador({ ...f, distancia: '5k', semanas: '5' }).join(' '), /de 6 a 52/);
+    const outra = L.gerar(G.configDoGerador({ ...f, distancia: 'outra', distanciaKm: '20', nivel: 'iniciante', semanas: '12' })).plano;
+    assert.strictEqual(outra.distanciaKm, 20); assert.strictEqual(outra.totalSemanas, 12);
+    assert.strictEqual(G.runDoGerador(outra)['Semana 12'].sessions.slice(-1)[0].distKm, 20);
+    igual(outra.semanas.map(s => s.treinos.map(t => [t[0], t[1]])), L.PLANILHA_CORRIDA.ini21, 'planilha do 21 km iniciante');
+    const comeco = L.gerar(G.configDoGerador({ ...f, posicao: 'comeco', teste3200: '15:00' })).plano;
+    assert.strictEqual(comeco.posicao, 'comeco'); assert.strictEqual(comeco.ritmos.teste, '15:00');
+    assert.strictEqual(comeco.semanas[10].origem.papel, 'rodizio');
     assert.match(G.errosDoGerador({ ...f, distancia: 'outra', distanciaKm: '' }).join(' '), /Escolha a distância/);
     assert.match(G.proximaSegunda(), /^\d{4}-\d{2}-\d{2}$/);
     assert.strictEqual(new Date(G.proximaSegunda() + 'T00:00:00Z').getUTCDay(), 1, 'segunda-feira');
@@ -949,12 +961,17 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       assert.match(el('runed-gerador').innerHTML, /Gerar pela metodologia/);
       P.geradorAbrir();
       assert.match(el('runed-gerador').innerHTML, /id="per-ger-sem"/);
+      assert.match(el('runed-gerador').innerHTML, /id="per-ger-posicao"/);
+      assert.match(el('runed-gerador').innerHTML, /id="per-ger-teste"/);
+      assert.doesNotMatch(el('runed-gerador').innerHTML, /Longão atual/);
       P.geradorCampo('distancia', '21k'); P.geradorCampo('semanas', '2'); P.geradorPrevia();
-      assert.match(el('runed-gerador').innerHTML, /de 4 a 52/);
-      P.geradorCampo('semanas', '26'); P.geradorCampo('inicio', '2027-01-04'); P.geradorCampo('longaoAtualKm', '10');
+      assert.match(el('runed-gerador').innerHTML, /de 12 a 52/);
+      P.geradorCampo('semanas', '26'); P.geradorCampo('inicio', '2027-01-04'); P.geradorCampo('posicao', 'fim');
       P.geradorPrevia();
       const html = el('runed-gerador').innerHTML;
       assert.match(html, /26 semanas/);
+      assert.match(html, /Planilha de 21 km no fim, com 14 semanas de preparação antes/);
+      assert.match(html, /teste/);
       assert.match(html, /volta? na semana 1|de volta na semana 1/);
       assert.match(html, /Salvar plano de corrida/);
       await P.geradorAplicar();
@@ -963,7 +980,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       assert.ok(!Object.values(run).some(w => w.meta === 'antigo'), 'plano antigo trocado');
       assert.strictEqual(aluno.runWeek, 1); igual(aluno.runDone, {});
       assert.strictEqual(aluno.runInicio, '2027-01-04T00:00:00.000Z');
-      assert.strictEqual(run['Semana 1'].sessions.slice(-1)[0].distKm, 10, 'longão atual na semana 1');
+      igual(run['Semana 1'].sessions.map(x => x.day), L.PLANILHA_CORRIDA.int5[0].map(t => t[0]), 'semana 1: começo do 5 km da planilha');
       assert.strictEqual(syncs, 0, 'nada vai ao servidor antes de salvar');
       assert.match(el('runed-content').innerHTML, /Salvar plano de corrida/, 'editor recarregado');
       assert.match(el('runed-tabs').innerHTML, /Semana 26/);
@@ -977,14 +994,14 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
 
   await teste('blocos no app do cliente: parte principal só com a parte principal; blocos do editor aparecem', () => {
     const G = P._gerador;
-    const pl = L.gerar(G.configDoGerador({ distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '26', inicio: '2027-01-04', longaoAtualKm: '' })).plano;
+    const pl = L.gerar(G.configDoGerador({ distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '26', inicio: '2027-01-04', posicao: 'fim', teste3200: '' })).plano;
     const run = G.runDoGerador(pl);
-    const lim = Object.values(run).flatMap(w => w.sessions).find(x => x.chave === 'LIMIAR');
+    const lim = Object.values(run).flatMap(w => w.sessions).find(x => x.chave === 'INTERVALADO');
     const html = ctx.fqRunBarEBlocos(lim);
-    const principal = lim.segmentos.find(g => g.label === 'Parte principal');
-    assert.match(html, new RegExp('<span>Parte principal</span><span>' + principal.min + ' min</span>'));
-    assert.match(html, /run-bloco-detalhe">\d+ x [\d,]+ km em ritmo de limiar/);
-    assert.doesNotMatch(html, /run-bloco-detalhe">2 km de aquecimento/, 'não repete o texto inteiro');
+    assert.match(html, /run-bar/);
+    assert.match(html, /<span>Aquecimento<\/span><span>5 min<\/span>/);
+    assert.ok(html.includes('run-bloco-detalhe">' + lim.texto), 'parte principal com o treino da planilha');
+    assert.ok(lim.blocos.every(b => / \(\d+ min\)$/.test(b)), 'blocos do editor com o tempo de cada parte');
     // sessão antiga do motor do app (sem parte principal própria): como antes
     const antiga = { distKm: 6, texto: 'RODAGEM DE 6KM (Z2)', segmentos: [{ label: 'Aquecimento', min: 5, zona: 'Z1', ref: 'Trote' }, { label: 'Parte principal', min: 36, zona: 'Z2', ref: 'Z2' }, { label: 'Desaceleração', min: 5, zona: 'Z1', ref: 'Trote' }] };
     assert.match(ctx.fqRunBarEBlocos(antiga), /<span>Parte principal<\/span><span>6 km<\/span><\/div><div class="run-bloco-detalhe">RODAGEM DE 6KM \(Z2\)/);
@@ -1006,7 +1023,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       assert.match(h, /<span>Aquecimento<\/span><span>15 min<\/span>/);
       assert.match(h, /3 x 2 km forte &lt;b&gt;x&lt;\/b&gt;/, 'texto do personal escapado');
       assert.match(h, /run-bar/);
-      assert.doesNotMatch(h, /ritmo de limiar/, 'segmentos antigos não aparecem');
+      assert.ok(!h.includes(lim.texto), 'segmentos antigos não aparecem');
       // sessão nova do editor, sem segmentos: blocos aparecem
       assert.match(ctx.fqRunBarEBlocos({ blocos: ['10 min aquecimento', '20 min ritmo confortável'] }), /Bloco 2<\/span><span><\/span><\/div><div class="run-bloco-detalhe">20 min ritmo confortável/);
     } finally { ctx.admGetAluno = antesGet; ctx.document.querySelectorAll = antesQ; }
@@ -1041,7 +1058,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 347, 'cache subiu');
+    assert.ok(+v >= 348, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
