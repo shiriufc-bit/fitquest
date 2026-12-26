@@ -868,10 +868,12 @@ const PERIOD_CONFIG = {
   function agendarForca(treinos, corridas){
     const diaDe = {};
     corridas.forEach(c => { diaDe[c.day] = c; });
-    // Forte para as pernas: qualidade, longão, prova, teste, ou rodagem de 12 km ou mais.
+    // Forte para as pernas: qualidade, longão, prova, teste, rodagem de 12 km ou
+    // mais, ou a corrida mais longa da semana (o longão da semana, mesmo curto).
+    const maisLonga = corridas.length > 1 ? corridas.reduce((a, c) => (!a || (c.distKm || 0) > (a.distKm || 0)) ? c : a, null) : null;
     const duro = d => { const c = diaDe[d]; if(!c) return false;
       const leve = ['RODAGEM', 'TROTE', 'CAMINHADA', 'INICIANTE'].includes(c.chave) || (!c.chave && /^(Rodagem|Trote|Caminhada)/.test(c.type));
-      return !leve || (c.chave === 'RODAGEM' && c.distKm >= 12); };
+      return !leve || (c.chave === 'RODAGEM' && c.distKm >= 12) || c === maisLonga; };
     const idx = d => DIAS_SEMANA.indexOf(d);
     const vesperaDeDuro = d => duro(DIAS_SEMANA[(idx(d) + 1) % 7]);
     const usados = [];
@@ -881,7 +883,7 @@ const PERIOD_CONFIG = {
       const livres = DIAS_SEMANA.filter(d => !usados.includes(d) && !duro(d) && !(t.pernas && vesperaDeDuro(d)));
       // Perna: melhor no dia de uma corrida leve (os dias duros ficam mais
       // longe) ou no dia seguinte ao longão. Sem perna: melhor em dia sem corrida.
-      const depoisDoLongao = d => { const c = diaDe[DIAS_SEMANA[(idx(d) + 6) % 7]]; return !!c && (c.chave === 'LONGO' || /^Longão/.test(c.type || '')); };
+      const depoisDoLongao = d => { const c = diaDe[DIAS_SEMANA[(idx(d) + 6) % 7]]; return !!c && (c === maisLonga || c.chave === 'LONGO' || /^Longão/.test(c.type || '')); };
       const nota = d => (usados.some(u => Math.abs(idx(u) - idx(d)) === 1) ? 2 : 0)
         + (t.pernas ? ((diaDe[d] || depoisDoLongao(d)) ? 0 : 1) : (diaDe[d] ? 1 : 0));
       livres.sort((a, b) => nota(a) - nota(b) || idx(a) - idx(b));
