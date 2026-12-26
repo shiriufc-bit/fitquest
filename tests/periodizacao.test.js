@@ -671,6 +671,30 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.ok(semanasConferidas > 900 && pernas > 300, `${semanasConferidas} semanas, ${pernas} treinos de perna`);
   });
 
+  await teste('alongamento por tempo e sem carga, prancha por tempo, isolado sem carga alta, perna sem ombro', () => {
+    let vistos = 0, pernas = 0;
+    for (const nivel of ['iniciante', 'intermediario', 'avancado']) {
+      for (const aluno of [ALUNO_ANAM, { email: 'outro@exemplo', anamnese: { tempo: 'Intermediário', local: 'Academia completa', obj: ['Corrida'], sexo: 'Feminino', dias: '4x' } }]) {
+        const { plano } = L.gerar({ ...LONGO21, nivel });
+        const cache = {};
+        for (const sem of plano.semanas) {
+          for (const t of L.treinosDaSemana(plano, sem.n, aluno, cache).dias.flatMap(d => d.forca)) {
+            const ehPerna = /lower|legs|pernas/i.test(t.nome) && !/full|corpo todo/i.test(t.nome);
+            if (ehPerna) pernas++;
+            for (const e of t.exercicios) {
+              vistos++;
+              if (e.tipo === 'mobilidade') { assert.strictEqual(e.load, 'Sem carga', e.nome); assert.match(String(e.reps), /s\b/, e.nome + ' por tempo'); }
+              if (e.tipo === 'segurar') assert.match(String(e.reps), /s\b/, e.nome + ' por tempo');
+              if (e.tipo === 'forca' && /^(eleva[çc][ãa]o (lateral|frontal)|crucifixo|rosca|panturrilha)|face pull/i.test(e.nome)) assert.ok(!/alta/i.test(e.load), e.nome + ' isolado com carga alta: ' + e.load);
+              if (ehPerna) assert.ok(!/deltoide|ombro posterior|eleva[çc][ãa]o lateral/i.test(e.nome), t.nome + ' com ' + e.nome);
+            }
+          }
+        }
+      }
+    }
+    assert.ok(vistos > 500 && pernas > 10, 'conferiu muitos treinos');
+  });
+
   await teste('com uma sessão de força só, o treino é de corpo todo (as pernas não ficam de fora)', () => {
     const { plano } = L.gerar(LONGO21);
     const nPico = plano.semanas.find(s => s.fase === 'pico').n;

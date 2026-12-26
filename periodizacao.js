@@ -478,7 +478,9 @@ const PERIOD_CONFIG = {
   // • prancha e exercícios de segurar são por tempo (a dinâmica, por repetições);
   // • no treino de pernas sai o que é de ombro (o grupo "Posterior" do motor
   //   também pega "Ombro Posterior").
-  const MOBILIDADE_RE = /alongamento|mobilidade|postura d|balasana|cachorro olhando|libera[çc][ãa]o|disloca[çc][ãa]o|rota[çc][ãa]o externa com el[áa]stico/i;
+  const MOBILIDADE_RE = /alongamento|mobilidade|postura d|balasana|cachorro olhando|libera[çc][ãa]o|disloca[çc][ãa]o|rota[çc][ãa]o externa com el[áa]stico|com rolo/i;
+  // Isolados (um músculo pequeno): não vão a 3-5 repetições com carga alta.
+  const ISOLADO_RE = /^(eleva[çc][ãa]o (lateral|frontal)|crucifixo|rosca|tr[íi]ceps|panturrilha|voador|cadeira extensora|mesa flexora|cadeira flexora|abdu[çc]|adu[çc]|encolhimento)|face pull/i;
   const SEGURAR_RE = /prancha|plank|bird dog|pallof|dead bug|hollow|farmer|isometri/i;
   const DINAMICA_RE = /din[âa]mica|up-down|toque no ombro|escalador|mountain/i;
   const porTempo = r => /\d\s*s\b|min|seg/i.test(String(r || ''));
@@ -512,6 +514,16 @@ const PERIOD_CONFIG = {
       out.sets = Math.max(2, Math.min(3, out.sets || 2));
       if(porTempo(out.reps) || /^\d+$/.test(String(out.reps)) && Number(out.reps) < 8) out.reps = '8-12';
       out.load = 'Peso corporal'; out.rest = Math.min(out.rest || 45, 60);
+    }
+    if(tipo === 'forca'){
+      const nome = nomeExercicio(ex.id), carga = String(out.load || '');
+      const poucasReps = /^\s*[1-6](\s*-\s*[1-6])?\s*$/.test(String(out.reps || ''));
+      if(ISOLADO_RE.test(nome) && /alta/i.test(carga)){
+        out.sets = Math.min(out.sets || 3, 3); out.reps = '8-12';
+        out.load = 'Moderada (65-75% 1RM)'; out.rest = Math.min(out.rest || 75, 90);
+      } else if(/^peso corporal/i.test(carga) && poucasReps){
+        out.reps = '8-12'; out.rest = Math.min(out.rest || 60, 90);
+      }
     }
     if(leve && tipo !== 'forca') out.sets = Math.min(out.sets, 2);
     return out;
