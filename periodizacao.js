@@ -389,7 +389,7 @@ const PERIOD_CONFIG = {
         day: dia, type: titulo(tipo), texto, dist: String(km) + ' km', distKm: km,
         pace: formatarRitmo(seg) + '/km', fc: ZONA_CODIGO[zona] || 'Z2', dur: '~' + min + ' min',
         segmentos: segmentos || [{ label: 'Parte principal', min, zona: ZONA_CODIGO[zona] || 'Z2', ref: texto }],
-        tip: dica(tipo)
+        tip: dica(tipo), chave: tipo
       };
     };
     // Treino forte: 2 km de aquecimento + parte principal + 1 km de volta à calma.
@@ -604,6 +604,161 @@ const PERIOD_CONFIG = {
     return saida.sort((a, b) => idx(a.dia) - idx(b.dia));
   }
 
+  // ── edições manuais do personal ──
+  // Ficam na config (config.edicoes = { semana: edição }) e o plano é
+  // recalculado a partir dela, então valem depois de qualquer recálculo
+  // (check-in, ajuste do longão). Uma edição de semana:
+  //   leve: true/false   marca a semana como leve (deload) ou tira o deload
+  //   copiaDe: m         a semana repete a corrida e a musculação da semana m
+  //   corridas: { dia: { tipo, distKm, ritmo 'm:ss', texto } | { remover } }
+  //   forca: { 'nome do treino': { idDoExercicio: { troca, sets, reps, load, rest } | { remover } } }
+  const TIPOS_CORRIDA = { RODAGEM: 'facil', LONGO: 'facil', LIMIAR: 'limiar', INTERVALADO: 'intervalado', TIROS: 'tiros', RITMO: 'prova' };
+  function lerRitmo(txt){
+    const m = /^\s*(\d{1,2}):([0-5]\d)\s*(\/\s*km)?\s*$/i.exec(String(txt == null ? '' : txt));
+    if(!m) return null;
+    const seg = Number(m[1]) * 60 + Number(m[2]);
+    return seg >= 150 && seg <= 900 ? seg : null;
+  }
+  function limparEdicaoSemana(e){
+    if(!e || typeof e !== 'object') return null;
+    const o = {};
+    const copia = parseInt(e.copiaDe, 10);
+    if(copia >= 1 && copia <= SEMANAS_MAX) o.copiaDe = copia;
+    else if(typeof e.leve === 'boolean') o.leve = e.leve;
+    if(e.corridas && typeof e.corridas === 'object'){
+      const cs = {};
+      DIAS_SEMANA.forEach(dia => {
+        const c = e.corridas[dia];
+        if(!c || typeof c !== 'object') return;
+        if(c.remover === true){ cs[dia] = { remover: true }; return; }
+        const x = {};
+        if(TIPOS_CORRIDA[c.tipo]) x.tipo = c.tipo;
+        const km = numeroOuNulo(c.distKm);
+        if(km >= 0.5 && km <= 60) x.distKm = km;
+        if(lerRitmo(c.ritmo) != null) x.ritmo = formatarRitmo(lerRitmo(c.ritmo));
+        const texto = String(c.texto == null ? '' : c.texto).trim().slice(0, 300);
+        if(texto) x.texto = texto;
+        if(Object.keys(x).length) cs[dia] = x;
+      });
+      if(Object.keys(cs).length) o.corridas = cs;
+    }
+    if(e.forca && typeof e.forca === 'object'){
+      const fs = {};
+      Object.keys(e.forca).slice(0, 12).forEach(treino => {
+        const nome = String(treino).slice(0, 80), exs = e.forca[treino];
+        if(!nome || !exs || typeof exs !== 'object') return;
+        const t = {};
+        Object.keys(exs).slice(0, 40).forEach(id => {
+          const x = exs[id];
+          if(!/^[\w-]{1,40}$/.test(id) || !x || typeof x !== 'object') return;
+          if(x.remover === true){ t[id] = { remover: true }; return; }
+          const y = {};
+          if(typeof x.troca === 'string' && /^[\w-]{1,40}$/.test(x.troca) && x.troca !== id) y.troca = x.troca;
+          const sets = parseInt(x.sets, 10);
+          if(sets >= 1 && sets <= 10) y.sets = sets;
+          const reps = String(x.reps == null ? '' : x.reps).trim().slice(0, 20);
+          if(reps) y.reps = reps;
+          const load = String(x.load == null ? '' : x.load).trim().slice(0, 60);
+          if(load) y.load = load;
+          const rest = parseInt(x.rest, 10);
+          if(rest >= 0 && rest <= 600) y.rest = rest;
+          if(Object.keys(y).length) t[id] = y;
+        });
+        if(Object.keys(t).length) fs[nome] = t;
+      });
+      if(Object.keys(fs).length) o.forca = fs;
+    }
+    return Object.keys(o).length ? o : null;
+  }
+  // Ritmo (s/km) da zona de um tipo de corrida no plano.
+  function ritmoDoTipo(plano, tipo){
+    const zonas = {};
+    ((plano.ritmos && plano.ritmos.zonas) || []).forEach(z => { zonas[z.id] = z.segPorKm; });
+    const facil = zonas.facil || 400;
+    if(TIPOS_CORRIDA[tipo] === 'prova'){
+      const distKm = plano.distanciaKm || ((DISTANCIAS[plano.distancia] || {}).metros || 10000) / 1000;
+      const vd = plano.ritmos && plano.ritmos.vdot;
+      const t = vd ? previsaoProva(vd, distKm * 1000) : NaN;
+      return t > 0 ? t * 60 / distKm : (zonas.limiar || facil);
+    }
+    return zonas[TIPOS_CORRIDA[tipo]] || facil;
+  }
+  function segDoRitmo(pace){ return lerRitmo(String(pace || '').replace(/\/km$/, '')); }
+  // Aplica a edição de uma corrida sobre a sessão do plano.
+  function editarSessao(s, e, plano){
+    const tipoBase = s.chave || 'RODAGEM';
+    const tipo = e.tipo || tipoBase;
+    const km = e.distKm || s.distKm;
+    const estrutura = (e.tipo && e.tipo !== tipoBase) || (e.distKm && e.distKm !== s.distKm) || e.ritmo;
+    if(!estrutura){
+      return { ...s, texto: e.texto || s.texto, editada: true };
+    }
+    const seg = e.ritmo ? lerRitmo(e.ritmo) : (e.tipo && e.tipo !== tipoBase ? ritmoDoTipo(plano, tipo) : (segDoRitmo(s.pace) || ritmoDoTipo(plano, tipo)));
+    const texto = e.texto || `${titulo(tipo)} de ${nomeDistancia(km)}`;
+    const zona = ZONA_CODIGO[TIPOS_CORRIDA[tipo]] || 'Z2';
+    const min = Math.max(10, Math.round(km * seg / 60));
+    return {
+      day: s.day, type: titulo(tipo), texto, dist: String(km) + ' km', distKm: km,
+      pace: formatarRitmo(seg) + '/km', fc: zona, dur: '~' + min + ' min',
+      segmentos: [{ label: 'Parte principal', min, zona, ref: texto }],
+      tip: dica(tipo), chave: tipo, editada: true
+    };
+  }
+  function edicaoDa(plano, n){ return (plano && plano.edicoes && plano.edicoes[n]) || null; }
+  // Semana de onde a semana i copia (índice), ou -1. A semana da prova não
+  // copia nem é copiada.
+  function fonteDaCopia(plano, i){
+    const ed = edicaoDa(plano, plano.semanas[i].n);
+    const ultimo = plano.semanas.length - 1;
+    if(!ed || !ed.copiaDe || i === ultimo) return -1;
+    const j = plano.semanas.findIndex(x => x.n === ed.copiaDe);
+    return j >= 0 && j !== i && j !== ultimo ? j : -1;
+  }
+  // Corridas da semana já com as edições do personal.
+  function sessoesFinais(plano, i, visitados){
+    const sem = plano.semanas[i];
+    const ultima = i === plano.semanas.length - 1;
+    visitados = visitados || [];
+    const j = fonteDaCopia(plano, i);
+    const base = j >= 0 && !visitados.includes(j)
+      ? sessoesFinais(plano, j, visitados.concat(i)).map(x => ({ ...x }))
+      : sessoesDaSemana(sem, plano, ultima);
+    const eds = (edicaoDa(plano, sem.n) || {}).corridas;
+    if(!eds) return base;
+    return base.filter(x => !(eds[x.day] && eds[x.day].remover)).map(x => eds[x.day] ? editarSessao(x, eds[x.day], plano) : x);
+  }
+  function exercicioEditado(ex, x){
+    const id = x.troca || ex.id;
+    return { ...ex, id, nome: nomeExercicio(id), sets: x.sets || ex.sets, reps: x.reps || ex.reps,
+      load: x.load || ex.load, rest: x.rest != null ? x.rest : ex.rest, idOriginal: ex.id, editado: true };
+  }
+  function aplicarForca(treinos, eds){
+    if(!eds) return treinos;
+    return treinos.map(t => {
+      const e = eds[t.nome];
+      if(!e) return t;
+      const exercicios = [];
+      t.exercicios.forEach(ex => {
+        const chave = ex.idOriginal || ex.id;
+        const x = e[chave];
+        if(!x) exercicios.push(ex);
+        else if(!x.remover) exercicios.push(exercicioEditado(ex, x));
+      });
+      return { ...t, exercicios, editado: true };
+    });
+  }
+  // Treinos de força da semana i com as edições (e a cópia, se houver).
+  function forcaFinal(plano, i, perfil, cache, visitados){
+    const sem = plano.semanas[i];
+    const ultima = i === plano.semanas.length - 1;
+    visitados = visitados || [];
+    const j = fonteDaCopia(plano, i);
+    const base = j >= 0 && !visitados.includes(j)
+      ? forcaFinal(plano, j, perfil, cache, visitados.concat(i))
+      : forcaDaSemana(plano, sem, ultima, perfil, cache);
+    return aplicarForca(base, (edicaoDa(plano, sem.n) || {}).forca);
+  }
+
   // A semana inteira, dia a dia: [{ dia, corrida, forca: [] }].
   function treinosDaSemana(plano, n, aluno, cache){
     if(!plano || !Array.isArray(plano.semanas)) return null;
@@ -611,9 +766,9 @@ const PERIOD_CONFIG = {
     if(i < 0) return null;
     const sem = plano.semanas[i];
     const ultima = i === plano.semanas.length - 1;
-    const corridas = plano.tipo === 'corrida' && sem.longaoKm > 0 ? sessoesDaSemana(sem, plano, ultima) : [];
+    const corridas = plano.tipo === 'corrida' && sem.longaoKm > 0 ? sessoesFinais(plano, i) : [];
     const perfil = perfilDoAluno(aluno);
-    const treinos = forcaDaSemana(plano, sem, ultima, perfil, cache);
+    const treinos = perfil ? forcaFinal(plano, i, perfil, cache) : [];
     let forca;
     if(plano.tipo === 'corrida') forca = agendarForca(treinos, corridas);
     else {
@@ -625,7 +780,9 @@ const PERIOD_CONFIG = {
       corrida: corridas.find(c => c.day === dia) || null,
       forca: forca.filter(t => t.dia === dia)
     })).filter(d => d.corrida || d.forca.length);
-    return { semana: sem, ultima, dias, semPerfil: !perfil, frequenciaForca: treinos.length };
+    const j = fonteDaCopia(plano, i);
+    return { semana: sem, ultima, dias, semPerfil: !perfil, frequenciaForca: treinos.length,
+      edicao: edicaoDa(plano, sem.n), copiaDe: j >= 0 ? plano.semanas[j].n : null };
   }
 
   // Tempo previsto (minutos) para a distância com este VDOT: resolve
@@ -645,7 +802,7 @@ const PERIOD_CONFIG = {
     const run = {};
     plano.semanas.forEach((sem, i) => {
       const ultima = i === plano.semanas.length - 1;
-      const sessions = sessoesDaSemana(sem, plano, ultima);
+      const sessions = sessoesFinais(plano, i);
       const volumeSemana = um(sessions.reduce((a, x) => a + x.distKm, 0));
       run['Semana ' + sem.n] = {
         meta: ultima ? `🏁 Semana da prova: ${nomeDaProva(plano)}! Confie no processo`
@@ -709,6 +866,7 @@ const PERIOD_CONFIG = {
       diasForca: corrida ? null : (parseInt(cfg.diasForca, 10) || 3),
       checkins: corrida ? limparMapa(cfg.checkins, v => CHECKINS[v] ? v : null) : {},
       ajustes: corrida ? limparMapa(cfg.ajustes, v => { const n = numeroOuNulo(v); return n > 0 && n <= 60 ? n : null; }) : {},
+      edicoes: limparMapa(cfg.edicoes, limparEdicaoSemana),
       observacoes: String(cfg.observacoes || '').trim().slice(0, 2000)
     };
   }
@@ -760,7 +918,11 @@ const PERIOD_CONFIG = {
     const semanas = [];
     for(let n = 1; n <= total; n++){
       const f = lista.find(x => n >= x.inicio && n <= x.fim);
-      const deload = ehDeload(n, lista);
+      // O personal pode marcar a semana como leve, ou tirar o deload dela
+      // (não vale no taper nem na última semana).
+      const ed = cfg.edicoes[n];
+      const manual = ed && typeof ed.leve === 'boolean' && f.id !== 'taper' && n < total;
+      const deload = manual ? ed.leve : ehDeload(n, lista);
       let forca = null;
       if(corrida && cfg.associarForca) forca = { ...FORCA_CONCORRENTE[f.id] };
       else if(!corrida) forca = { frequencia: null, nota: FORCA_SO[f.id](cfg.foco) };
@@ -771,6 +933,7 @@ const PERIOD_CONFIG = {
         faseNome: f.nome,
         deload,
         reavaliacao: deload,
+        leveManual: manual ? ed.leve : undefined,
         taper: f.id === 'taper',
         corrida: corrida ? { foco: focoCorrida(f.id, alvo) } : null,
         forca
@@ -803,6 +966,7 @@ const PERIOD_CONFIG = {
       semanas,
       ritmos: rit,
       longao,
+      edicoes: cfg.edicoes,
       observacoes: cfg.observacoes
     };
     // Volume da semana = soma das corridas que o plano prescreve. O volume não
@@ -849,7 +1013,22 @@ const PERIOD_CONFIG = {
         sem.volumeKm = vol;
         sem.fortes = ses.filter(x => !/^(Rodagem|Longão|🏁)/.test(x.type)).length;
       });
+      // Semanas editadas: volume e treinos fortes do que ficou de fato.
+      // O teto acima segue a metodologia, sem contar as edições.
+      plano.semanas.forEach((sem, i) => {
+        const ed = edicaoDa(plano, sem.n);
+        if(!ed || !(ed.corridas || fonteDaCopia(plano, i) >= 0)) return;
+        const ses = sessoesFinais(plano, i);
+        sem.volumeKm = soma(ses);
+        sem.fortes = ses.filter(x => ['LIMIAR', 'INTERVALADO', 'TIROS', 'RITMO'].includes(x.chave)).length;
+        sem.corridasEditadas = ses.length;
+      });
     }
+    plano.semanas.forEach((sem, i) => {
+      const ed = edicaoDa(plano, sem.n);
+      if(ed && (ed.corridas || ed.forca || fonteDaCopia(plano, i) >= 0 || sem.leveManual != null)) sem.editada = true;
+    });
+    if(!Object.keys(cfg.edicoes).length) delete plano.edicoes;
     return { plano, config: cfg };
   }
 
@@ -929,6 +1108,7 @@ const PERIOD_CONFIG = {
     formatarRitmo, lerTempo, ritmos, validar, normalizar, gerar, visaoAluno, tituloPlano,
     progressaoLongao, corridasNaSemana, picoLongaoKm, treinosFortes, sessoesDaSemana, paraAiPlanRun, previsaoProva,
     sessoesForca, objetivoMotor, forcaDaSemana, agendarForca, treinosDaSemana, SEMANA_MOTOR,
+    limparEdicaoSemana, sessoesFinais, forcaFinal, lerRitmo, TIPOS_CORRIDA,
     VDOT_PADRAO, ZONAS, TAPER, FORCA_CONCORRENTE, SEMANAS_MIN, SEMANAS_MAX, CRESCIMENTO, CORRIDAS, CHECKINS };
 
   // ════════════════════════════════════════════════════════════════════
@@ -1168,9 +1348,9 @@ const PERIOD_CONFIG = {
   };
 
   // ── um plano salvo ──
-  P.verPlano = function(id){ est.tela = 'plano'; est.planoId = id; est.aba = 'tecnica'; desenhar(); };
-  P.aba = function(a){ est.aba = (a === 'aluno' || a === 'semana') ? a : 'tecnica'; desenhar(); };
-  P.verSemana = function(n){ est.semanaVista = Number(n) || 1; desenhar(); };
+  P.verPlano = function(id){ est.tela = 'plano'; est.planoId = id; est.aba = 'tecnica'; est.edit = null; desenhar(); };
+  P.aba = function(a){ est.aba = (a === 'aluno' || a === 'semana') ? a : 'tecnica'; est.edit = null; desenhar(); };
+  P.verSemana = function(n){ est.semanaVista = Number(n) || 1; est.edit = null; desenhar(); };
 
   P.mudarStatus = async function(status){
     if(!STATUS[status]) return;
@@ -1202,7 +1382,7 @@ const PERIOD_CONFIG = {
     if(!p || !p.config) return;
     if(!c){ avisar('Sem conexão com o servidor.', 'warn'); return; }
     const cfg = JSON.parse(JSON.stringify(p.config));
-    cfg.checkins = cfg.checkins || {}; cfg.ajustes = cfg.ajustes || {};
+    cfg.checkins = cfg.checkins || {}; cfg.ajustes = cfg.ajustes || {}; cfg.edicoes = cfg.edicoes || {};
     mudar(cfg);
     const r = gerar(cfg);
     if(r.erros){ avisar('⚠️ ' + r.erros[0], 'warn', 6000); desenhar(); return; }
@@ -1222,6 +1402,115 @@ const PERIOD_CONFIG = {
   P.ajustarLongao = function(n, valor){
     const km = parseFloat(String(valor).replace(',', '.'));
     return recalcular(cfg => { if(km > 0) cfg.ajustes[n] = km; else delete cfg.ajustes[n]; });
+  };
+
+  // ── edição manual de corrida, musculação e semana (aba Treinos da semana) ──
+  // Tudo vai para config.edicoes e o plano é recalculado, então as edições
+  // continuam valendo depois de check-ins e ajustes do longão.
+  function valorDe(id){ const x = typeof document !== 'undefined' ? document.getElementById(id) : null; return x && x.value != null ? String(x.value) : ''; }
+  function editarSemana(n, mudar){ return editarSemanas([Number(n)], mudar); }
+  function editarSemanas(lista, mudar){
+    est.edit = null;
+    return recalcular(cfg => {
+      cfg.edicoes = cfg.edicoes || {};
+      lista.forEach(n => {
+        const e = JSON.parse(JSON.stringify(cfg.edicoes[n] || {}));
+        mudar(e, n);
+        const limpa = limparEdicaoSemana(e);
+        if(limpa) cfg.edicoes[n] = limpa; else delete cfg.edicoes[n];
+      });
+    });
+  }
+  // Semanas que recebem uma edição de exercício: só a vista, ou ela e as
+  // seguintes da mesma fase que não copiam outra semana. Séries, repetições,
+  // carga e descanso vão só para as semanas do mesmo tipo (normal ou leve),
+  // para não desfazer a prescrição leve do deload; troca e remoção vão para todas.
+  function semanasDoExercicio(todaFase, soTroca){
+    const p = planoAberto(), pl = p && p.plano;
+    const n = est.semanaVista;
+    if(!todaFase || !pl || !Array.isArray(pl.semanas)) return [n];
+    const atual = pl.semanas.find(x => x.n === n);
+    if(!atual) return [n];
+    const ed = (pl.edicoes || {});
+    return pl.semanas.filter(x => x.n === n || (x.n > n && x.fase === atual.fase && !(ed[x.n] && ed[x.n].copiaDe)
+      && (soTroca || !!x.deload === !!atual.deload))).map(x => x.n);
+  }
+  function marcado(id){ const x = typeof document !== 'undefined' ? document.getElementById(id) : null; return !!(x && x.checked); }
+  P.abrirEdicao = function(tipo, a, b){
+    est.edit = tipo === 'corrida' ? { tipo, dia: String(a) } : (tipo === 'ex' ? { tipo, treino: String(a), id: String(b) } : null);
+    desenhar();
+  };
+  P.cancelarEdicao = function(){ est.edit = null; desenhar(); };
+  // A semana vista como está agora (para gravar só o que o personal mudou).
+  function semanaVistaAgora(){
+    const p = planoAberto();
+    if(!p || !p.plano) return null;
+    est.cacheForca = est.cacheForca || {};
+    const chave = est.planoId + '|' + (est.aluno && est.aluno.email);
+    est.cacheForca[chave] = est.cacheForca[chave] || {};
+    return treinosDaSemana(p.plano, est.semanaVista, est.aluno, est.cacheForca[chave]);
+  }
+  P.salvarCorrida = function(dia){
+    const c = { tipo: valorDe('per-ed-tipo'), distKm: valorDe('per-ed-km'), ritmo: valorDe('per-ed-ritmo'), texto: valorDe('per-ed-texto') };
+    const w = semanaVistaAgora();
+    const d = w && w.dias.find(x => x.dia === dia);
+    const atual = d && d.corrida;
+    if(atual && c.tipo === atual.chave) c.tipo = '';
+    if(atual && numeroOuNulo(c.distKm) === atual.distKm) c.distKm = '';
+    if(c.ritmo && lerRitmo(c.ritmo) == null){ avisar('⚠️ Ritmo no formato min:seg por km, entre 2:30 e 15:00. Ex.: 5:30', 'warn', 6000); return; }
+    const km = numeroOuNulo(c.distKm);
+    if(c.distKm && !(km >= 0.5 && km <= 60)){ avisar('⚠️ Distância entre 0,5 e 60 km.', 'warn', 6000); return; }
+    Object.keys(c).forEach(k => { if(!String(c[k]).trim()) delete c[k]; });
+    if(!Object.keys(c).length){ est.edit = null; desenhar(); return; }
+    return editarSemana(est.semanaVista, e => {
+      e.corridas = e.corridas || {};
+      const antes = e.corridas[dia] && !e.corridas[dia].remover ? e.corridas[dia] : {};
+      e.corridas[dia] = { ...antes, ...c };
+    });
+  };
+  P.removerCorrida = function(dia){
+    return editarSemana(est.semanaVista, e => { e.corridas = e.corridas || {}; e.corridas[dia] = { remover: true }; });
+  };
+  P.desfazerCorrida = function(dia){
+    return editarSemana(est.semanaVista, e => { if(e.corridas) delete e.corridas[dia]; });
+  };
+  P.salvarExercicio = function(treino, id){
+    const x = { troca: valorDe('per-ed-troca'), sets: valorDe('per-ed-sets'), reps: valorDe('per-ed-reps'), load: valorDe('per-ed-load'), rest: valorDe('per-ed-rest') };
+    if(x.troca === id) delete x.troca;
+    const w = semanaVistaAgora();
+    const t = w && w.dias.flatMap(d => d.forca).find(y => y.nome === treino);
+    const ex = t && t.exercicios.find(y => (y.idOriginal || y.id) === id);
+    if(ex) ['sets', 'reps', 'load', 'rest'].forEach(k => { if(String(x[k]).trim() === String(ex[k])) delete x[k]; });
+    if(!Object.keys(x).some(k => x[k] !== '' && x[k] != null)){ est.edit = null; desenhar(); return; }
+    const todaFase = marcado('per-ed-fase');
+    const n0 = est.semanaVista;
+    const prescricao = semanasDoExercicio(todaFase, false);
+    const lista = semanasDoExercicio(todaFase, true);
+    return editarSemanas(lista, (e, n) => {
+      e.forca = e.forca || {}; e.forca[treino] = e.forca[treino] || {};
+      const y = n === n0 || prescricao.includes(n) ? x : (x.troca ? { troca: x.troca } : null);
+      if(y) e.forca[treino][id] = { ...(e.forca[treino][id] && !e.forca[treino][id].remover ? e.forca[treino][id] : {}), ...y };
+    });
+  };
+  P.removerExercicio = function(treino, id){
+    return editarSemanas(semanasDoExercicio(marcado('per-ed-fase'), true), e => { e.forca = e.forca || {}; e.forca[treino] = e.forca[treino] || {}; e.forca[treino][id] = { remover: true }; });
+  };
+  P.desfazerExercicio = function(treino, id){
+    return editarSemana(est.semanaVista, e => { if(e.forca && e.forca[treino]) delete e.forca[treino][id]; });
+  };
+  P.copiarSemana = function(){
+    const m = parseInt(valorDe('per-ed-copia'), 10);
+    if(!(m >= 1)){ avisar('Escolha a semana de onde copiar.', 'warn'); return; }
+    // A cópia substitui as edições da semana: corrida e musculação vêm da semana escolhida.
+    return editarSemana(est.semanaVista, e => { Object.keys(e).forEach(k => delete e[k]); e.copiaDe = m; });
+  };
+  P.semanaLeve = function(valor){
+    return editarSemana(est.semanaVista, e => { delete e.copiaDe; if(valor === 'metodo') delete e.leve; else e.leve = valor === true || valor === 'true'; });
+  };
+  P.desfazerSemana = async function(){
+    if(typeof fqConfirm === 'function' && !await fqConfirm('Desfazer as edições desta semana?',
+      'A corrida e a musculação da semana voltam a ser as do planejador.', 'Desfazer', '↩️')) return;
+    return editarSemana(est.semanaVista, e => { Object.keys(e).forEach(k => delete e[k]); });
   };
 
   // ── envio ao treino do aluno (só com PERIOD_CONFIG.alunos = true) ──
@@ -1325,38 +1614,116 @@ const PERIOD_CONFIG = {
     if(w.semPerfil && (pl.tipo === 'musculacao' || pl.associarForca)) avisos.push('O motor de musculação não está disponível aqui, então os treinos de força não foram montados.');
     else if((pl.tipo === 'musculacao' || pl.associarForca) && !(est.aluno && est.aluno.anamnese)) avisos.push('Este aluno não tem anamnese: a musculação usa o perfil padrão do app (sem lesões e academia completa).');
     if(pl.tipo === 'corrida' && pl.associarForca) avisos.push(`Força nesta semana: ${w.frequenciaForca}x. Treinos de perna nunca ficam na véspera de limiar, tiros, ritmo de prova ou longão.`);
+    if(w.copiaDe) avisos.push(`Esta semana repete a corrida e a musculação da semana ${w.copiaDe}.`);
     const dias = w.dias.map(d => `<div class="per-dia">
       <div class="per-dia-tit">${esc(d.dia)}</div>
-      ${d.corrida ? cartaoCorrida(d.corrida) : ''}
+      ${d.corrida ? cartaoCorrida(d.corrida, pl) : ''}
       ${d.forca.map(cartaoForca).join('')}
     </div>`).join('');
     return `${nav}
+      ${barraSemana(pl, w)}
       ${avisos.map(a => `<div class="per-dica per-aviso">${esc(a)}</div>`).join('')}
       <div class="per-dias">${dias || '<div class="per-vazio">Semana sem treinos.</div>'}</div>
-      <div class="per-dica">Corrida e musculação mostradas só para você. O treino do aluno no app não muda.</div>`;
+      <div class="per-dica">Corrida e musculação mostradas só para você. O treino do aluno no app não muda. As edições ficam salvas no plano e continuam valendo quando ele é recalculado.</div>`;
   }
-  function cartaoCorrida(c){
+  // Ações da semana: copiar de outra, marcar como leve e desfazer.
+  function barraSemana(pl, w){
+    const sem = w.semana, n = sem.n, total = pl.semanas.length;
+    const btns = [];
+    if(!w.ultima){
+      const outras = pl.semanas.filter(x => x.n !== n && x.n !== total)
+        .map(x => `<option value="${x.n}"${w.copiaDe === x.n ? ' selected' : ''}>Semana ${x.n}${x.deload ? ' (leve)' : ''}</option>`).join('');
+      btns.push(`<label class="per-mini-l">Copiar da <select class="per-mini" id="per-ed-copia" aria-label="Semana de onde copiar">${outras}</select>
+        <button type="button" class="st-btn per-mini-btn" onclick="PERIOD.copiarSemana()">Copiar</button></label>`);
+      if(!sem.taper){
+        btns.push(sem.deload
+          ? `<button type="button" class="st-btn per-mini-btn" onclick="PERIOD.semanaLeve(false)">Tirar semana leve</button>`
+          : `<button type="button" class="st-btn per-mini-btn" onclick="PERIOD.semanaLeve(true)">🪶 Marcar como leve</button>`);
+        if(sem.leveManual != null) btns.push(`<button type="button" class="st-btn per-mini-btn" onclick="PERIOD.semanaLeve('metodo')">Leve como o planejador</button>`);
+      }
+    }
+    if(w.edicao) btns.push(`<button type="button" class="st-btn per-mini-btn" onclick="PERIOD.desfazerSemana()">↩️ Desfazer edições da semana</button>`);
+    return `<div class="per-edicao-barra">${btns.join('')}</div>`;
+  }
+  function cartaoCorrida(c, pl){
+    const ed = est.edit && est.edit.tipo === 'corrida' && est.edit.dia === c.day;
+    const editada = c.editada ? '<span class="per-tag per-tag-edit">editado</span>' : '';
+    const prova = c.chave === 'PROVA';
     return `<div class="per-treino per-treino-corrida">
-      <div class="per-treino-cab"><span>🏃 ${esc(c.type)}</span><b>${esc(c.dist)}</b></div>
+      <div class="per-treino-cab"><span>🏃 ${esc(c.type)}${editada}</span><b>${esc(c.dist)}</b></div>
       <div class="per-treino-meta">Ritmo ${esc(c.pace)} · ${esc(c.dur)} · ${esc(c.fc)}</div>
       <div class="per-dica">${esc(c.texto)}</div>
+      ${ed ? formCorrida(c) : (prova ? '' : `<button type="button" class="st-btn per-mini-btn" onclick="PERIOD.abrirEdicao('corrida','${escA(c.day)}')">✏️ Editar</button>`)}
     </div>`;
   }
+  function formCorrida(c){
+    const dia = escA(c.day);
+    const tipos = Object.keys(TIPOS_CORRIDA).map(k => `<option value="${k}"${c.chave === k ? ' selected' : ''}>${esc(titulo(k))}</option>`).join('');
+    return `<div class="per-edicao">
+      <div class="per-duas">
+        <div class="fg"><label class="fl" for="per-ed-tipo">Tipo</label><select class="fi" id="per-ed-tipo">${tipos}</select></div>
+        <div class="fg"><label class="fl" for="per-ed-km">Distância (km)</label><input class="fi" id="per-ed-km" inputmode="decimal" value="${esc(c.distKm)}"/></div>
+      </div>
+      <div class="fg"><label class="fl" for="per-ed-ritmo">Ritmo (min:seg por km)</label><input class="fi" id="per-ed-ritmo" placeholder="${esc(String(c.pace).replace('/km', ''))}"/>
+        <div class="per-dica">Vazio: mantém o ritmo, ou usa o da zona do tipo novo.</div></div>
+      <div class="fg"><label class="fl" for="per-ed-texto">Descrição</label><textarea class="fi" id="per-ed-texto" rows="2" placeholder="${esc(c.texto)}"></textarea></div>
+      <div class="per-edicao-acoes">
+        <button type="button" class="btn-p" onclick="PERIOD.salvarCorrida('${dia}')">Salvar</button>
+        <button type="button" class="st-btn" onclick="PERIOD.removerCorrida('${dia}')">Tirar corrida</button>
+        ${c.editada ? `<button type="button" class="st-btn" onclick="PERIOD.desfazerCorrida('${dia}')">Desfazer</button>` : ''}
+        <button type="button" class="st-btn" onclick="PERIOD.cancelarEdicao()">Cancelar</button>
+      </div>
+    </div>`;
+  }
+  // Exercícios do banco para trocar: o mesmo grupo muscular do atual.
+  function opcoesDeTroca(id){
+    const atual = exercicioDoBanco(id);
+    const banco = (typeof EXERCISE_BANK !== 'undefined' && Array.isArray(EXERCISE_BANK)) ? EXERCISE_BANK : [];
+    const grupo = String((atual && atual.muscle) || '').split(/[\s/]/)[0].toLowerCase();
+    const lista = banco.filter(e => e.id !== id && grupo && String(e.muscle || '').toLowerCase().startsWith(grupo)).slice(0, 60);
+    return `<option value="${esc(id)}">${esc(nomeExercicio(id))} (atual)</option>` + lista.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  }
   function cartaoForca(t){
-    const linhas = t.exercicios.map(ex => `<tr>
-      <td>${esc(ex.nome)}</td>
+    const treino = escA(t.nome);
+    const linhas = t.exercicios.map(ex => {
+      const chave = ex.idOriginal || ex.id;
+      const aberto = est.edit && est.edit.tipo === 'ex' && est.edit.treino === t.nome && est.edit.id === chave;
+      const linha = `<tr>
+      <td>${esc(ex.nome)}${ex.editado ? '<span class="per-tag per-tag-edit">editado</span>' : ''}</td>
       <td class="per-sr">${esc(ex.sets)}x${esc(ex.reps)}</td>
       <td>${esc(ex.load)}</td>
       <td class="per-sr">${esc(ex.rest)}s</td>
-    </tr>`).join('');
+      <td><button type="button" class="per-lapis" aria-label="Editar ${esc(ex.nome)}" onclick="PERIOD.abrirEdicao('ex','${treino}','${escA(chave)}')">✏️</button></td>
+    </tr>`;
+      return aberto ? linha + `<tr><td colspan="5">${formExercicio(t, ex, chave)}</td></tr>` : linha;
+    }).join('');
     return `<div class="per-treino per-treino-forca">
       <div class="per-treino-cab"><span>🏋️ ${esc(t.nome)}</span>${t.pernas ? '<span class="per-tag per-tag-deload">pernas</span>' : ''}</div>
       <div class="per-treino-meta">${esc(t.fase)}</div>
       ${t.aviso ? `<div class="per-dica per-aviso">${esc(t.aviso)}</div>` : ''}
       <div class="per-tabela-wrap"><table class="per-tabela per-tabela-ex">
-        <thead><tr><th>Exercício</th><th>Séries</th><th>Carga</th><th>Desc.</th></tr></thead>
+        <thead><tr><th>Exercício</th><th>Séries</th><th>Carga</th><th>Desc.</th><th></th></tr></thead>
         <tbody>${linhas}</tbody>
       </table></div>
+    </div>`;
+  }
+  function formExercicio(t, ex, chave){
+    const treino = escA(t.nome), id = escA(chave);
+    return `<div class="per-edicao">
+      <div class="fg"><label class="fl" for="per-ed-troca">Exercício</label><select class="fi" id="per-ed-troca">${opcoesDeTroca(ex.id)}</select></div>
+      <div class="per-duas">
+        <div class="fg"><label class="fl" for="per-ed-sets">Séries</label><input class="fi" id="per-ed-sets" inputmode="numeric" value="${esc(ex.sets)}"/></div>
+        <div class="fg"><label class="fl" for="per-ed-reps">Repetições ou tempo</label><input class="fi" id="per-ed-reps" value="${esc(ex.reps)}"/></div>
+        <div class="fg"><label class="fl" for="per-ed-load">Carga</label><input class="fi" id="per-ed-load" value="${esc(ex.load)}"/></div>
+        <div class="fg"><label class="fl" for="per-ed-rest">Descanso (s)</label><input class="fi" id="per-ed-rest" inputmode="numeric" value="${esc(ex.rest)}"/></div>
+      </div>
+      <label class="per-check"><input type="checkbox" id="per-ed-fase"/> Aplicar também nas próximas semanas desta fase</label>
+      <div class="per-edicao-acoes">
+        <button type="button" class="btn-p" onclick="PERIOD.salvarExercicio('${treino}','${id}')">Salvar</button>
+        <button type="button" class="st-btn" onclick="PERIOD.removerExercicio('${treino}','${id}')">Tirar exercício</button>
+        ${ex.editado ? `<button type="button" class="st-btn" onclick="PERIOD.desfazerExercicio('${treino}','${id}')">Desfazer</button>` : ''}
+        <button type="button" class="st-btn" onclick="PERIOD.cancelarEdicao()">Cancelar</button>
+      </div>
     </div>`;
   }
   P._telaSemana = telaSemana;
@@ -1380,13 +1747,13 @@ const PERIOD_CONFIG = {
       </div>`;
     }
     const linhas = pl.semanas.map(s => {
-      const marcas = [s.deload ? '<span class="per-tag per-tag-deload">Deload · reavaliação</span>' : '', s.taper ? '<span class="per-tag per-tag-taper">Taper</span>' : ''].join('');
+      const marcas = [s.deload ? `<span class="per-tag per-tag-deload">${s.leveManual ? 'Leve (manual)' : 'Deload · reavaliação'}</span>` : '', s.taper ? '<span class="per-tag per-tag-taper">Taper</span>' : '', s.editada ? '<span class="per-tag per-tag-edit">editada</span>' : ''].join('');
       const forca = s.forca ? `${s.forca.frequencia ? `<b>${esc(s.forca.frequencia)}</b> ` : ''}${esc(s.forca.nota || '')}` : '—';
       return `<tr class="per-fase-${esc(s.fase)}${s.deload ? ' per-linha-deload' : ''}">
         <td class="per-n">${esc(s.n)}</td>
         <td class="per-data">${esc(dataBr(s.inicio))}</td>
         <td>${esc(s.faseNome)}${marcas}</td>
-        ${corrida ? `<td>${s.longaoKm > 0 ? `<div class="per-vol"><b>Longão ${esc(s.longaoKm)} km</b> · ~${esc(s.volumeKm)} km/sem · ${esc(s.corridas)} corridas${s.fortes ? ` (${esc(s.fortes)} ${s.fortes === 1 ? 'forte' : 'fortes'})` : ''}</div>` : ''}${esc(s.corrida && s.corrida.foco)}${s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
+        ${corrida ? `<td>${s.longaoKm > 0 ? `<div class="per-vol"><b>Longão ${esc(s.longaoKm)} km</b> · ~${esc(s.volumeKm)} km/sem · ${esc(s.corridasEditadas != null ? s.corridasEditadas : (s.corridasEfetivas || s.corridas))} corridas${s.fortes ? ` (${esc(s.fortes)} ${s.fortes === 1 ? 'forte' : 'fortes'})` : ''}</div>` : ''}${esc(s.corrida && s.corrida.foco)}${s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
         ${comForca ? `<td>${forca}${!corrida && s.deload ? `<div class="per-dica">${esc(NOTA_DELOAD)}</div>` : ''}</td>` : ''}
         ${ajustes ? `<td class="per-ajustes">${celulaAjustes(s)}</td>` : ''}
       </tr>`;

@@ -748,6 +748,167 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     } finally { ctx.admGetAluno = antes; fq.setSb(null); }
   });
 
+  // ── edição manual ───────────────────────────────────────────────
+  await teste('edições: só valores aceitos ficam na config; copiar e leve não andam juntos', () => {
+    const e = L.limparEdicaoSemana({
+      leve: true, copiaDe: 3,
+      corridas: { Ter: { tipo: 'LIMIAR', distKm: '8,5', ritmo: '4:50', texto: ' Blocos ' }, Qua: { tipo: 'XYZ', distKm: 99, ritmo: '1:00' }, Dom: { remover: true }, Foo: { tipo: 'LIMIAR' } },
+      forca: { 'Legs — Pernas': { e001: { sets: '4', reps: '8-10', load: 'Moderada', rest: '90', troca: 'e002' }, 'x y': { sets: 3 }, e003: { remover: true }, e004: { sets: 0 } } }
+    });
+    igual(e, { copiaDe: 3, corridas: { Ter: { tipo: 'LIMIAR', distKm: 8.5, ritmo: '4:50', texto: 'Blocos' }, Dom: { remover: true } },
+      forca: { 'Legs — Pernas': { e001: { troca: 'e002', sets: 4, reps: '8-10', load: 'Moderada', rest: 90 }, e003: { remover: true } } } });
+    igual(L.limparEdicaoSemana({ leve: false }), { leve: false });
+    assert.strictEqual(L.limparEdicaoSemana({ corridas: { Ter: {} } }), null);
+    igual(L.normalizar({ ...CORRIDA21, edicoes: { 2: { leve: true }, 99: { leve: true }, 3: { lixo: 1 } } }).edicoes, { 2: { leve: true } });
+  });
+
+  await teste('corrida editada muda a sessão, o volume e o envio, e continua depois do recálculo', () => {
+    const base = L.gerar(CORRIDA21).plano;
+    const s6 = L.paraAiPlanRun(base)['Semana 6'].sessions;
+    const ter = s6.find(x => x.day === 'Ter');
+    const edicoes = { 6: { corridas: { Ter: { tipo: 'RITMO', distKm: 9, ritmo: '5:05' }, Seg: { remover: true }, Qui: { texto: 'Intervalado na pista' } } } };
+    const { plano } = L.gerar({ ...CORRIDA21, edicoes });
+    const run = L.paraAiPlanRun(plano)['Semana 6'];
+    const t = run.sessions.find(x => x.day === 'Ter');
+    assert.strictEqual(t.chave, 'RITMO'); assert.strictEqual(t.distKm, 9); assert.strictEqual(t.pace, '5:05/km'); assert.strictEqual(t.editada, true);
+    assert.ok(!run.sessions.some(x => x.day === 'Seg'), 'Seg removida');
+    const qui = run.sessions.find(x => x.day === 'Qui');
+    assert.strictEqual(qui.texto, 'Intervalado na pista');
+    assert.strictEqual(qui.distKm, s6.find(x => x.day === 'Qui').distKm, 'só o texto mudou');
+    const sem = plano.semanas[5];
+    assert.strictEqual(sem.editada, true);
+    assert.strictEqual(sem.corridasEditadas, run.sessions.length);
+    assert.strictEqual(sem.volumeKm, Math.round(run.sessions.reduce((a, x) => a + x.distKm, 0) * 10) / 10);
+    assert.notStrictEqual(ter.distKm, 9);
+    igual(plano.semanas[4].longaoKm, base.semanas[4].longaoKm, 'outras semanas iguais');
+    // recálculo com check-in: a edição continua
+    const r2 = L.gerar({ ...CORRIDA21, edicoes, checkins: { 3: 'dor' } }).plano;
+    const t2 = L.paraAiPlanRun(r2)['Semana 6'].sessions.find(x => x.day === 'Ter');
+    assert.strictEqual(t2.distKm, 9); assert.strictEqual(t2.chave, 'RITMO');
+    // ritmo vazio com tipo novo: ritmo da zona do tipo
+    const lim = L.gerar({ ...CORRIDA21, edicoes: { 6: { corridas: { Seg: { tipo: 'LIMIAR' } } } } }).plano;
+    const seg = L.paraAiPlanRun(lim)['Semana 6'].sessions.find(x => x.day === 'Seg');
+    assert.strictEqual(seg.pace, lim.ritmos.zonas.find(z => z.id === 'limiar').ritmo + '/km');
+    assert.strictEqual(lim.semanas[5].fortes, base.semanas[5].fortes + 1);
+  });
+
+  await teste('semana: copiar de outra repete corrida e musculação; marcar leve vira deload; prova não copia', () => {
+    const { plano } = L.gerar({ ...LONGO21, edicoes: { 7: { copiaDe: 6, corridas: { Dom: { distKm: 12 } } }, 16: { copiaDe: 6 } } });
+    const run = L.paraAiPlanRun(plano);
+    const s6 = run['Semana 6'].sessions, s7 = run['Semana 7'].sessions;
+    igual(s7.filter(x => x.day !== 'Dom').map(x => [x.day, x.chave, x.distKm]), s6.filter(x => x.day !== 'Dom').map(x => [x.day, x.chave, x.distKm]));
+    assert.strictEqual(s7.find(x => x.day === 'Dom').distKm, 12, 'edição da semana vale por cima da cópia');
+    assert.ok(run['Semana 16'].sessions.some(x => x.chave === 'PROVA'), 'semana da prova não copia');
+    const w6 = L.treinosDaSemana(plano, 6, ALUNO_ANAM, {}), w7 = L.treinosDaSemana(plano, 7, ALUNO_ANAM, {});
+    igual(w7.dias.flatMap(d => d.forca).map(t => t.exercicios.map(e => [e.id, e.sets, e.reps])), w6.dias.flatMap(d => d.forca).map(t => t.exercicios.map(e => [e.id, e.sets, e.reps])));
+    assert.strictEqual(w7.copiaDe, 6);
+    // leve
+    const base = L.gerar(LONGO21).plano;
+    const nNormal = base.semanas.find(s => s.fase === 'desen' && !s.deload).n;
+    const nDeload = base.semanas.find(s => s.deload).n;
+    const lv = L.gerar({ ...LONGO21, edicoes: { [nNormal]: { leve: true }, [nDeload]: { leve: false } } }).plano;
+    const a = lv.semanas[nNormal - 1], b = lv.semanas[nDeload - 1];
+    assert.ok(a.deload && a.leveManual === true && a.editada);
+    assert.ok(a.longaoKm < base.semanas[nNormal - 1].longaoKm, 'longão mais curto');
+    assert.strictEqual(a.fortes, 0, 'sem treino forte');
+    assert.ok(L.treinosDaSemana(lv, nNormal, ALUNO_ANAM, {}).dias.flatMap(d => d.forca).every(t => t.exercicios.filter(e => e.tipo === 'forca').every(e => /Leve/.test(e.load))), 'musculação leve');
+    assert.ok(!b.deload && b.leveManual === false, 'deload tirado');
+    const tp = L.gerar({ ...LONGO21, edicoes: { 16: { leve: true } } }).plano;
+    assert.ok(!tp.semanas[15].deload, 'última semana não vira leve');
+  });
+
+  await teste('exercício editado: troca, tira e muda séries, carga e descanso na semana', () => {
+    const base = L.gerar(LONGO21).plano;
+    const w = L.treinosDaSemana(base, 9, ALUNO_ANAM, {});
+    const t = w.dias.flatMap(d => d.forca)[0];
+    const forca = t.exercicios.filter(e => e.tipo === 'forca');
+    const [a, b] = [forca[0], forca[1]];
+    const troca = vm.runInContext('EXERCISE_BANK.find(e => e.id !== ' + JSON.stringify(a.id) + ').id', ctx);
+    const edicoes = { 9: { forca: { [t.nome]: { [a.id]: { troca, sets: 4, load: 'Moderada', rest: 120 }, [b.id]: { remover: true } } } } };
+    const pl = L.gerar({ ...LONGO21, edicoes }).plano;
+    const t2 = L.treinosDaSemana(pl, 9, ALUNO_ANAM, {}).dias.flatMap(d => d.forca).find(x => x.nome === t.nome);
+    const e2 = t2.exercicios.find(e => e.idOriginal === a.id);
+    assert.strictEqual(e2.id, troca); assert.strictEqual(e2.sets, 4); assert.strictEqual(e2.load, 'Moderada'); assert.strictEqual(e2.rest, 120);
+    assert.strictEqual(e2.reps, a.reps, 'repetições mantidas');
+    assert.ok(e2.editado && t2.editado);
+    assert.ok(!t2.exercicios.some(e => e.id === b.id && !e.idOriginal), 'exercício tirado');
+    assert.strictEqual(t2.exercicios.length, t.exercicios.length - 1);
+    assert.strictEqual(pl.semanas[8].editada, true);
+    const t10 = L.treinosDaSemana(pl, 10, ALUNO_ANAM, {}).dias.flatMap(d => d.forca).find(x => x.nome === t.nome);
+    assert.ok(t10.exercicios.some(e => e.id === a.id && e.sets === a.sets), 'outras semanas não mudam');
+  });
+
+  await teste('tela: editar corrida, exercício e semana grava em config.edicoes, sem tocar no aluno', async () => {
+    eu = ADMIN;
+    const r = L.gerar(LONGO21);
+    const linha = { id: 'p41', status: 'ativo', config: r.config, plano: r.plano, data_inicio: r.plano.inicio, data_fim: r.plano.fim };
+    const updates = [];
+    const q = {
+      select() { return q; }, eq() { return q; },
+      order: async () => ({ data: [linha], error: null }),
+      update(d) { return { eq() { updates.push(d); return Promise.resolve({ error: null }); } }; },
+    };
+    fq.setSb({ from: () => q });
+    let syncs = 0; ctx.syncAlunoAdmin = async () => { syncs++; };
+    const antes = ctx.admGetAluno;
+    const aluno = JSON.parse(JSON.stringify(ALUNO_ANAM));
+    ctx.admGetAluno = (email) => (email === aluno.email ? aluno : null);
+    try {
+      const copia = JSON.stringify(aluno);
+      await P.abrir(aluno.email, 'admin');
+      P.verPlano('p41'); P.aba('semana'); P.verSemana(6);
+      let html = el('per-conteudo').innerHTML;
+      assert.match(html, /PERIOD\.abrirEdicao\('corrida','Ter'\)/);
+      assert.match(html, /PERIOD\.copiarSemana\(\)/);
+      assert.match(html, /Marcar como leve/);
+      P.abrirEdicao('corrida', 'Ter');
+      html = el('per-conteudo').innerHTML;
+      assert.match(html, /id="per-ed-tipo"/);
+      el('per-ed-tipo').value = 'RITMO'; el('per-ed-km').value = '7,5'; el('per-ed-ritmo').value = '5:00'; el('per-ed-texto').value = '<img src=x onerror=alert(1)>';
+      await P.salvarCorrida('Ter');
+      igual(updates[0].config.edicoes, { 6: { corridas: { Ter: { tipo: 'RITMO', distKm: 7.5, ritmo: '5:00', texto: '<img src=x onerror=alert(1)>' } } } });
+      html = el('per-conteudo').innerHTML;
+      assert.match(html, /editado/);
+      assert.doesNotMatch(html, /<img src=x/, 'texto escapado');
+      // ritmo inválido não grava
+      P.abrirEdicao('corrida', 'Dom'); el('per-ed-tipo').value = 'LONGO'; el('per-ed-km').value = ''; el('per-ed-ritmo').value = '99'; el('per-ed-texto').value = '';
+      await P.salvarCorrida('Dom');
+      assert.strictEqual(updates.length, 1, 'ritmo inválido não grava');
+      P.cancelarEdicao();
+      // exercício, na fase toda (semana 7: desenvolvimento, com o deload na 8)
+      P.verSemana(7);
+      const w = L.treinosDaSemana(updates[0].plano, 7, aluno, {});
+      const t = w.dias.flatMap(d => d.forca)[0];
+      const ex = t.exercicios.find(e => e.tipo === 'forca');
+      P.abrirEdicao('ex', t.nome, ex.id);
+      assert.match(el('per-conteudo').innerHTML, /id="per-ed-troca"/);
+      el('per-ed-troca').value = ex.id; el('per-ed-sets').value = '4'; el('per-ed-reps').value = String(ex.reps); el('per-ed-load').value = String(ex.load); el('per-ed-rest').value = String(ex.rest);
+      el('per-ed-fase').checked = true;
+      await P.salvarExercicio(t.nome, ex.id);
+      const ed = updates[1].config.edicoes;
+      igual(ed[7].forca[t.nome][ex.id], { sets: 4 }, 'só o que mudou');
+      igual(Object.keys(ed).map(Number).filter(n => n !== 6), [7, 9, 10, 11], 'próximas semanas normais da fase; o deload da 8 fica leve');
+      assert.ok([9, 10, 11].every(n => ed[n].forca[t.nome][ex.id].sets === 4));
+      assert.ok(ed[6].corridas.Ter, 'edição de corrida mantida');
+      // check-in não apaga edições
+      await P.checkin(5, 'tranquila');
+      igual(updates[2].config.edicoes, ed);
+      // copiar e leve
+      P.verSemana(10);
+      el('per-ed-copia').value = '9';
+      await P.copiarSemana();
+      igual(updates[3].config.edicoes[10], { copiaDe: 9 });
+      await P.semanaLeve(true);
+      igual(updates[4].config.edicoes[10], { leve: true });
+      assert.ok(updates[4].plano.semanas[9].deload);
+      await P.desfazerSemana();
+      assert.ok(!updates[5].config.edicoes[10]);
+      assert.ok(updates[5].config.edicoes[9], 'outras semanas mantidas');
+      assert.strictEqual(syncs, 0);
+      assert.strictEqual(JSON.stringify(aluno), copia, 'aluno intacto');
+    } finally { ctx.admGetAluno = antes; fq.setSb(null); }
+  });
+
   // ── segurança das telas ─────────────────────────────────────────
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
@@ -777,7 +938,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 344, 'cache subiu');
+    assert.ok(+v >= 345, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 

@@ -76,3 +76,14 @@ input.per-mini{width:58px}
 .per-treino .per-tabela-wrap{margin:6px 0 0}
 .per-tabela-ex{min-width:0}
 .per-tabela-ex td.per-sr{white-space:nowrap}
+.per-tag-edit{color:#3498db;background:rgba(52,152,219,.14)}
+.per-mini-btn{font-size:11px;padding:5px 10px;margin-top:6px}
+.per-edicao-barra{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px}
+.per-edicao-barra .per-mini-l{margin-top:0}
+.per-edicao-barra .per-mini-btn{margin-top:0}
+.per-edicao{border-top:1px dashed var(--b);margin-top:8px;padding-top:10px}
+.per-edicao textarea.fi{resize:vertical;min-height:44px}
+.per-edicao-acoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.per-edicao-acoes .btn-p{flex:1;min-width:110px;margin-top:0}
+.per-lapis{background:none;border:none;cursor:pointer;font-size:12px;padding:2px 4px;opacity:.7}
+.per-lapis:hover,.per-lapis:focus{opacity:1}
