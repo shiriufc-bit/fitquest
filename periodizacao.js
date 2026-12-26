@@ -421,7 +421,7 @@ const PERIOD_CONFIG = {
       }
       texto = `2 km de aquecimento, ${ref}, 1 km de volta à calma`;
       const minPrincipal = Math.round(((km - 3 - recKm) * seg + recKm * facil) / 60);
-      return sessao(dia, tipo, zona, km, texto, seg, [aq, { label: 'Parte principal', min: Math.max(5, minPrincipal), zona: ZONA_CODIGO[zona], ref }, des]);
+      return sessao(dia, tipo, zona, km, texto, seg, [aq, { label: 'Parte principal', min: Math.max(5, minPrincipal), zona: ZONA_CODIGO[zona], ref, proprio: true }, des]);
     };
     return agenda.map(([dia, papel]) => {
       if(papel === 'L'){
