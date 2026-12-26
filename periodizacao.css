@@ -61,3 +61,18 @@ input.per-mini{width:58px}
 .per-mini-l{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10.5px;color:var(--mu)}
 .per-envio{background:var(--s);border:1px solid var(--b);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:11.5px;color:var(--t2);line-height:1.5;display:flex;flex-direction:column;gap:8px}
 .per-envio .btn-p{margin-top:0}
+.per-semana-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;text-align:center;font-size:12.5px}
+.per-semana-nav .st-btn{min-width:44px;font-size:16px}
+.per-semana-nav .st-btn[disabled]{opacity:.35;cursor:default}
+.per-aviso{background:rgba(243,156,18,.08);border:1px solid rgba(243,156,18,.25);border-radius:8px;padding:7px 10px;margin:0 0 8px}
+.per-dias{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.per-dia{display:flex;flex-direction:column;gap:6px}
+.per-dia-tit{font-size:11px;font-weight:900;color:var(--mu);text-transform:uppercase;letter-spacing:1px}
+.per-treino{background:var(--s);border:1px solid var(--b);border-radius:10px;padding:10px 12px}
+.per-treino-corrida{border-left:3px solid #3498db}
+.per-treino-forca{border-left:3px solid var(--r)}
+.per-treino-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:var(--t)}
+.per-treino-meta{font-size:10.5px;color:var(--t2);margin:3px 0 6px}
+.per-treino .per-tabela-wrap{margin:6px 0 0}
+.per-tabela-ex{min-width:0}
+.per-tabela-ex td.per-sr{white-space:nowrap}

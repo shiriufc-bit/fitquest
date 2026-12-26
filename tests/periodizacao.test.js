@@ -1,7 +1,8 @@
 // Testes do Planejador de periodização (periodizacao.js): fases, deload, taper,
 // VDOT e ritmos, força por fase, longão a partir do volume atual, check-ins e
-// ajustes, envio ao treino do aluno (desligado), visão do aluno, quem vê a
-// seção, gravação e a migração SQL.
+// ajustes, treinos da semana (corrida dia a dia e musculação pelo motor do
+// app, por fase), envio ao treino do aluno (desligado), visão do aluno, quem vê
+// a seção, gravação e a migração SQL.
 // Como rodar (precisa do Node 18+):  node tests/periodizacao.test.js
 // Carrega o <script> principal do index.html, o novo-layout.js e o
 // periodizacao.js num ambiente isolado, sem navegador e sem Supabase.
@@ -341,7 +342,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.strictEqual(ins.dados.status, 'ativo');
     assert.strictEqual(ins.dados.data_inicio, '2027-01-04');
     assert.strictEqual(ins.dados.data_fim, '2027-03-28');
-    assert.strictEqual(ins.dados.versao_logica, 2);
+    assert.strictEqual(ins.dados.versao_logica, 3);
     assert.strictEqual(ins.dados.config.referencia.tempo, '40:00');
     assert.strictEqual(ins.dados.plano.totalSemanas, 12);
     assert.strictEqual(P._estado.tela, 'plano');
@@ -363,15 +364,19 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
   // ── volume real: longão, check-ins e ajustes ────────────────────
   const CORRIDA21 = { tipo: 'corrida', distancia: '21k', associarForca: true, nivel: 'intermediario', inicio: '2027-01-04', fim: '2027-03-28', longaoAtualKm: 10, diasCorrida: 4 };
 
-  await teste('longão parte do volume atual e cresce até o pico da distância', () => {
-    const { plano } = L.gerar(CORRIDA21);
+  await teste('longão parte do volume atual e cresce até perto da distância da prova no início do pico', () => {
+    const { plano } = L.gerar({ ...CORRIDA21, fim: '2027-06-27' });
     const km = plano.semanas.map(s => s.longaoKm);
     assert.strictEqual(km[0], 10, 'semana 1 = longão atual');
-    perto(km[1], 10.6, 0.05, 'cresce 6% (intermediário)');
-    for (let i = 1; i < 11; i++) assert.ok(km[i] >= km[i - 1], 'não cai fora do taper');
-    assert.ok(Math.max(...km) <= 19, 'não passa do pico de 19 km do 21k');
-    igual({ ...L.PICO_LONGAO_KM }, { '5k': 10, '10k': 14, '21k': 19, '42k': 31 });
-    igual(plano.longao, { inicialKm: 10, estimado: false, picoAlvoKm: 19 });
+    const pico = plano.semanas.find(s => s.fase === 'pico');
+    const normais = plano.semanas.filter(s => !s.deload && !s.taper);
+    for (let i = 1; i < normais.length; i++) assert.ok(normais[i].longaoKm >= normais[i - 1].longaoKm, 'não cai fora do deload e do taper');
+    for (let i = 1; i < plano.semanas.length; i++) assert.ok(plano.semanas[i].picoInternoKm <= plano.semanas[i - 1].picoInternoKm * 1.065, 'no máximo 6% por semana (intermediário)');
+    const curto = L.gerar(CORRIDA21).plano.semanas;
+    for (let i = 1; i < curto.length; i++) assert.ok(curto[i].picoInternoKm <= curto[i - 1].picoInternoKm * 1.065, 'prazo curto: cresce no teto de 6%, sem pular');
+    perto(pico.longaoKm, 20, 0.05, 'chega ao pico do 21k (20 km) no início da fase específica');
+    igual({ inicialKm: plano.longao.inicialKm, estimado: plano.longao.estimado, picoAlvoKm: plano.longao.picoAlvoKm }, { inicialKm: 10, estimado: false, picoAlvoKm: 20 });
+    igual([5, 10, 21.0975, 42.195, 20].map(L.picoLongaoKm), [10, 14, 20, 32, 19.4]);
     const sem = L.gerar({ ...CORRIDA21, longaoAtualKm: '' }).plano;
     assert.strictEqual(sem.semanas[0].longaoKm, 7, 'sem longão atual: 35% do pico');
     assert.strictEqual(sem.longao.estimado, true);
@@ -389,14 +394,72 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     perto(taper[1].longaoKm, taper[1].picoInternoKm * 0.35, 0.06, 'taper 2 de 2: 35%');
   });
 
-  await teste('corridas por semana seguem a fase e os dias disponíveis', () => {
-    const { plano } = L.gerar(CORRIDA21);
-    const por = id => plano.semanas.find(s => s.fase === id).corridas;
-    igual([por('base'), por('desen'), por('pico'), por('taper')], [3, 4, 4, 3], 'pico limitado a 4 dias');
-    const dois = L.gerar({ ...CORRIDA21, diasCorrida: 2 }).plano;
-    assert.ok(dois.semanas.every(s => s.corridas === 2));
-    assert.match(L.validar(L.normalizar({ ...CORRIDA21, diasCorrida: 1 })).join(' '), /entre 2 e 7/);
+  await teste('o planejador decide as corridas por semana pela metodologia, não pela rotina do aluno', () => {
+    const por = (nivel, extra) => { const p = L.gerar({ ...CORRIDA21, nivel, ...extra }).plano; const f = id => p.semanas.find(s => s.fase === id).corridas; return [f('base'), f('desen'), f('pico'), f('taper')]; };
+    igual(por('iniciante'), [3, 3, 4, 3]);
+    igual(por('intermediario'), [3, 4, 4, 3]);
+    igual(por('avancado'), [4, 5, 5, 4]);
+    igual(por('intermediario', { diasCorrida: 2, corridasHoje: 2 }), [3, 4, 4, 3], 'quem corre 2x hoje recebe o que o plano pede');
     assert.match(L.validar(L.normalizar({ ...CORRIDA21, longaoAtualKm: 80 })).join(' '), /entre 0,1 e 60/);
+  });
+
+  await teste('distância exata: 20 km vira a prova de 20 km, com o taper da faixa de 21 km', () => {
+    const { plano, erros } = L.gerar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '20' });
+    assert.ok(!erros, erros && erros.join(' '));
+    assert.strictEqual(plano.distanciaKm, 20);
+    assert.strictEqual(plano.distancia, '21k', 'faixa para taper e foco');
+    assert.strictEqual(L.tituloPlano(plano), 'Corrida 20 km + musculação');
+    const run = L.paraAiPlanRun(plano);
+    const prova = run['Semana ' + plano.totalSemanas].sessions.slice(-1)[0];
+    assert.strictEqual(prova.distKm, 20);
+    assert.match(prova.texto, /20 km/);
+    assert.strictEqual(L.tituloPlano(L.gerar(CORRIDA21).plano), 'Corrida 21 km + musculação');
+    assert.match(L.validar(L.normalizar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '' })).join(' '), /Escolha a distância/);
+    assert.match(L.validar(L.normalizar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '70' })).join(' '), /entre 3 e 50/);
+  });
+
+  await teste('rodagens e treinos fortes nunca passam do longão, e o volume não sobe mais de 15% (ou 2 km) por semana', () => {
+    for (const nivel of ['iniciante', 'intermediario', 'avancado']) {
+      for (const distancia of ['5k', '10k', '21k', '42k']) {
+        for (const longaoAtualKm of [4, 10, 18]) {
+          const { plano } = L.gerar({ ...CORRIDA21, nivel, distancia, longaoAtualKm, fim: '2027-06-27' });
+          const run = L.paraAiPlanRun(plano);
+          let anterior = null;
+          plano.semanas.forEach((sem, i) => {
+            const ses = run['Semana ' + sem.n].sessions;
+            const ultima = i === plano.semanas.length - 1;
+            if (!ultima) for (const x of ses.filter(x => x.type !== 'Longão')) assert.ok(x.distKm < sem.longaoKm || x.distKm <= 5, `${nivel} ${distancia} ${longaoAtualKm} sem ${sem.n}: ${x.type} ${x.distKm} >= longão ${sem.longaoKm}`);
+            const normal = !sem.deload && !sem.taper && !ultima;
+            // escala 0,4 = já nos mínimos das sessões (rodagem de 3 km, treino forte com aquecimento): não dá para encolher mais.
+            if (normal && anterior != null && sem.escala !== 0.4) assert.ok(sem.volumeKm <= Math.max(anterior * 1.15, anterior + 2) + 0.2, `${nivel} ${distancia} sem ${sem.n}: ${sem.volumeKm} > ${anterior} + 15%`);
+            if (sem.deload && anterior != null && sem.longaoKm >= 6) assert.ok(sem.volumeKm <= anterior * 0.75 + 0.2, `deload ${nivel} ${distancia} ${longaoAtualKm} sem ${sem.n}: ${sem.volumeKm} > 75% de ${anterior}`);
+            if (normal) anterior = sem.volumeKm;
+          });
+        }
+      }
+    }
+  });
+
+  await teste('treinos fortes por fase: nenhum na base, limiar e intervalado no desenvolvimento, específicos no pico', () => {
+    const { plano } = L.gerar({ ...CORRIDA21, distancia: 'outra', distanciaKm: '20', fim: '2027-06-27' });
+    const run = L.paraAiPlanRun(plano);
+    const tipos = n => run['Semana ' + n].sessions.map(x => x.type);
+    const base = plano.semanas.find(s => s.fase === 'base' && !s.deload).n;
+    assert.ok(tipos(base).every(t => /Rodagem|Longão/.test(t)));
+    assert.match(run['Semana ' + base].sessions.map(x => x.texto).join(' '), /acelerações/);
+    const desen = plano.semanas.find(s => s.fase === 'desen' && !s.deload).n;
+    igual(tipos(desen), ['Rodagem', 'Limiar', 'Intervalado (Tiros)', 'Longão']);
+    assert.match(run['Semana ' + desen].sessions[2].texto, /x 800 m em ritmo de intervalado/);
+    const pico = plano.semanas.find(s => s.fase === 'pico' && !s.deload).n;
+    igual(tipos(pico), ['Rodagem', 'Ritmo de Prova', 'Limiar', 'Longão']);
+    const deload = plano.semanas.find(s => s.deload).n;
+    assert.ok(tipos(deload).every(t => /Rodagem|Longão/.test(t)), 'deload sem treino forte');
+    const curto = L.paraAiPlanRun(L.gerar({ ...CORRIDA21, distancia: '5k', fim: '2027-06-27' }).plano);
+    const p5 = L.gerar({ ...CORRIDA21, distancia: '5k', fim: '2027-06-27' }).plano.semanas.find(s => s.fase === 'pico' && !s.deload).n;
+    igual(curto['Semana ' + p5].sessions.map(x => x.type), ['Rodagem', 'Intervalado (Tiros)', 'Tiros curtos', 'Longão']);
+    const ritmo = run['Semana ' + pico].sessions[1];
+    const prova = run['Semana ' + plano.totalSemanas].sessions.slice(-1)[0];
+    assert.strictEqual(ritmo.pace, prova.pace, 'ritmo de prova = ritmo previsto da prova');
   });
 
   await teste('check-in da semana anterior muda o crescimento; ajuste manual fixa o longão', () => {
@@ -519,6 +582,172 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     } finally { CFG.alunos = false; ctx.admGetAluno = antes; fq.setSb(null); }
   });
 
+  // ── treinos da semana: corrida dia a dia e musculação por fase ──
+  const ALUNO_ANAM = { ...ALUNO, anamnese: { tempo: 'Intermediário', local: 'Academia completa', obj: ['Correr'] } };
+  const LONGO21 = { ...CORRIDA21, fim: '2027-04-25' }; // 16 semanas, com deloads
+
+  await teste('força por fase com corrida: 2-3x, 2x, 1-2x, 1x leve e nada na semana da prova', () => {
+    const { plano } = L.gerar(LONGO21);
+    const qtd = n => L.sessoesForca(plano, plano.semanas[n - 1], n === plano.semanas.length);
+    const fase = id => plano.semanas.find(s => s.fase === id).n;
+    assert.strictEqual(qtd(fase('base')), 3, 'base intermediário');
+    assert.strictEqual(qtd(fase('desen')), 2);
+    assert.strictEqual(qtd(fase('pico')), 1, 'pico intermediário');
+    assert.strictEqual(qtd(16), 0, 'semana da prova');
+    assert.strictEqual(L.sessoesForca({ ...plano, nivel: 'iniciante' }, plano.semanas[0], false), 2, 'base iniciante');
+    assert.strictEqual(L.sessoesForca({ ...plano, nivel: 'avancado' }, plano.semanas.find(s => s.fase === 'pico'), false), 2, 'pico avançado');
+    assert.strictEqual(L.sessoesForca({ ...plano, associarForca: false }, plano.semanas[0], false), 0, 'sem musculação associada');
+    assert.strictEqual(L.objetivoMotor(plano, 'base'), 'saude');
+    assert.strictEqual(L.objetivoMotor(plano, 'desen'), 'forca');
+    assert.strictEqual(L.objetivoMotor({ tipo: 'musculacao', foco: 'emagrecimento' }, 'pico'), 'emagrecimento');
+  });
+
+  await teste('musculação sai do motor do app, com exercícios, séries, carga e descanso', () => {
+    const { plano } = L.gerar(LONGO21);
+    const nDesen = plano.semanas.find(s => s.fase === 'desen' && !s.deload).n;
+    const w = L.treinosDaSemana(plano, nDesen, ALUNO_ANAM, {});
+    const forca = w.dias.flatMap(d => d.forca);
+    assert.strictEqual(forca.length, 2, 'desenvolvimento: 2 sessões');
+    for (const t of forca) {
+      assert.ok(t.exercicios.length >= 4, t.nome);
+      for (const ex of t.exercicios) {
+        assert.ok(ex.nome && ex.nome !== ex.id, 'nome do exercício do banco');
+        assert.ok(ex.sets > 0 && ex.reps && ex.load && ex.rest > 0);
+      }
+    }
+    assert.match(forca[0].fase, /Força|Neural/, 'objetivo força no desenvolvimento');
+    const base = L.treinosDaSemana(plano, 1, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
+    assert.strictEqual(base.length, 3);
+    const base2 = L.treinosDaSemana(plano, 2, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
+    igual(base2.map(t => t.exercicios.map(e => e.id)), base.map(t => t.exercicios.map(e => e.id)), 'um bloco por fase: mesmos exercícios na fase inteira');
+  });
+
+  await teste('semanas de deload e taper usam a prescrição leve do motor; pico é manutenção', () => {
+    const { plano } = L.gerar({ ...LONGO21, nivel: 'avancado' });
+    const cache = {};
+    const s4 = plano.semanas[3];
+    assert.strictEqual(s4.deload, true);
+    const leve = L.treinosDaSemana(plano, 4, ALUNO_ANAM, cache).dias.flatMap(d => d.forca);
+    const normal = L.treinosDaSemana(plano, 3, ALUNO_ANAM, cache).dias.flatMap(d => d.forca);
+    assert.ok(leve.every(t => t.exercicios.filter(e => e.tipo === 'forca').every(e => e.sets <= 2 && /Leve/.test(e.load))), 'deload leve');
+    assert.ok(leve.every(t => t.exercicios.filter(e => e.tipo !== 'forca').every(e => !/Leve \(50-60% do habitual\)/.test(e.load))), 'alongamento e aquecimento não viram 2x12 leve');
+    assert.ok(normal.some(t => t.exercicios.some(e => !/Leve \(50-60% do habitual\)/.test(e.load))));
+    const taper = L.treinosDaSemana(plano, 15, ALUNO_ANAM, cache);
+    assert.strictEqual(taper.semana.taper, true);
+    assert.strictEqual(taper.frequenciaForca, 1);
+    assert.ok(taper.dias.flatMap(d => d.forca).every(t => t.exercicios.every(e => e.sets <= 2)));
+    const nPico = plano.semanas.find(s => s.fase === 'pico' && !s.deload).n;
+    const pico = L.treinosDaSemana(plano, nPico, ALUNO_ANAM, cache).dias.flatMap(d => d.forca);
+    assert.match(pico[0].fase, /manutenção/);
+  });
+
+  await teste('treino de perna nunca cai na véspera nem no dia de limiar, tiros, ritmo de prova ou longão', () => {
+    const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    let semanasConferidas = 0, pernas = 0;
+    for (const nivel of ['iniciante', 'intermediario', 'avancado']) {
+      for (const diasCorrida of [2, 3, 4, 5, 6]) {
+        for (const distancia of ['5k', '10k', '21k', '42k']) {
+          const { plano } = L.gerar({ ...LONGO21, nivel, diasCorrida, distancia });
+          const cache = {};
+          for (const sem of plano.semanas) {
+            const w = L.treinosDaSemana(plano, sem.n, ALUNO_ANAM, cache);
+            const duro = new Set(w.dias.filter(d => d.corrida && !/^(Rodagem|Trote)/.test(d.corrida.type)).map(d => d.dia));
+            for (const d of w.dias) {
+              for (const t of d.forca) {
+                assert.ok(!duro.has(d.dia), `força no dia de treino forte (${nivel} ${diasCorrida}d ${distancia} sem ${sem.n})`);
+                if (t.pernas && !t.aviso) {
+                  pernas++;
+                  const amanha = DIAS[(DIAS.indexOf(d.dia) + 1) % 7];
+                  assert.ok(!duro.has(amanha), `perna na véspera de treino forte (${nivel} ${diasCorrida}d ${distancia} sem ${sem.n} ${d.dia})`);
+                }
+              }
+              assert.ok(d.forca.length <= 1, 'no máximo uma sessão de força por dia');
+            }
+            semanasConferidas++;
+          }
+        }
+      }
+    }
+    assert.ok(semanasConferidas > 900 && pernas > 300, `${semanasConferidas} semanas, ${pernas} treinos de perna`);
+  });
+
+  await teste('alongamento por tempo e sem carga, prancha por tempo, isolado sem carga alta, perna sem ombro', () => {
+    let vistos = 0, pernas = 0;
+    for (const nivel of ['iniciante', 'intermediario', 'avancado']) {
+      for (const aluno of [ALUNO_ANAM, { email: 'outro@exemplo', anamnese: { tempo: 'Intermediário', local: 'Academia completa', obj: ['Corrida'], sexo: 'Feminino', dias: '4x' } }]) {
+        const { plano } = L.gerar({ ...LONGO21, nivel });
+        const cache = {};
+        for (const sem of plano.semanas) {
+          for (const t of L.treinosDaSemana(plano, sem.n, aluno, cache).dias.flatMap(d => d.forca)) {
+            const ehPerna = /lower|legs|pernas/i.test(t.nome) && !/full|corpo todo/i.test(t.nome);
+            if (ehPerna) pernas++;
+            for (const e of t.exercicios) {
+              vistos++;
+              if (e.tipo === 'mobilidade') { assert.strictEqual(e.load, 'Sem carga', e.nome); assert.match(String(e.reps), /s\b/, e.nome + ' por tempo'); }
+              if (e.tipo === 'segurar') assert.match(String(e.reps), /s\b/, e.nome + ' por tempo');
+              if (e.tipo === 'forca' && /^(eleva[çc][ãa]o (lateral|frontal)|crucifixo|rosca|panturrilha)|face pull/i.test(e.nome)) assert.ok(!/alta/i.test(e.load), e.nome + ' isolado com carga alta: ' + e.load);
+              if (ehPerna) assert.ok(!/deltoide|ombro posterior|eleva[çc][ãa]o lateral/i.test(e.nome), t.nome + ' com ' + e.nome);
+            }
+          }
+        }
+      }
+    }
+    assert.ok(vistos > 500 && pernas > 10, 'conferiu muitos treinos');
+  });
+
+  await teste('com uma sessão de força só, o treino é de corpo todo (as pernas não ficam de fora)', () => {
+    const { plano } = L.gerar(LONGO21);
+    const nPico = plano.semanas.find(s => s.fase === 'pico').n;
+    const t = L.treinosDaSemana(plano, nPico, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
+    assert.strictEqual(t.length, 1);
+    assert.match(t[0].nome, /Full Body|Corpo Todo/);
+  });
+
+  await teste('só musculação: dias escolhidos, foco do plano e descarga no fim', () => {
+    const { plano } = L.gerar({ tipo: 'musculacao', foco: 'hipertrofia', nivel: 'avancado', inicio: '2027-01-04', fim: '2027-03-28', diasForca: 4 });
+    assert.strictEqual(plano.diasForca, 4);
+    const cache = {};
+    const desen = L.treinosDaSemana(plano, plano.semanas.find(s => s.fase === 'desen' && !s.deload).n, ALUNO_ANAM, cache);
+    igual(desen.dias.map(d => d.dia), ['Seg', 'Ter', 'Qui', 'Sex']);
+    assert.ok(desen.dias.every(d => !d.corrida && d.forca.length === 1));
+    assert.match(desen.dias[0].forca[0].fase, /Intensificação/, 'hipertrofia, bloco de intensificação');
+    const fim = L.treinosDaSemana(plano, 12, ALUNO_ANAM, cache);
+    assert.ok(fim.semana.taper);
+    assert.ok(fim.dias.flatMap(d => d.forca).every(t => t.exercicios.every(e => e.sets <= 2)), 'descarga');
+    assert.match(L.validar(L.normalizar({ tipo: 'musculacao', foco: 'forca', nivel: 'iniciante', inicio: '2027-01-04', fim: '2027-03-28', diasForca: 9 })).join(' '), /entre 1 e 6/);
+  });
+
+  await teste('tela: aba Treinos da semana mostra corrida e musculação e não toca no aluno', async () => {
+    eu = ADMIN;
+    const r = L.gerar(LONGO21);
+    const linha = { id: 'p31', status: 'ativo', config: r.config, plano: r.plano, data_inicio: r.plano.inicio, data_fim: r.plano.fim };
+    const q = { select() { return q; }, eq() { return q; }, order: async () => ({ data: [linha], error: null }) };
+    fq.setSb({ from: () => q });
+    let syncs = 0; ctx.syncAlunoAdmin = async () => { syncs++; };
+    const antes = ctx.admGetAluno;
+    const aluno = JSON.parse(JSON.stringify(ALUNO_ANAM));
+    ctx.admGetAluno = (email) => (email === aluno.email ? aluno : null);
+    try {
+      const copia = JSON.stringify(aluno);
+      await P.abrir(aluno.email, 'admin');
+      P.verPlano('p31');
+      P.aba('semana');
+      P.verSemana(6);
+      const html = el('per-conteudo').innerHTML;
+      assert.match(html, /Semana 6 de 16/);
+      assert.match(html, /🏃 Longão/);
+      assert.match(html, /🏋️ /);
+      assert.match(html, /Exercício/);
+      assert.match(html, /PERIOD\.verSemana\(5\)/);
+      assert.match(html, /O treino do aluno no app não muda/);
+      P.verSemana(16);
+      assert.match(el('per-conteudo').innerHTML, /🏁 Prova/);
+      assert.doesNotMatch(el('per-conteudo').innerHTML, /🏋️/, 'sem força na semana da prova');
+      assert.strictEqual(syncs, 0);
+      assert.strictEqual(JSON.stringify(aluno), copia, 'aluno intacto');
+    } finally { ctx.admGetAluno = antes; fq.setSb(null); }
+  });
+
   // ── segurança das telas ─────────────────────────────────────────
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
@@ -548,7 +777,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 343, 'cache subiu');
+    assert.ok(+v >= 344, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
