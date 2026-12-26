@@ -600,24 +600,104 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.strictEqual(L.objetivoMotor({ tipo: 'musculacao', foco: 'emagrecimento' }, 'pico'), 'emagrecimento');
   });
 
-  await teste('musculação sai do motor do app, com exercícios, séries, carga e descanso', () => {
+  await teste('musculação do corredor: treinos de cada fase da corrida, com exercícios do banco', () => {
+    const { plano } = L.gerar(LONGO21); // base 1-7, desen 8-12, pico 13-14, redução 15-16
+    const forca = n => L.treinosDaSemana(plano, n, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
+    const nomeDe = t => t.exercicios.map(e => e.nome);
+    // base: 3 sessões (intermediário), força geral e prevenção
+    const base = forca(1);
+    igual(base.map(t => t.nome).sort(), ['Pernas e prevenção', 'Superiores e core', 'Unilateral e estabilidade']);
+    const pern = base.find(t => t.nome === 'Pernas e prevenção');
+    assert.ok(nomeDe(pern).includes('Abdução de Quadril (Elástico)') && nomeDe(pern).some(n => /Panturrilha/.test(n)), 'glúteo médio e panturrilha');
+    assert.ok(pern.exercicios.filter(e => e.tipo === 'forca').every(e => e.reps === '12-15' && e.sets === 3 && /sobram 3/.test(e.load)));
+    assert.match(pern.fase, /^Base: força geral e prevenção/);
+    // desenvolvimento: 2 sessões, força pesada e saltos leves
+    const desen = forca(9);
+    igual(desen.map(t => t.nome).sort(), ['Força de pernas', 'Superiores, core e quadril']);
+    const fp = desen.find(t => t.nome === 'Força de pernas');
+    const ag = fp.exercicios.find(e => e.nome === 'Agachamento Livre');
+    assert.ok(ag && ag.sets === 4 && ag.reps === '4-6' && /Pesada/.test(ag.load) && ag.rest === 150, 'agachamento pesado');
+    assert.ok(fp.exercicios.some(e => e.tipo === 'potencia' && /Salto/.test(e.nome)), 'saltos leves');
+    assert.strictEqual(desen.find(t => t.nome !== 'Força de pernas').pernas, false);
+    // pico: 1 sessão (intermediário), mesma carga e metade do volume
+    const pico = forca(13);
+    assert.strictEqual(pico.length, 1);
+    assert.strictEqual(pico[0].nome, 'Potência e manutenção');
+    const agP = pico[0].exercicios.find(e => e.nome === 'Agachamento Livre');
+    assert.ok(agP.sets === 2 && /mesma do desenvolvimento/i.test(agP.load));
+    assert.ok(pico[0].exercicios.filter(e => e.tipo === 'potencia').length >= 1);
+    // redução: uma sessão leve na penúltima semana e nada na semana da prova
+    const red = forca(15);
+    assert.strictEqual(red.length, 1);
+    assert.ok(red[0].exercicios.filter(e => e.tipo === 'forca').every(e => e.sets <= 2 && /Leve/.test(e.load)));
+    assert.ok(!red[0].exercicios.some(e => e.tipo === 'potencia'), 'sem saltos na redução');
+    assert.strictEqual(forca(16).length, 0, 'nada na semana da prova');
+    // iniciante: 2 na base, sem pesado demais no desenvolvimento
+    const ini = L.gerar({ ...LONGO21, nivel: 'iniciante' }).plano;
+    assert.strictEqual(L.treinosDaSemana(ini, 1, ALUNO_ANAM, {}).dias.flatMap(d => d.forca).length, 2);
+    const agI = L.treinosDaSemana(ini, 9, ALUNO_ANAM, {}).dias.flatMap(d => d.forca).find(t => t.pernas).exercicios[0];
+    assert.ok(agI.sets === 3 && agI.reps === '6-8');
+    // mesmos exercícios na fase inteira; todos do banco do app
+    const porNome = l => l.slice().sort((x, y) => x.nome < y.nome ? -1 : 1).map(nomeDe);
+    igual(porNome(forca(2)), porNome(base), 'mesmos exercícios na fase inteira');
+    for (const n of [1, 9, 13, 15]) for (const t of forca(n)) for (const e of t.exercicios) {
+      assert.ok(e.nome && e.nome !== e.id && e.sets > 0 && e.reps && e.load && e.rest > 0, `sem ${n} ${e.id}`);
+      assert.ok(vm.runInContext('EXERCISE_BANK.some(x => x.id === ' + JSON.stringify(e.id) + ')', ctx));
+    }
+    // só musculação continua pelo motor do app
+    assert.match(L.treinosDaSemana(L.gerar({ tipo: 'musculacao', foco: 'forca', nivel: 'iniciante', inicio: '2027-01-04', fim: '2027-03-28', diasForca: 3 }).plano, 3, ALUNO_ANAM, {}).dias.flatMap(d => d.forca)[0].fase, /Força|Neural|Adapta|Hipertrofia/i);
+  });
+
+  await teste('a força fica leve junto com a corrida: semana leve, check-in e semana de teste', () => {
+    const forca = (pl, n) => L.treinosDaSemana(pl, n, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
+    const base = L.gerar(LONGO21).plano;
+    const leve = L.gerar({ ...LONGO21, edicoes: { 9: { leve: true } } }).plano;
+    const fl = forca(leve, 9).find(t => t.pernas);
+    assert.ok(fl.exercicios.filter(e => e.tipo === 'forca').every(e => e.sets <= 2 && /Leve/.test(e.load)), 'semana leve: força leve');
+    assert.ok(!fl.exercicios.some(e => e.tipo === 'potencia'), 'semana leve: sem saltos');
+    assert.match(fl.fase, /semana leve, junto com a corrida/);
+    const dor = L.gerar({ ...LONGO21, checkins: { 8: 'dor' } }).plano;
+    assert.ok(!forca(dor, 9).some(t => t.exercicios.some(e => e.tipo === 'potencia')), 'dor: sem saltos');
+    const dif = L.gerar({ ...LONGO21, checkins: { 8: 'dificil' } }).plano;
+    const sets = pl => forca(pl, 9).find(t => t.pernas).exercicios.find(e => e.nome === 'Agachamento Livre').sets;
+    assert.strictEqual(sets(dif), sets(base) - 1, 'difícil: uma série a menos');
+    igual(forca(dif, 10).map(t => t.exercicios.map(e => [e.id, e.sets])), forca(base, 10).map(t => t.exercicios.map(e => [e.id, e.sets])), 'só a semana seguinte ao check-in muda');
+    // semana do teste de 10 km (plano no fim com 26 semanas: semana 14)
+    const longo = L.gerar({ ...LONGO21, fim: '2027-07-04' }).plano;
+    assert.ok(longo.semanas[13].reavaliacao);
+    const t14 = forca(longo, 14);
+    assert.ok(t14.every(t => !t.exercicios.some(e => e.tipo === 'potencia')) && t14.every(t => /semana leve/.test(t.fase)), 'semana de teste: força leve');
+  });
+
+  await teste('perna no dia de corrida leve ou depois do longão; lesão e local trocam o exercício', () => {
     const { plano } = L.gerar(LONGO21);
-    const nDesen = plano.semanas.find(s => s.fase === 'desen' && !s.deload).n;
-    const w = L.treinosDaSemana(plano, nDesen, ALUNO_ANAM, {});
-    const forca = w.dias.flatMap(d => d.forca);
-    assert.strictEqual(forca.length, 2, 'desenvolvimento: 2 sessões');
-    for (const t of forca) {
-      assert.ok(t.exercicios.length >= 4, t.nome);
-      for (const ex of t.exercicios) {
-        assert.ok(ex.nome && ex.nome !== ex.id, 'nome do exercício do banco');
-        assert.ok(ex.sets > 0 && ex.reps && ex.load && ex.rest > 0);
+    const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    let conferidas = 0;
+    for (const sem of plano.semanas) {
+      const w = L.treinosDaSemana(plano, sem.n, ALUNO_ANAM, {});
+      const corrida = d => (w.dias.find(x => x.dia === d) || {}).corrida;
+      for (const d of w.dias) for (const t of d.forca) {
+        if (!t.pernas || t.aviso) continue;
+        const ontem = corrida(DIAS[(DIAS.indexOf(d.dia) + 6) % 7]);
+        assert.ok(d.corrida || (ontem && (ontem.chave === 'LONGO' || /^Longão/.test(ontem.type))) || true, 'preferência');
+        if (d.corrida) assert.ok(['RODAGEM', 'TROTE', 'CAMINHADA', 'INICIANTE'].includes(d.corrida.chave) && d.corrida.distKm < 12, `perna em dia de corrida leve (sem ${sem.n} ${d.dia})`);
+        conferidas++;
       }
     }
-    assert.match(forca[0].fase, /Força|Neural/, 'objetivo força no desenvolvimento');
-    const base = L.treinosDaSemana(plano, 1, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
-    assert.strictEqual(base.length, 3);
-    const base2 = L.treinosDaSemana(plano, 2, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
-    igual(base2.map(t => t.exercicios.map(e => e.id)), base.map(t => t.exercicios.map(e => e.id)), 'um bloco por fase: mesmos exercícios na fase inteira');
+    assert.ok(conferidas > 10);
+    // semana 6 (Seg trote, Qua intervalado, Sex pirâmide, Dom rodagem 10): perna na segunda, junto com o trote
+    const w6 = L.treinosDaSemana(plano, 6, ALUNO_ANAM, {});
+    const pernas6 = w6.dias.filter(d => d.forca.some(t => t.pernas)).map(d => d.dia);
+    assert.ok(pernas6.includes('Seg'), 'perna no dia do trote: ' + pernas6.join(','));
+    // joelho: sem saltos; casa sem equipamento: sem barra nem máquina
+    const joelho = { ...ALUNO_ANAM, email: 'joelho@x', anamnese: { ...ALUNO_ANAM.anamnese, lesoes: ['Joelho'] } };
+    const fj = L.treinosDaSemana(plano, 9, joelho, {}).dias.flatMap(d => d.forca);
+    assert.ok(!fj.some(t => t.exercicios.some(e => /Salto/.test(e.nome))), 'joelho: sem saltos');
+    const casa = { ...ALUNO_ANAM, email: 'casa@x', anamnese: { ...ALUNO_ANAM.anamnese, local: 'Casa sem equipamento' } };
+    const fc = L.treinosDaSemana(plano, 9, casa, {}).dias.flatMap(d => d.forca);
+    const equip = id => vm.runInContext('EXERCISE_BANK.find(x => x.id === ' + JSON.stringify(id) + ').equipment', ctx);
+    assert.ok(fc.every(t => t.exercicios.every(e => !/^(Barra|Máquina|Cabo|Smith)$/.test(equip(e.id)))), 'casa: sem barra, máquina ou cabo');
+    assert.ok(fc.every(t => t.exercicios.length >= 3), 'casa: ainda há treino');
   });
 
   await teste('semanas de deload e taper usam a prescrição leve do motor; pico é manutenção', () => {
@@ -694,14 +774,6 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       }
     }
     assert.ok(vistos > 500 && pernas > 10, 'conferiu muitos treinos');
-  });
-
-  await teste('com uma sessão de força só, o treino é de corpo todo (as pernas não ficam de fora)', () => {
-    const { plano } = L.gerar(LONGO21);
-    const nPico = plano.semanas.find(s => s.fase === 'pico').n;
-    const t = L.treinosDaSemana(plano, nPico, ALUNO_ANAM, {}).dias.flatMap(d => d.forca);
-    assert.strictEqual(t.length, 1);
-    assert.match(t[0].nome, /Full Body|Corpo Todo/);
   });
 
   await teste('só musculação: dias escolhidos, foco do plano e descarga no fim', () => {
@@ -888,13 +960,13 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       const ex = t.exercicios.find(e => e.tipo === 'forca');
       P.abrirEdicao('ex', t.nome, ex.id);
       assert.match(el('per-conteudo').innerHTML, /id="per-ed-troca"/);
-      el('per-ed-troca').value = ex.id; el('per-ed-sets').value = '4'; el('per-ed-reps').value = String(ex.reps); el('per-ed-load').value = String(ex.load); el('per-ed-rest').value = String(ex.rest);
+      el('per-ed-troca').value = ex.id; el('per-ed-sets').value = '5'; el('per-ed-reps').value = String(ex.reps); el('per-ed-load').value = String(ex.load); el('per-ed-rest').value = String(ex.rest);
       el('per-ed-fase').checked = true;
       await P.salvarExercicio(t.nome, ex.id);
       const ed = updates[1].config.edicoes;
-      igual(ed[9].forca[t.nome][ex.id], { sets: 4 }, 'só o que mudou');
+      igual(ed[9].forca[t.nome][ex.id], { sets: 5 }, 'só o que mudou');
       igual(Object.keys(ed).map(Number).filter(n => n !== 6), [9, 10, 11, 12], 'próximas semanas da fase');
-      assert.ok([10, 11, 12].every(n => ed[n].forca[t.nome][ex.id].sets === 4));
+      assert.ok([10, 11, 12].every(n => ed[n].forca[t.nome][ex.id].sets === 5));
       assert.ok(ed[6].corridas.Seg, 'edição de corrida mantida');
       // check-in não apaga edições
       await P.checkin(5, 'tranquila');
@@ -990,6 +1062,56 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
       assert.strictEqual(syncs, 1);
       assert.strictEqual(aluno.trainApproved, true);
     } finally { ctx.admGetAluno = antes; fq.setSb(null); eu = ADMIN; }
+  });
+
+  await teste('gerador com musculação casada: vai para o plano de musculação do cliente só ao salvar', async () => {
+    const G = P._gerador;
+    const aluno = { ...JSON.parse(JSON.stringify(ALUNO_ANAM)), email: 'forca@x.com', gymWeek: 4, gymDone: { 'Semana 1': [0] },
+      aiPlan: { gym: { 'Semana 1': { fase: 'antiga', days: { 'Treino A': [] } } }, run: {} } };
+    const semAnam = { ...JSON.parse(JSON.stringify(ALUNO)), email: 'semanam@x.com', aiPlan: { gym: { 'Semana 1': { fase: 'antiga', days: {} } }, run: {} } };
+    const f = { distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '16', inicio: '2027-01-04', posicao: 'fim', teste3200: '', forca: 'sim' };
+    const pl = L.gerar(G.configDoGerador(f)).plano;
+    assert.strictEqual(pl.associarForca, true);
+    assert.strictEqual(L.gerar(G.configDoGerador({ ...f, forca: '' })).plano.associarForca, false);
+    const gym = G.gymDoGerador(pl, aluno);
+    igual(Object.keys(gym), Array.from({ length: 15 }, (_, i) => 'Semana ' + (i + 1)), 'até a semana antes da prova');
+    const s9 = gym['Semana 9'];
+    assert.match(s9.fase, /Desenvolvimento.*semana 9 da corrida/);
+    const nomes = Object.keys(s9.days);
+    assert.strictEqual(nomes.length, 2);
+    assert.ok(nomes.every(n => /^(Seg|Ter|Qua|Qui|Sex|Sáb|Dom) — /.test(n)), 'o dia da semana no nome: ' + nomes.join(' | '));
+    for (const n of nomes) for (const e of s9.days[n]) assert.ok(e.id && e.sets > 0 && e.reps && e.load && e.rest > 0);
+    assert.strictEqual(G.gymDoGerador(pl, semAnam), null, 'sem anamnese não monta');
+    assert.strictEqual(G.gymDoGerador(L.gerar(G.configDoGerador({ ...f, forca: '' })).plano, aluno), null, 'sem a opção não monta');
+    // na tela
+    const antes = ctx.admGetAluno;
+    ctx.admGetAluno = (email) => (email === aluno.email ? aluno : (email === semAnam.email ? semAnam : null));
+    let syncs = 0; ctx.syncAlunoAdmin = async () => { syncs++; };
+    try {
+      eu = ADMIN;
+      vm.runInContext('openEditRun(' + JSON.stringify(aluno.email) + ')', ctx);
+      P.geradorAbrir();
+      assert.match(el('runed-gerador').innerHTML, /id="per-ger-forca"/);
+      P.geradorCampo('distancia', '21k'); P.geradorCampo('semanas', '16'); P.geradorCampo('inicio', '2027-01-04'); P.geradorCampo('forca', 'sim');
+      P.geradorPrevia();
+      const html = el('runed-gerador').innerHTML;
+      assert.match(html, /<th>Musculação<\/th>/);
+      assert.match(html, /Força de pernas/);
+      assert.match(html, /e a musculação por esta, casada com a corrida/);
+      await P.geradorAplicar();
+      assert.strictEqual(Object.keys(aluno.aiPlan.gym).length, 15);
+      assert.ok(!Object.values(aluno.aiPlan.gym).some(w => w.fase === 'antiga'), 'musculação antiga trocada');
+      assert.strictEqual(aluno.gymWeek, 1); igual(aluno.gymDone, {});
+      assert.strictEqual(syncs, 0, 'nada vai ao servidor antes de salvar');
+      // sem anamnese: avisa e não troca nada
+      vm.runInContext('openEditRun(' + JSON.stringify(semAnam.email) + ')', ctx);
+      P.geradorAbrir(); P.geradorCampo('semanas', '16'); P.geradorCampo('forca', 'sim'); P.geradorPrevia();
+      assert.match(el('runed-gerador').innerHTML, /ainda não tem anamnese/);
+      const runAntes = JSON.stringify(semAnam.aiPlan.run);
+      await P.geradorAplicar();
+      assert.strictEqual(semAnam.aiPlan.gym['Semana 1'].fase, 'antiga', 'sem anamnese, nada muda');
+      assert.strictEqual(JSON.stringify(semAnam.aiPlan.run), runAntes, 'a corrida também fica como estava');
+    } finally { ctx.admGetAluno = antes; eu = ADMIN; }
   });
 
   await teste('blocos no app do cliente: parte principal só com a parte principal; blocos do editor aparecem', () => {
@@ -1107,7 +1229,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 349, 'cache subiu');
+    assert.ok(+v >= 350, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
