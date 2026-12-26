@@ -1201,6 +1201,81 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     } finally { P.planilhaDaAnamnese = guardado; }
   });
 
+  await teste('resumo da corrida do cliente: gráfico e períodos pelo plano salvo, com a data real da prova', async () => {
+    const G = P._gerador, R = P._resumo;
+    const pl = L.gerar(G.configDoGerador({ distancia: '21k', distanciaKm: '', nivel: 'iniciante', semanas: '22', inicio: '2026-12-28', posicao: 'fim', teste3200: '', forca: '' })).plano;
+    const cli = { id: 'c1', name: 'Bia Souza Lima', email: 'bia@x.com', runInicio: '2026-12-28T00:00:00.000Z', aiPlan: { run: G.runDoGerador(pl) }, anamnese: {} };
+    const r = R.resumoCorrida(cli, '2027-05-29');
+    assert.ok(!r.erro, r.erro);
+    assert.strictEqual(r.nome, 'Bia', 'só o primeiro nome');
+    assert.strictEqual(r.semanas.length, 22);
+    igual(r.semanas.map(s => s.volumeKm), pl.semanas.map(s => s.volumeKm), 'os km do plano');
+    assert.strictEqual(r.periodo, '28 de dezembro de 2026 a 29 de maio de 2027');
+    igual(r.periodos.map(p => p.titulo), ['Construindo a base', 'Ganhando resistência', 'Fase mais forte', 'Reta final e prova']);
+    igual(r.periodos.map(p => p.datas), ['Semanas 1 a 10 · 28 dez a 7 mar', 'Semanas 11 a 18 · 8 mar a 2 mai', 'Semanas 19 e 20 · 3 mai a 16 mai', 'Semanas 21 e 22 · 17 mai a 29 mai']);
+    assert.match(r.periodos[0].texto, /3 corridas por semana, entre 18 e 25 km/);
+    assert.match(r.periodos[0].texto, /No sábado 6 de março, um teste de 10 km/);
+    assert.match(r.periodos[1].texto, /Passam a ser 4 corridas por semana/);
+    assert.match(r.periodos[2].texto, /chega a 18 km, perto da distância da prova/);
+    assert.match(r.periodos[3].texto, /No sábado 29 de maio, a meia maratona: 21 km!/);
+    assert.doesNotMatch(JSON.stringify(r), /Souza|Lima|bia@x/, 'nada além do primeiro nome');
+    assert.doesNotMatch(r.periodos.map(p => p.texto).join(' '), /longão|deload|taper|limiar|vdot|Z\d/i, 'sem jargão');
+    // sem data informada: a da anamnese; sem ela, o dia da prova no plano (domingo)
+    assert.match(R.resumoCorrida({ ...cli, anamnese: { dataProva: '2027-05-29' } }).periodos[3].texto, /sábado 29 de maio/);
+    assert.match(R.resumoCorrida(cli).periodos[3].texto, /domingo 30 de maio/);
+    // erros
+    assert.match(R.resumoCorrida({ ...cli, aiPlan: {} }).erro, /ainda não tem um plano de corrida/);
+    assert.match(R.resumoCorrida({ ...cli, runInicio: null }).erro, /data de início/);
+    const semProva = JSON.parse(JSON.stringify(cli.aiPlan.run)); semProva['Semana 22'].sessions = semProva['Semana 22'].sessions.filter(s => s.chave !== 'PROVA');
+    assert.match(R.resumoCorrida({ ...cli, aiPlan: { run: semProva } }).erro, /não tem a prova/);
+    // desenho (canvas de mentira): mede e desenha sem erro, em formato de celular
+    let chamadas = 0;
+    const c2d = new Proxy({}, { get(t, k) {
+      if (k === 'measureText') return s => ({ width: String(s).length * parseInt(String(t.font || '20px').match(/(\d+)px/)[1], 10) * 0.55 });
+      if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+      if (k in t) return t[k];
+      return () => { chamadas++; };
+    }, set(t, k, v) { t[k] = v; return true; } });
+    const docAntes = ctx.document;
+    const textos = [];
+    c2d.fillText = (s) => { textos.push(String(s)); };
+    ctx.document = { ...docAntes, createElement: () => ({ getContext: () => c2d, toDataURL: () => 'data:image/png;base64,AAAA', toBlob: ok => ok({}), width: 0, height: 0 }), fonts: { load: async () => [] } };
+    try {
+      const cv = R.desenharResumo(r);
+      assert.strictEqual(cv.width, 1080);
+      assert.ok(cv.height > 1800 && cv.height < 2800, 'vertical: ' + cv.height);
+      assert.ok(chamadas > 50);
+      assert.ok(textos.includes('Bia, rumo aos 21 km') && textos.includes('Prova 21 km') && textos.includes('Teste 10 km'));
+      igual(textos.filter(t => /^[A-Z]{3}$/.test(t)), ['JAN', 'FEV', 'MAR', 'ABR', 'MAI'], 'meses');
+      // tela e downloads (só o admin)
+      const antes = ctx.admGetAluno; ctx.admGetAluno = e => (e === cli.email ? cli : null);
+      eu = ADMIN;
+      assert.match(P.botaoCliente(cli, 'admin'), /PERIOD\.resumoAbrir\('bia@x\.com'\)/);
+      eu = PERSONAL;
+      assert.doesNotMatch(P.botaoCliente(cli, 'personal'), /resumoAbrir/);
+      assert.strictEqual(P.resumoDisponivel(), false);
+      eu = ADMIN;
+      P.resumoAbrir(cli.email);
+      let html = el('per-conteudo').innerHTML;
+      assert.match(html, /id="per-res-data" value="2027-05-30"/, 'sem data: o dia da prova no plano');
+      assert.match(html, /Baixar PDF/); assert.match(html, /Baixar imagem/); assert.match(html, /per-res-previa/);
+      assert.doesNotMatch(html + el('per-titulo').textContent, /Souza/);
+      P.resumoData('2027-05-29');
+      assert.match(el('per-conteudo').innerHTML, /Sábado, 29 de maio de 2027/);
+      let pdf = null, png = null;
+      ctx.garantirPDFPronto = async () => true;
+      ctx.jspdf = { jsPDF: function (o) { this.o = o; this.addImage = () => {}; } };
+      ctx.baixarPDFRobusto = async (doc, nome) => { pdf = { doc, nome }; };
+      ctx.fqEntregarImagem = async (blob, nome) => { png = nome; };
+      await P.resumoBaixar('pdf');
+      assert.strictEqual(pdf.nome, 'Resumo-corrida-Bia.pdf');
+      assert.strictEqual(pdf.doc.o.format[0], 210);
+      await P.resumoBaixar('png');
+      assert.strictEqual(png, 'Resumo-corrida-Bia.png');
+      ctx.admGetAluno = antes;
+    } finally { ctx.document = docAntes; eu = ADMIN; }
+  });
+
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
     const { plano } = L.gerar({ ...BASE, observacoes: ataque });
@@ -1229,7 +1304,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 350, 'cache subiu');
+    assert.ok(+v >= 352, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
