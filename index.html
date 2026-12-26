@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v346</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v347</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2815,7 +2815,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v346</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v347</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -15151,8 +15151,30 @@ function fqRunSegCor(seg){
 // que é o que dá aquele visual "LONGÃO DE 11KM EM RITMO CONFORTÁVEL (Z2)".
 // Com mais de um (ex: progressivo em blocos), cada bloco vira "Parte
 // principal N" com seu próprio tempo e referência de pace/zona.
+// Blocos escritos pelo personal no editor de corrida (sx.blocosEditados), ou
+// uma sessão sem segmentos: cada linha vira um bloco. "Rótulo: texto (N min)"
+// usa o rótulo e o tempo; qualquer outra linha vira "Bloco N".
+function fqRunBlocosEscritos(s){
+  const linhas=(s.blocos||[]).map(x=>String(x||'').trim()).filter(Boolean);
+  if(!linhas.length) return '';
+  const ROT=/^(aquecimento|parte principal(?: \d+)?|desacelera[çc][ãa]o|volta [àa] calma|principal)\s*:\s*/i;
+  const itens=linhas.map((l,i)=>{
+    const m=ROT.exec(l);
+    let titulo=m?m[1].charAt(0).toUpperCase()+m[1].slice(1):'Bloco '+(i+1);
+    let texto=m?l.slice(m[0].length):l;
+    let valor='';
+    const t=/\((\d{1,3})\s*min\)\s*$/i.exec(texto);
+    if(t){ valor=t[1]+' min'; texto=texto.slice(0,t.index).trim(); }
+    const label=/^aquecimento/i.test(titulo)?'Aquecimento':(/^(desacelera|volta)/i.test(titulo)?'Desaceleração':'Parte principal');
+    return {titulo,texto,valor,label,min:t?parseInt(t[1],10):0};
+  });
+  const comTempo=itens.every(x=>x.min>0);
+  const bar=comTempo?`<div class="run-bar">${itens.map(x=>`<div style="flex:${x.min};background:${fqRunSegCor(x)}"></div>`).join('')}</div>`:'';
+  return bar+`<div class="run-blocos">${itens.map(x=>`<div class="run-bloco" style="border-left-color:${fqRunSegCor(x)}"><div class="run-bloco-hd"><span>${escHtml(x.titulo)}</span><span>${escHtml(x.valor)}</span></div><div class="run-bloco-detalhe">${escHtml(x.texto)}</div></div>`).join('')}</div>`;
+}
 function fqRunBarEBlocos(s){
   const segmentos=s.segmentos||[];
+  if(s.blocosEditados || (!segmentos.length && (s.blocos||[]).length)) return fqRunBlocosEscritos(s);
   if(!segmentos.length) return '';
   const principaisCount=segmentos.filter(sg=>sg.label!=='Aquecimento'&&sg.label!=='Desaceleração').length;
   const bar=segmentos.map(sg=>`<div style="flex:${Math.max(sg.min,1)};background:${fqRunSegCor(sg)}"></div>`).join('');
@@ -15166,8 +15188,10 @@ function fqRunBarEBlocos(s){
     else{
       principalIdx++;
       titulo=principaisCount>1?`Parte principal ${principalIdx}`:'Parte principal';
-      valor=(principaisCount===1&&s.distKm>0)?(s.distKm+' km'):(sg.min+' min');
-      detalhe=(principaisCount===1&&s.texto)?s.texto:sg.ref;
+      // sg.proprio: a parte principal tem descrição própria (ex.: "2 x 2,1 km
+      // em ritmo de limiar"), sem o aquecimento e a volta à calma do texto.
+      valor=(principaisCount===1&&s.distKm>0&&!sg.proprio)?(s.distKm+' km'):(sg.min+' min');
+      detalhe=(principaisCount===1&&s.texto&&!sg.proprio)?s.texto:sg.ref;
     }
     return `<div class="run-bloco" style="border-left-color:${fqRunSegCor(sg)}"><div class="run-bloco-hd"><span>${titulo}</span><span>${valor}</span></div><div class="run-bloco-detalhe">${detalhe}</div></div>`;
   }).join('');
@@ -20205,7 +20229,11 @@ function runEdCapturar(w){
     const si=parseInt(inp.dataset.si), f=inp.dataset.field;
     if(isNaN(si)||!prog.sessions[si])return;
     if(f==='blocos'){
-      prog.sessions[si].blocos=inp.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      const novos=inp.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      const antes=(prog.sessions[si].blocos||[]).map(x=>String(x).trim()).filter(Boolean);
+      // O cliente passa a ler os blocos que o personal escreveu.
+      if(novos.join('\n')!==antes.join('\n')) prog.sessions[si].blocosEditados=true;
+      prog.sessions[si].blocos=novos;
     }else{
       prog.sessions[si][f]=inp.value;
     }

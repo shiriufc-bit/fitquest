@@ -975,6 +975,43 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     } finally { ctx.admGetAluno = antes; fq.setSb(null); eu = ADMIN; }
   });
 
+  await teste('blocos no app do cliente: parte principal só com a parte principal; blocos do editor aparecem', () => {
+    const G = P._gerador;
+    const pl = L.gerar(G.configDoGerador({ distancia: '21k', distanciaKm: '', nivel: 'intermediario', semanas: '26', inicio: '2027-01-04', longaoAtualKm: '' })).plano;
+    const run = G.runDoGerador(pl);
+    const lim = Object.values(run).flatMap(w => w.sessions).find(x => x.chave === 'LIMIAR');
+    const html = ctx.fqRunBarEBlocos(lim);
+    const principal = lim.segmentos.find(g => g.label === 'Parte principal');
+    assert.match(html, new RegExp('<span>Parte principal</span><span>' + principal.min + ' min</span>'));
+    assert.match(html, /run-bloco-detalhe">\d+ x [\d,]+ km em ritmo de limiar/);
+    assert.doesNotMatch(html, /run-bloco-detalhe">2 km de aquecimento/, 'não repete o texto inteiro');
+    // sessão antiga do motor do app (sem parte principal própria): como antes
+    const antiga = { distKm: 6, texto: 'RODAGEM DE 6KM (Z2)', segmentos: [{ label: 'Aquecimento', min: 5, zona: 'Z1', ref: 'Trote' }, { label: 'Parte principal', min: 36, zona: 'Z2', ref: 'Z2' }, { label: 'Desaceleração', min: 5, zona: 'Z1', ref: 'Trote' }] };
+    assert.match(ctx.fqRunBarEBlocos(antiga), /<span>Parte principal<\/span><span>6 km<\/span><\/div><div class="run-bloco-detalhe">RODAGEM DE 6KM \(Z2\)/);
+    // blocos escritos no editor
+    const u = { email: 'blocos@x.com', name: 'B', aiPlan: { gym: {}, run: { 'Semana 1': { meta: 'm', sessions: [JSON.parse(JSON.stringify(lim))] } } } };
+    const antesGet = ctx.admGetAluno, antesQ = ctx.document.querySelectorAll;
+    ctx.admGetAluno = e => (e === u.email ? u : null);
+    try {
+      vm.runInContext('runEdEmail=' + JSON.stringify(u.email), ctx);
+      const campo = (field, value) => ({ dataset: { si: '0', field }, value });
+      ctx.document.querySelectorAll = () => [campo('blocos', lim.blocos.join('\n'))];
+      vm.runInContext('runEdCapturar("Semana 1")', ctx);
+      assert.ok(!u.aiPlan.run['Semana 1'].sessions[0].blocosEditados, 'sem mudança, continua pelos segmentos');
+      ctx.document.querySelectorAll = () => [campo('blocos', 'Aquecimento: 15 min de trote (15 min)\nParte principal: 3 x 2 km forte <b>x</b> (24 min)\nDesaceleração: trote (5 min)')];
+      vm.runInContext('runEdCapturar("Semana 1")', ctx);
+      const s = u.aiPlan.run['Semana 1'].sessions[0];
+      assert.strictEqual(s.blocosEditados, true);
+      const h = ctx.fqRunBarEBlocos(s);
+      assert.match(h, /<span>Aquecimento<\/span><span>15 min<\/span>/);
+      assert.match(h, /3 x 2 km forte &lt;b&gt;x&lt;\/b&gt;/, 'texto do personal escapado');
+      assert.match(h, /run-bar/);
+      assert.doesNotMatch(h, /ritmo de limiar/, 'segmentos antigos não aparecem');
+      // sessão nova do editor, sem segmentos: blocos aparecem
+      assert.match(ctx.fqRunBarEBlocos({ blocos: ['10 min aquecimento', '20 min ritmo confortável'] }), /Bloco 2<\/span><span><\/span><\/div><div class="run-bloco-detalhe">20 min ritmo confortável/);
+    } finally { ctx.admGetAluno = antesGet; ctx.document.querySelectorAll = antesQ; }
+  });
+
   // ── segurança das telas ─────────────────────────────────────────
   await teste('dados do banco aparecem como texto, sem criar tags', () => {
     const ataque = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
@@ -1004,7 +1041,7 @@ const BASE = { tipo: 'corrida', distancia: '42k', associarForca: true, nivel: 'i
     assert.match(sw, /'\/fitquest\/periodizacao\.js'/);
     assert.match(sw, /'\/fitquest\/periodizacao\.css'/);
     const v = sw.match(/fitquest-v(\d+)/)[1];
-    assert.ok(+v >= 346, 'cache subiu');
+    assert.ok(+v >= 347, 'cache subiu');
     assert.ok(html_index.includes(`>v${v}</div>`) && html_index.includes(`>v${v}</span>`), 'selo de versão igual ao cache');
   });
 
