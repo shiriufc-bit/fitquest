@@ -17,6 +17,12 @@
 //     andam juntas;
 //   • só musculação: Base, Desenvolvimento, Pico e descarga, com deload a cada
 //     4ª semana.
+//   • corrida com musculação: a musculação do corredor anda com a corrida
+//     (força geral e prevenção na base, força pesada e saltos leves no
+//     desenvolvimento, potência com metade do volume no pico, uma sessão leve
+//     na redução), fica leve junto com a corrida e evita perna pesada no dia e
+//     na véspera dos treinos fortes. O gerador do Editar corrida também pode
+//     montá-la no plano de musculação do cliente.
 //
 // Check-ins (tranquila, difícil, dor) deixam a semana seguinte mais leve, e o
 // longão de cada semana pode ser ajustado à mão.
@@ -164,10 +170,10 @@ const PERIOD_CONFIG = {
   // ── conteúdo de cada fase (textos fáceis de ajustar aqui) ──
   // Musculação combinada com corrida (treino concorrente).
   const FORCA_CONCORRENTE = {
-    base:  { frequencia: '2-3x/semana', nota: 'Adaptação geral e prevenção de lesão.' },
-    desen: { frequencia: '2x/semana', nota: 'Evitar perna pesada no dia anterior a limiar, intervalado ou rodagem longa.' },
-    pico:  { frequencia: '1-2x/semana', nota: 'Manutenção, baixo volume: a corrida é prioridade, força só o necessário para não perder o ganho.' },
-    taper: { frequencia: '0-1x/semana', nota: 'Quase zerada: no máximo uma sessão leve, ou pausa total.' }
+    base:  { frequencia: '2-3x/semana', nota: 'Força geral e prevenção de lesão: glúteo médio, panturrilha, posterior, core e unilaterais, longe da falha.' },
+    desen: { frequencia: '2x/semana', nota: 'Força pesada nas pernas e saltos leves. Nada de perna pesada no dia anterior nem no dia de treino forte, longão ou teste.' },
+    pico:  { frequencia: '1-2x/semana', nota: 'Manutenção com potência: mesma carga, metade do volume. A corrida é prioridade.' },
+    taper: { frequencia: '0-1x/semana', nota: 'Uma sessão leve na penúltima semana e nada na semana da prova.' }
   };
   // Só musculação, por foco.
   const FORCA_SO = {
@@ -675,8 +681,147 @@ const PERIOD_CONFIG = {
     try{ return RD_perfil((aluno && aluno.anamnese) || {}, (aluno && (aluno.email || aluno.id)) || 0); }catch(e){ return null; }
   }
 
+  // ════════════════════════════════════════════════════════════════════
+  // MUSCULAÇÃO DO CORREDOR (corrida com musculação associada)
+  // A força anda com a corrida: as mesmas semanas, as fases da planilha, a
+  // semana leve e os check-ins. Base: força geral e prevenção de lesão.
+  // Desenvolvimento: força pesada nas pernas e saltos leves. Pico: manutenção
+  // com potência (mesma carga, metade do volume). Redução: uma sessão leve na
+  // penúltima semana e nada na semana da prova. Exercícios do banco do app,
+  // trocados pelo próximo da lista quando a lesão, a saúde ou o local do aluno
+  // não permitem.
+  // ════════════════════════════════════════════════════════════════════
+  const FORCA_CORREDOR = {
+    base: { fase: 'Base: força geral e prevenção de lesão', sessoes: [
+      { nome: 'Pernas e prevenção', pernas: true, ex: [
+        ['Agachamento Goblet', 'Agachamento Goblet com Kettlebell', 'Agachamento Livre', 'Agachamento Cossaco (Cossack Squat)', 'Agachamento na Parede (Wall Sit)'],
+        ['Hip Thrust', 'Elevação Pélvica Unilateral', 'Elevação Pélvica Máquina'],
+        ['Abdução de Quadril (Elástico)', 'Abdução no Cabo', 'Coice Lateral Ajoelhado', 'Extensão de Quadril (4 apoios)'],
+        ['Panturrilha Unilateral', 'Panturrilha em Pé', 'Panturrilha em Pé (Flexão Plantar)'],
+        ['Prancha Lateral', 'Prancha'],
+        ['Dead Bug', 'Prancha Quadrúpede (Bird Dog)'] ] },
+      { nome: 'Superiores e core', pernas: false, ex: [
+        ['Remada Unilateral', 'Remada Baixa', 'Remada com Halteres no Banco', 'Superman'],
+        ['Flexão de Braço', 'Flexão Inclinada', 'Supino Reto'],
+        ['Desenvolvimento Halteres', 'Desenvolvimento Sentado com Halteres', 'Urso para Prancha (Bear to Plank)'],
+        ['Prancha Quadrúpede (Bird Dog)', 'Superman'],
+        ['Prancha', 'Prancha com Toque no Ombro'] ] },
+      { nome: 'Unilateral e estabilidade', pernas: true, ex: [
+        ['Afundo Reverso', 'Avanço', 'Agachamento Cossaco (Cossack Squat)'],
+        ['Stiff Unilateral', 'Stiff', 'Elevação Pélvica Unilateral', 'Extensão de Quadril (4 apoios)'],
+        ['Step Up', 'Agachamento Búlgaro', 'Agachamento Sissy'],
+        ['Afundo Lateral', 'Prancha de Copenhague (Copenhagen Plank)', 'Agachamento Cossaco (Cossack Squat)'],
+        ['Press Anti-Rotação (Pallof Press)', 'Prancha com Toque no Ombro', 'Dead Bug'] ] } ] },
+    desen: { fase: 'Desenvolvimento: força pesada e saltos leves', sessoes: [
+      { nome: 'Força de pernas', pernas: true, ex: [
+        ['Agachamento Livre', 'Agachamento Frontal', 'Agachamento Goblet', 'Leg Press 45°', 'Agachamento Cossaco (Cossack Squat)', 'Agachamento Sissy'],
+        ['Stiff', 'Terra (Deadlift)', 'Stiff Unilateral', 'Flexão Nórdica (Nordic Curl)', 'Elevação Pélvica Unilateral'],
+        ['Agachamento Búlgaro', 'Step Up', 'Afundo Reverso', 'Agachamento Cossaco (Cossack Squat)', 'Agachamento Sissy'],
+        ['Panturrilha em Pé', 'Panturrilha Unilateral', 'Panturrilha em Pé (Flexão Plantar)'],
+        ['Salto Agachado (Squat Jump)', 'Salto na Caixa (Box Jump)'],
+        ['Prancha Lateral', 'Prancha'] ] },
+      { nome: 'Superiores, core e quadril', pernas: false, ex: [
+        ['Remada Curvada', 'Remada Unilateral', 'Remada Baixa', 'Superman'],
+        ['Supino Reto', 'Flexão de Braço'],
+        ['Abdução de Quadril (Elástico)', 'Abdução no Cabo', 'Coice Lateral Ajoelhado', 'Extensão de Quadril (4 apoios)'],
+        ['Press Anti-Rotação (Pallof Press)', 'Dead Bug'],
+        ['Prancha Quadrúpede (Bird Dog)', 'Prancha'] ] } ] },
+    pico: { fase: 'Pico: manutenção com potência', sessoes: [
+      { nome: 'Potência e manutenção', pernas: true, ex: [
+        ['Agachamento Livre', 'Agachamento Goblet', 'Leg Press 45°', 'Agachamento Cossaco (Cossack Squat)', 'Agachamento Sissy'],
+        ['Stiff', 'Stiff Unilateral', 'Elevação Pélvica Unilateral', 'Extensão de Quadril (4 apoios)'],
+        ['Salto Amplo (Broad Jump)', 'Salto Agachado (Squat Jump)'],
+        ['Salto Lateral Skater (Skater Jump)', 'Abdução de Quadril (Elástico)'],
+        ['Panturrilha Unilateral', 'Panturrilha em Pé', 'Panturrilha em Pé (Flexão Plantar)'],
+        ['Prancha Lateral', 'Prancha'] ] },
+      { nome: 'Superiores e core', pernas: false, ex: [
+        ['Remada Unilateral', 'Remada Baixa', 'Superman'],
+        ['Flexão de Braço', 'Supino Reto'],
+        ['Press Anti-Rotação (Pallof Press)', 'Dead Bug'],
+        ['Prancha', 'Prancha com Toque no Ombro'] ] } ] },
+    taper: { fase: 'Redução: ativação leve', sessoes: [
+      { nome: 'Ativação leve', pernas: true, ex: [
+        ['Agachamento Goblet', 'Agachamento na Parede (Wall Sit)'],
+        ['Elevação Pélvica Unilateral', 'Hip Thrust'],
+        ['Abdução de Quadril (Elástico)', 'Abdução no Cabo', 'Coice Lateral Ajoelhado', 'Extensão de Quadril (4 apoios)'],
+        ['Panturrilha Unilateral', 'Panturrilha em Pé', 'Panturrilha em Pé (Flexão Plantar)'],
+        ['Dead Bug', 'Prancha'] ] } ] }
+  };
+  const SALTO_RE = /salto|jump|pliom/i;
+  const CORE_RE = /prancha|dead bug|bird dog|pallof|superman|copenhag|wall sit/i;
+  const SEGURAR_COR_RE = /prancha(?! com toque| dinâmica)|copenhag|wall sit/i;
+  function exercicioPorNome(nome){
+    try{ return (typeof EXERCISE_BANK !== 'undefined' && EXERCISE_BANK.find(e => e.name === nome)) || null; }catch(e){ return null; }
+  }
+  // O primeiro da lista que a lesão, a saúde e o local do aluno permitem.
+  function escolherExercicio(nomes, perfil, contra, usados){
+    for(const nome of nomes){
+      const e = exercicioPorNome(nome);
+      if(!e || usados.includes(e.id)) continue;
+      let ok = true;
+      if(perfil && typeof RD_exercicioPermitido === 'function'){ try{ ok = RD_exercicioPermitido(e, perfil, contra); }catch(x){ ok = true; } }
+      if(ok) return e;
+    }
+    return null;
+  }
+  // Séries, repetições, carga e descanso de cada exercício pela fase.
+  // principal = os três primeiros exercícios de uma sessão de pernas.
+  function prescricaoCorredor(fase, tipo, principal, nivel){
+    const ini = nivel === 'iniciante';
+    if(tipo === 'salto'){
+      if(fase === 'desen') return { sets: ini ? 2 : 3, reps: '5 (explosivo)', load: 'Peso corporal, foco na potência', rest: 90 };
+      return { sets: 3, reps: '4 (explosivo)', load: 'Peso corporal, máxima potência', rest: 90 };
+    }
+    if(tipo === 'segurar') return { sets: fase === 'pico' || fase === 'taper' ? 2 : 3, reps: fase === 'base' ? '20-30 s' : '30-40 s', load: 'Peso corporal', rest: 45 };
+    if(tipo === 'core') return { sets: fase === 'pico' || fase === 'taper' ? 2 : 3, reps: '8-10 cada lado', load: 'Controle total', rest: 45 };
+    if(fase === 'base') return { sets: ini ? 2 : 3, reps: '12-15', load: 'Moderada: sobram 3 repetições', rest: 60 };
+    if(fase === 'desen'){
+      if(principal) return ini ? { sets: 3, reps: '6-8', load: 'Pesada: sobram 2 a 3 repetições', rest: 120 }
+        : { sets: 4, reps: '4-6', load: 'Pesada: sobram 2 a 3 repetições', rest: 150 };
+      return { sets: 3, reps: '10-12', load: 'Moderada: sobram 3 repetições', rest: 60 };
+    }
+    if(fase === 'pico'){
+      if(principal) return { sets: 2, reps: '3-5', load: 'A mesma do desenvolvimento: sobram 3 repetições', rest: 150 };
+      return { sets: 2, reps: '10', load: 'Moderada: sobram 3 repetições', rest: 60 };
+    }
+    return { sets: 2, reps: '8', load: 'Leve (50-60% do habitual)', rest: 60 };
+  }
+  // Treinos de força da semana do corredor. A semana mais leve da corrida
+  // (marcada à mão, check-in de dor ou semana de teste) deixa a força leve e
+  // sem saltos; check-in difícil tira uma série dos exercícios.
+  function forcaCorredor(plano, sem, ultima, perfil){
+    const n = sessoesForca(plano, sem, ultima);
+    const modelo = FORCA_CORREDOR[sem.fase];
+    if(!n || !modelo) return [];
+    let contra = [];
+    if(perfil && typeof RD_contraLista === 'function'){ try{ contra = RD_contraLista(perfil); }catch(e){ contra = []; } }
+    const leveForte = !!(sem.deload || sem.reduzida === 'forte' || sem.reavaliacao);
+    const leveFraca = sem.reduzida === 'leve';
+    const faseTxt = modelo.fase + (leveForte ? ' · semana leve, junto com a corrida' : (leveFraca ? ' · uma série a menos, junto com a corrida' : ''));
+    return modelo.sessoes.slice(0, n).map(s => {
+      const usados = [];
+      const exercicios = [];
+      s.ex.forEach((nomes, k) => {
+        const e = escolherExercicio(nomes, perfil, contra, usados);
+        if(!e) return;
+        usados.push(e.id);
+        const tipo = SALTO_RE.test(e.name) ? 'salto' : (SEGURAR_COR_RE.test(e.name) ? 'segurar' : (CORE_RE.test(e.name) ? 'core' : 'forca'));
+        if(tipo === 'salto' && leveForte) return;
+        let p = prescricaoCorredor(sem.fase, tipo, s.pernas && k < 3, plano.nivel);
+        if(leveForte && tipo === 'forca') p = { sets: Math.min(2, p.sets), reps: '10-12', load: 'Leve (50-60% do habitual)', rest: 60 };
+        else if(leveFraca) p = { ...p, sets: Math.max(2, p.sets - 1) };
+        // Exercício só com o peso do corpo: a carga é o próprio corpo.
+        if(tipo === 'forca' && !/^Leve/.test(p.load) && /^\s*(peso corporal|livre)\s*$/i.test(e.equipment || '')) p = { ...p, load: 'Peso corporal' + (p.load.includes(':') ? p.load.slice(p.load.indexOf(':')) : '') };
+        exercicios.push({ id: e.id, nome: e.name, sets: p.sets, reps: p.reps, load: p.load, rest: p.rest,
+          tipo: tipo === 'forca' ? 'forca' : (tipo === 'salto' ? 'potencia' : 'core'), obs: e.obs || '' });
+      });
+      return { nome: s.nome, pernas: s.pernas, fase: faseTxt, exercicios };
+    }).filter(t => t.exercicios.length);
+  }
+
   // Treinos de força da semana (sem dia marcado), ou [] se não houver.
   function forcaDaSemana(plano, sem, ultima, perfil, cache){
+    if(plano.tipo === 'corrida') return forcaCorredor(plano, sem, ultima, perfil);
     const n = sessoesForca(plano, sem, ultima);
     if(!n || !perfil || !motorDisponivel()) return [];
     const objetivo = objetivoMotor(plano, sem.fase);
@@ -717,8 +862,9 @@ const PERIOD_CONFIG = {
   }
 
   // Encaixa os treinos de força na semana de corrida. Treino com perna nunca
-  // vai na véspera (nem no dia) de limiar, tiros, ritmo de prova ou longão;
-  // dias sem corrida vêm primeiro, e evita dois dias de força seguidos.
+  // vai na véspera (nem no dia) de treino forte, longão, teste ou prova; vai de
+  // preferência no dia de uma corrida leve ou no dia seguinte ao longão. Os
+  // outros treinos preferem dias sem corrida, e evita dois dias de força seguidos.
   function agendarForca(treinos, corridas){
     const diaDe = {};
     corridas.forEach(c => { diaDe[c.day] = c; });
@@ -733,7 +879,11 @@ const PERIOD_CONFIG = {
     const saida = [];
     ordem.forEach(t => {
       const livres = DIAS_SEMANA.filter(d => !usados.includes(d) && !duro(d) && !(t.pernas && vesperaDeDuro(d)));
-      const nota = d => (usados.some(u => Math.abs(idx(u) - idx(d)) === 1) ? 2 : 0) + (diaDe[d] ? 1 : 0);
+      // Perna: melhor no dia de uma corrida leve (os dias duros ficam mais
+      // longe) ou no dia seguinte ao longão. Sem perna: melhor em dia sem corrida.
+      const depoisDoLongao = d => { const c = diaDe[DIAS_SEMANA[(idx(d) + 6) % 7]]; return !!c && (c.chave === 'LONGO' || /^Longão/.test(c.type || '')); };
+      const nota = d => (usados.some(u => Math.abs(idx(u) - idx(d)) === 1) ? 2 : 0)
+        + (t.pernas ? ((diaDe[d] || depoisDoLongao(d)) ? 0 : 1) : (diaDe[d] ? 1 : 0));
       livres.sort((a, b) => nota(a) - nota(b) || idx(a) - idx(b));
       let dia = livres[0], aviso = null;
       if(!dia){
@@ -1138,8 +1288,8 @@ const PERIOD_CONFIG = {
   };
   const ALUNO_FORCA_CORRIDA = {
     base: 'Musculação 2 a 3 vezes por semana, para fortalecer o corpo e evitar lesões.',
-    desen: 'Musculação 2 vezes por semana, sem treino pesado de pernas na véspera das corridas mais fortes.',
-    pico: 'Musculação mais leve, 1 a 2 vezes por semana, só para manter o que você já ganhou.',
+    desen: 'Musculação 2 vezes por semana, com treino de pernas mais pesado e saltos curtos, nunca na véspera das corridas mais fortes.',
+    pico: 'Musculação mais leve, 1 a 2 vezes por semana, para manter a força e a explosão que você ganhou.',
     taper: 'Musculação quase parada: no máximo uma sessão leve, ou descanso.'
   };
   const ALUNO_SO_FORCA = {
@@ -1970,7 +2120,7 @@ const PERIOD_CONFIG = {
     return isoDe(t + ((8 - dow) % 7 || 7) * DIA);
   }
   const ger = { email: null, aberto: false, form: null, previa: null, erros: null };
-  function formPadrao(){ return { distancia: '10k', distanciaKm: '', nivel: 'intermediario', semanas: '10', inicio: proximaSegunda(), posicao: 'fim', teste3200: '' }; }
+  function formPadrao(){ return { distancia: '10k', distanciaKm: '', nivel: 'intermediario', semanas: '10', inicio: proximaSegunda(), posicao: 'fim', teste3200: '', forca: '' }; }
   P.geradorDisponivel = function(){ const me = eu(); return !!(me && me.isAdmin); };
   // Config do planejador a partir do formulário do gerador.
   function configDoGerador(f){
@@ -1979,7 +2129,7 @@ const PERIOD_CONFIG = {
     const fim = ini != null && sem > 0 ? isoDe(ini + (sem * 7 - 1) * DIA) : '';
     return {
       tipo: 'corrida', distancia: f.distancia, distanciaKm: f.distancia === 'outra' ? f.distanciaKm : '',
-      associarForca: false, nivel: f.nivel, inicio: f.inicio, fim,
+      associarForca: f.forca === 'sim', nivel: f.nivel, inicio: f.inicio, fim,
       posicao: f.posicao || 'fim', teste3200: f.teste3200, observacoes: ''
     };
   }
@@ -2001,23 +2151,52 @@ const PERIOD_CONFIG = {
     });
     return run;
   }
+  // Musculação casada com a corrida, no formato do plano de musculação do app
+  // ({ 'Semana N': { fase, days: { 'Dia — treino': [exercícios] } } }). Cada
+  // treino leva no nome o dia da semana em que encaixa com a corrida. A semana
+  // da prova não tem força, então o plano de musculação termina uma semana antes.
+  // Sem a anamnese, a musculação não sabe lesões, saúde e local do cliente.
+  function temAnamnese(aluno){ return !!(aluno && aluno.anamnese && typeof aluno.anamnese === 'object' && Object.keys(aluno.anamnese).length); }
+  function gymDoGerador(plano, aluno){
+    if(!plano || !plano.associarForca || !temAnamnese(aluno) || !perfilDoAluno(aluno)) return null;
+    const gym = {};
+    const cache = {};
+    plano.semanas.forEach(sem => {
+      const w = treinosDaSemana(plano, sem.n, aluno, cache);
+      const days = {};
+      let fase = '';
+      w.dias.forEach(d => d.forca.forEach(t => {
+        fase = fase || t.fase;
+        const corrida = d.corrida ? ` (dia de ${d.corrida.type.toLowerCase()})` : '';
+        days[`${d.dia} — ${t.nome}`] = t.exercicios.map(e => ({ id: e.id, sets: e.sets, reps: e.reps, load: e.load, rest: e.rest,
+          obs: [t.aviso, d.corrida ? `Faça no mesmo dia da corrida${corrida}, depois dela ou em outro horário.` : '', e.obs].filter(Boolean).join(' ') }));
+      }));
+      if(Object.keys(days).length) gym['Semana ' + sem.n] = { fase: `${fase} · semana ${sem.n} da corrida`, days };
+    });
+    return Object.keys(gym).length ? gym : null;
+  }
   function htmlGerador(){
     const f = ger.form;
     if(!ger.aberto){
       return `<button type="button" class="btn-addex per-ger-abrir" onclick="PERIOD.geradorAbrir()">🤖 Gerar pela metodologia</button>`;
     }
     const pv = ger.previa;
+    const aluno = typeof admGetAluno === 'function' ? admGetAluno(ger.email) : null;
+    const cacheF = {};
+    const semPerfil = pv && pv.associarForca && !temAnamnese(aluno);
     const previa = pv ? `<div class="per-ger-previa">
         <div class="per-vol"><b>${esc(tituloPlano(pv).replace(' + musculação', ''))}</b> · ${esc(NIVEIS[pv.nivel])} · ${esc(pv.totalSemanas)} semanas · ${esc(dataBrAno(pv.inicio))} a ${esc(dataBrAno(pv.fim))}</div>
         <div class="per-dica">${esc(textoPosicao(pv))} Ritmos ${pv.ritmos.estimado ? 'pela estimativa do nível' : 'pelo teste de 3.200 m em ' + esc(pv.ritmos.teste)} (Z3 ${esc(pv.ritmos.zonas[2].ritmo)}/km). Maior longão: ${esc(pv.longao.picoKm)} km.</div>
         <div class="per-tabela-wrap"><table class="per-tabela per-tabela-ex">
-          <thead><tr><th>Sem.</th><th>Fase</th><th>Volume</th><th>Corridas</th></tr></thead>
+          <thead><tr><th>Sem.</th><th>Fase</th><th>Volume</th><th>Corridas</th>${pv.associarForca ? '<th>Musculação</th>' : ''}</tr></thead>
           <tbody>${pv.semanas.map((sem, i) => {
             const ses = sessoesFinais(pv, i);
-            return `<tr><td class="per-n">${esc(sem.n)}</td><td>${esc(sem.faseNome)}${sem.deload ? '<span class="per-tag per-tag-deload">leve</span>' : ''}${sem.reavaliacao ? '<span class="per-tag per-tag-deload">teste</span>' : ''}<div class="per-dica">${esc(sem.corrida.foco)}</div></td><td class="per-sr">${esc(String(sem.volumeKm).replace('.', ','))} km</td><td>${ses.map(x => esc(x.day + ' ' + x.type + ' ' + String(x.distKm).replace('.', ',') + ' km')).join('<br>')}</td></tr>`;
+            const forcaHtml = pv.associarForca ? `<td>${(temAnamnese(aluno) ? treinosDaSemana(pv, sem.n, aluno, cacheF).dias : []).flatMap(d => d.forca.map(t => esc(d.dia + ' ' + t.nome))).join('<br>') || '—'}</td>` : '';
+            return `<tr><td class="per-n">${esc(sem.n)}</td><td>${esc(sem.faseNome)}${sem.deload ? '<span class="per-tag per-tag-deload">leve</span>' : ''}${sem.reavaliacao ? '<span class="per-tag per-tag-deload">teste</span>' : ''}<div class="per-dica">${esc(sem.corrida.foco)}</div></td><td class="per-sr">${esc(String(sem.volumeKm).replace('.', ','))} km</td><td>${ses.map(x => esc(x.day + ' ' + x.type + ' ' + String(x.distKm).replace('.', ',') + ' km')).join('<br>')}</td>${forcaHtml}</tr>`;
           }).join('')}</tbody>
         </table></div>
-        <div class="per-dica per-aviso"><b>Aplicar troca a corrida atual do cliente por estas ${esc(pv.totalSemanas)} semanas e o põe de volta na semana 1, a partir de ${esc(dataBrAno(pv.inicio))}.</b> Depois de aplicar, você ainda edita cada semana aqui embaixo. Para o cliente, nada muda até você tocar em "💾 Salvar plano de corrida".</div>
+        ${semPerfil ? '<div class="per-erros">O cliente ainda não tem anamnese: a musculação não pode ser montada. Desmarque a opção ou peça a anamnese.</div>' : ''}
+        <div class="per-dica per-aviso"><b>Aplicar troca a corrida atual do cliente por estas ${esc(pv.totalSemanas)} semanas${pv.associarForca ? ' e a musculação por esta, casada com a corrida,' : ''} e o põe de volta na semana 1, a partir de ${esc(dataBrAno(pv.inicio))}.</b> Depois de aplicar, você ainda edita cada semana aqui embaixo. Para o cliente, nada muda até você tocar em "💾 Salvar plano de corrida".</div>
         <button type="button" class="btn-p" onclick="PERIOD.geradorAplicar()">Aplicar no plano de corrida</button>
       </div>` : '';
     const outra = f.distancia === 'outra';
@@ -2039,6 +2218,7 @@ const PERIOD_CONFIG = {
         <div class="fg"><label class="fl" for="per-ger-teste">Teste de 3.200 m (opcional)</label>
           <input class="fi" id="per-ger-teste" inputmode="numeric" placeholder="mm:ss" value="${esc(f.teste3200)}" onchange="PERIOD.geradorCampo('teste3200',this.value)"/></div>
       </div>
+      <label class="per-check"><input type="checkbox" id="per-ger-forca" ${f.forca === 'sim' ? 'checked' : ''} onchange="PERIOD.geradorCampo('forca',this.checked ? 'sim' : '')"/> Montar também a musculação casada com a corrida</label>
       <div class="per-dica" style="margin:-4px 0 10px">A prova fica no último dia da última semana. Os treinos são os da sua planilha (5 km 8 semanas, 10 km 10, 21 km 12, 42 km 16). ${esc(DICA_POSICAO)}</div>
       ${ger.erros ? `<div class="per-erros">${ger.erros.map(esc).join('<br>')}</div>` : ''}
       <div class="per-acoes">
@@ -2063,7 +2243,7 @@ const PERIOD_CONFIG = {
     if(!ger.form || !(nome in ger.form)) return;
     ger.form[nome] = String(valor == null ? '' : valor);
     ger.previa = null; ger.erros = null;
-    if(nome === 'distancia') desenharGerador();
+    if(nome === 'distancia' || nome === 'forca') desenharGerador();
   };
   P.geradorPrevia = function(){
     if(!P.geradorDisponivel() || !ger.form) return;
@@ -2079,18 +2259,21 @@ const PERIOD_CONFIG = {
     const u = typeof admGetAluno === 'function' ? admGetAluno(ger.email) : null;
     if(!u){ avisar('Cliente não encontrado.', 'warn'); return; }
     const pv = ger.previa;
-    if(typeof fqConfirm === 'function' && !await fqConfirm('Trocar a corrida do cliente?',
-      `O plano de corrida de ${u.name || 'o cliente'} passa a ter estas ${pv.totalSemanas} semanas, e ele volta para a semana 1 a partir de ${dataBrAno(pv.inicio)}. Ele só vê a mudança depois que você tocar em "Salvar plano de corrida".`, 'Aplicar', '🤖')) return;
+    const gym = pv.associarForca ? gymDoGerador(pv, u) : null;
+    if(pv.associarForca && !gym){ avisar('A musculação precisa da anamnese do cliente. Desmarque a opção ou peça a anamnese.', 'warn', 7000); return; }
+    if(typeof fqConfirm === 'function' && !await fqConfirm(gym ? 'Trocar a corrida e a musculação do cliente?' : 'Trocar a corrida do cliente?',
+      `O plano de corrida de ${u.name || 'o cliente'} passa a ter estas ${pv.totalSemanas} semanas${gym ? ', a musculação passa a ser a casada com a corrida' : ''}, e ele volta para a semana 1 a partir de ${dataBrAno(pv.inicio)}. Ele só vê a mudança depois que você tocar em "Salvar plano de corrida".`, 'Aplicar', '🤖')) return;
     if(typeof ensureAP === 'function') ensureAP(u);
     u.aiPlan = u.aiPlan || {};
     u.aiPlan.run = runDoGerador(pv);
     u.runWeek = 1; u.runDone = {};
+    if(gym){ u.aiPlan.gym = gym; u.gymWeek = 1; u.gymDone = {}; }
     u.runInicio = new Date(lerData(pv.inicio)).toISOString();
     if(typeof runEdPersistLocal === 'function') runEdPersistLocal(u);
     ger.aberto = false; ger.previa = null;
     desenharGerador();
     if(typeof runEdRecarregar === 'function') runEdRecarregar('Semana 1');
-    avisar(`🤖 ${pv.totalSemanas} semanas aplicadas. Revise e toque em "Salvar plano de corrida" para enviar ao cliente.`, 'ok', 7000);
+    avisar(`🤖 ${pv.totalSemanas} semanas aplicadas${gym ? ', com a musculação' : ''}. Revise e toque em "Salvar plano de corrida" para enviar ao cliente.`, 'ok', 7000);
   };
-  P._gerador = { configDoGerador, errosDoGerador, runDoGerador, proximaSegunda, estado: ger };
+  P._gerador = { configDoGerador, errosDoGerador, runDoGerador, gymDoGerador, proximaSegunda, estado: ger };
 })();
