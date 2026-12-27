@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v352</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v354</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2807,7 +2807,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v352</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v354</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -18655,6 +18655,7 @@ function admStudentCard(u, compact=false, contexto='admin'){
     <div class="st-actions" data-cat-group="treino">
       <button class="st-btn edit" onclick="openEditSt('${escJs(u.email)}')">✏️ Editar</button>
       <button class="st-btn" onclick="admAtalhoProgressao('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">📈 Progredir treino</button>
+      ${progResumoCancelar(u)?`<button class="st-btn" onclick="admCancelarProgressao(null,'card','${escJs(u.email)}')" style="background:rgba(243,156,18,.12);color:#f39c12;border:1px solid rgba(243,156,18,.3)">↩️ Cancelar progressão</button>`:''}
       <button class="st-btn" onclick="admToggleModoLivre('${escJs(u.email)}')" style="background:${u.modoLivre?'rgba(52,152,219,.18)':'rgba(255,255,255,.05)'};color:${u.modoLivre?'#3498db':'var(--t2)'};border:1px solid ${u.modoLivre?'rgba(52,152,219,.4)':'var(--b)'}" title="Com o treino livre, o aluno navega entre qualquer semana sem precisar completar as anteriores">${u.modoLivre?'🔓 Treino livre: ON':'🔒 Treino livre: OFF'}</button>
       <button class="st-btn" onclick="ctAbrir('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📋 Copiar treino</button>
       ${contexto!=='personal'?`<button class="st-btn" onclick="openEditRun('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">🏃 Editar corrida</button>
@@ -19237,6 +19238,7 @@ function renderEGW(w,u){
     </select>
   </div>`;
   h+=`<button class="btn-addex" onclick="admAplicarProgressaoSemanas('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir estes exercícios pras próximas semanas</button>`;
+  h+=progBotaoCancelar('gym', "admCancelarProgressao('gym','egw')", u);
   h+=`<button class="btn-savewk" onclick="saveEGW('${escJs(w)}')">💾 Salvar semana</button>`;
   document.getElementById('egw-content').innerHTML=h;
   // (re)liga o arrastar-pra-reordenar em cada dia — cada um tem seu próprio
@@ -19852,7 +19854,7 @@ function renderERW(w,u){
     <div class="exer-g"><div><div class="ml2">Dia</div><input class="mi" data-si="${si}" data-field="day" value="${escHtml(s.day)}"/></div><div><div class="ml2">Tipo</div><input class="mi" data-si="${si}" data-field="type" value="${escHtml(s.type)}"/></div><div><div class="ml2">Distância</div><input class="mi" data-si="${si}" data-field="dist" value="${escHtml(s.dist)}"/></div></div>
     <div class="exer-g"><div><div class="ml2">Pace</div><input class="mi" data-si="${si}" data-field="pace" value="${escHtml(s.pace||'')}"/></div><div><div class="ml2">Duração</div><input class="mi" data-si="${si}" data-field="dur" value="${escHtml(s.dur||'')}"/></div><div><div class="ml2">Dica</div><input class="mi" data-si="${si}" data-field="tip" value="${escHtml(s.tip||'')}"/></div></div></div>`;
   });
-  h+=`<button class="btn-addex" onclick="addSRun('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button><button class="btn-addex" onclick="admAplicarProgressaoCorrida('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button><button class="btn-savewk" onclick="saveERW('${escJs(w)}')" style="margin-top:8px">💾 Salvar corrida</button>`;
+  h+=`<button class="btn-addex" onclick="addSRun('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button><button class="btn-addex" onclick="admAplicarProgressaoCorrida('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button>${progBotaoCancelar('run', "admCancelarProgressao('run','erw')", u)}<button class="btn-savewk" onclick="saveERW('${escJs(w)}')" style="margin-top:8px">💾 Salvar corrida</button>`;
   document.getElementById('erw-content').innerHTML=h;
 }
 function saveEGW(w){const users=DB.get('fq_users')||{};const u=admGetAluno(editEmail);if(!u)return;users[editEmail]=u;ensureAP(u);const ef=document.getElementById('ef');if(ef)u.aiPlan.gym[w].fase=ef.value;document.querySelectorAll('#egw-content .mi[data-field],#egw-content select[data-field]').forEach(inp=>{const day=inp.dataset.day;const idx=parseInt(inp.dataset.idx);const field=inp.dataset.field;if(day&&!isNaN(idx)&&field&&u.aiPlan.gym[w].days[day]?.[idx]!==undefined)u.aiPlan.gym[w].days[day][idx][field]=['sets','rest'].includes(field)?parseInt(inp.value)||1:inp.value;});u.trainApproved=true;DB.set('fq_users',users);syncAlunoAdmin(u).catch(()=>{});fqToast(t('msg.c72391b3b3'),'ok');}
@@ -19923,6 +19925,148 @@ function progredirExercicio(base, offset){
   return {...base, sets, reps, rest};
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// ══ CANCELAR PROGRESSÃO (desfazer o "📈 Progredir") ══
+// Antes de aplicar a progressão, o painel guarda uma cópia das semanas que
+// vão ser substituídas em u.aiPlan.desfazerProgressao (vai junto no ai_plan,
+// então funciona em qualquer aparelho). "↩️ Cancelar progressão" devolve
+// essas semanas ao que eram antes. Semanas em que o aluno já marcou alguma
+// série/sessão ficam como estão, pra não bagunçar o que ele já fez (as
+// marcações são guardadas pela posição do exercício). Guarda até 3
+// progressões de musculação e 3 de corrida: cada clique desfaz a mais recente.
+// Progressões aplicadas antes deste botão existir não têm cópia — o botão
+// explica isso e não mexe em nada.
+// ══════════════════════════════════════════════════════════════════════
+const PROG_DESFAZER_MAX = 3;
+function progNumSemana(w){ return parseInt(String(w).replace(/\D/g,''))||0; }
+function progPlano(u, tipo){ return tipo==='run' ? u?.aiPlan?.run : u?.aiPlan?.gym; }
+function progSalvarCopia(u, tipo, base, semanas){
+  if(!u?.aiPlan) return null;
+  const P = progPlano(u, tipo) || {};
+  const copia = { base, em:new Date().toISOString(), semanas:{} };
+  semanas.forEach(w=>{ copia.semanas[w] = P[w] ? JSON.parse(JSON.stringify(P[w])) : null; });
+  const D = u.aiPlan.desfazerProgressao = (u.aiPlan.desfazerProgressao && typeof u.aiPlan.desfazerProgressao==='object') ? u.aiPlan.desfazerProgressao : {};
+  const lista = Array.isArray(D[tipo]) ? D[tipo] : [];
+  lista.push(copia);
+  D[tipo] = lista.slice(-PROG_DESFAZER_MAX);
+  return copia;
+}
+function progUltimaCopia(u, tipo){
+  const lista = u?.aiPlan?.desfazerProgressao?.[tipo];
+  return Array.isArray(lista) && lista.length ? lista[lista.length-1] : null;
+}
+// Semana em que o aluno já marcou alguma coisa (série, dia ou sessão).
+function progSemanaIniciada(u, tipo, w){
+  const marcas = tipo==='run' ? (u.runDone||{}) : (u.gymDone||{});
+  const prefixo = tipo==='run' ? `run_${w}_` : `${w}_`;
+  return Object.keys(marcas).some(k=>marcas[k] && k.startsWith(prefixo));
+}
+// Semanas com a marca "(progressão de Semana X)" mas sem cópia guardada:
+// progressão aplicada antes do botão de cancelar existir.
+function progSemanasLegadas(u, tipo){
+  const P = progPlano(u, tipo) || {};
+  return Object.keys(P).filter(w=>{
+    const txt = tipo==='run' ? P[w]?.meta : P[w]?.fase;
+    return /\(progressão de /.test(String(txt||''));
+  }).sort((a,b)=>progNumSemana(a)-progNumSemana(b));
+}
+// Qual progressão o botão do cartão do aluno desfaz: a mais recente entre
+// musculação e corrida. Sem cópia, mas com semanas marcadas, é "legada".
+function progResumoCancelar(u){
+  const g = progUltimaCopia(u,'gym'), r = progUltimaCopia(u,'run');
+  if(g || r){
+    const tipo = (!r || (g && String(g.em) >= String(r.em))) ? 'gym' : 'run';
+    return { tipo, copia: tipo==='gym'?g:r };
+  }
+  if(progSemanasLegadas(u,'gym').length) return { tipo:'gym', legada:true };
+  if(progSemanasLegadas(u,'run').length) return { tipo:'run', legada:true };
+  return null;
+}
+// Lógica pura: devolve as semanas guardadas e tira a cópia da pilha.
+function progDesfazer(u, tipo){
+  const copia = progUltimaCopia(u, tipo);
+  if(!copia) return null;
+  const P = progPlano(u, tipo);
+  const restauradas = [], mantidas = [];
+  Object.keys(copia.semanas).sort((a,b)=>progNumSemana(a)-progNumSemana(b)).forEach(w=>{
+    if(P && P[w] && progSemanaIniciada(u, tipo, w)){ mantidas.push(w); return; }
+    const antes = copia.semanas[w];
+    if(!P) return;
+    if(antes) P[w] = JSON.parse(JSON.stringify(antes));
+    else delete P[w];
+    restauradas.push(w);
+  });
+  u.aiPlan.desfazerProgressao[tipo].pop();
+  return { base:copia.base, restauradas, mantidas };
+}
+function progBotaoCancelar(tipo, onclick, u){
+  const tem = !!progUltimaCopia(u, tipo) || progSemanasLegadas(u, tipo).length>0;
+  if(!tem) return '';
+  return `<button class="btn-addex" onclick="${onclick}" style="border-color:rgba(243,156,18,.4);color:#f39c12;margin-top:8px">↩️ Cancelar progressão</button>`;
+}
+// Tela: confirma, desfaz, salva e manda pro aluno.
+// origem: 'egw' (editor de musculação), 'erw' e 'runed' (editores de corrida)
+// ou 'card' (botão no cartão do aluno, ao lado de "📈 Progredir treino").
+async function admCancelarProgressao(tipo, origem, email){
+  const alvoEmail = email || (origem==='runed' ? runEdEmail : editEmail);
+  const u = admGetAluno(alvoEmail);
+  if(!u){ fqToast('Aluno não encontrado.','warn'); return; }
+  if(origem==='card'){
+    const r = progResumoCancelar(u);
+    if(!r){ fqToast('Esse aluno não tem progressão aplicada pra cancelar.','info'); return; }
+    tipo = r.tipo;
+  }
+  const nomeTipo = tipo==='run' ? 'corrida' : 'musculação';
+  const copia = progUltimaCopia(u, tipo);
+  if(!copia){
+    const legadas = progSemanasLegadas(u, tipo);
+    await fqDialog({
+      title:'Essa progressão não tem como ser desfeita',
+      msg: legadas.length
+        ? `A progressão de ${nomeTipo} em ${legadas.join(', ')} foi aplicada antes do botão de cancelar existir, então o app não guardou como essas semanas eram antes. Dá pra ajustar essas semanas na mão pelo ✏️ Editar. As próximas progressões que você aplicar já vão poder ser canceladas.`
+        : `Não há progressão de ${nomeTipo} guardada pra cancelar nesse aluno.`,
+      okText:'Entendi', icon:'ℹ️'
+    });
+    return;
+  }
+  const semanas = Object.keys(copia.semanas).sort((a,b)=>progNumSemana(a)-progNumSemana(b));
+  const iniciadas = semanas.filter(w=>progPlano(u,tipo)?.[w] && progSemanaIniciada(u,tipo,w));
+  const voltam = semanas.filter(w=>!iniciadas.includes(w));
+  const quando = (()=>{ try{ return new Date(copia.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } })();
+  let msg = `Isso desfaz a progressão de ${nomeTipo} feita a partir da ${copia.base}${quando?' em '+quando:''}. `;
+  msg += voltam.length
+    ? `${voltam.join(', ')} ${voltam.length>1?'voltam':'volta'} a ser como ${voltam.length>1?'eram':'era'} antes, e o aluno recebe na hora. Mudanças que você fez nessas semanas depois da progressão também se perdem.`
+    : 'Nenhuma semana vai mudar.';
+  if(iniciadas.length) msg += `\n\n${iniciadas.join(', ')} ${iniciadas.length>1?'ficam':'fica'} como ${iniciadas.length>1?'estão':'está'}, porque o aluno já marcou treino ${iniciadas.length>1?'nelas':'nela'}.`;
+  msg += `\n\nA ${copia.base} e o histórico do aluno não mudam.`;
+  const ok = await fqDialog({ title:'Cancelar a progressão?', msg, okText:'Cancelar progressão', cancelText:'Voltar', icon:'↩️' });
+  if(!ok) return;
+
+  const r = progDesfazer(u, tipo);
+  if(!r) return;
+  const users = DB.get('fq_users')||{};
+  users[alvoEmail] = u;
+  DB.set('fq_users', users);
+  if(origem==='egw' && typeof renderEGW==='function'){
+    const tabs=document.getElementById('egw-tabs');
+    if(tabs) tabs.innerHTML=Object.keys(u.aiPlan.gym).map(w=>`<div class="wsb ${w===editGW?'active':''}" onclick="selEGW('${escJs(w)}',this)">${escHtml(w)}</div>`).join('');
+    renderEGW(editGW in u.aiPlan.gym ? editGW : r.base, u);
+  } else if(origem==='erw' && typeof renderERW==='function'){
+    const tabs=document.getElementById('erw-tabs');
+    if(tabs) tabs.innerHTML=Object.keys(u.aiPlan.run).map(w=>`<div class="wsb ${w===editRW?'active':''}" onclick="selERW('${escJs(w)}',this)">${escHtml(w)}</div>`).join('');
+    renderERW(editRW in u.aiPlan.run ? editRW : r.base, u);
+  } else if(origem==='runed' && typeof renderRunEdW==='function'){
+    runEdRenderTabs(u);
+    renderRunEdW(runEdW in u.aiPlan.run ? runEdW : r.base);
+  } else if(origem==='card' && typeof admAtualizarDetalheAberto==='function'){
+    admAtualizarDetalheAberto();
+  }
+  await syncAlunoAdmin(u).catch(()=>{ fqToast('⚠️ Salvo no celular, mas não sincronizou. Confira a internet e tente de novo.','warn',6000); });
+  fqToast(r.restauradas.length
+    ? `↩️ Progressão de ${nomeTipo} cancelada: ${r.restauradas.join(', ')} ${r.restauradas.length>1?'voltaram':'voltou'} ao que ${r.restauradas.length>1?'eram':'era'}.`
+    : `↩️ Nada mudou: o aluno já tinha treinado em todas as semanas dessa progressão.`,'ok',5500);
+}
+
 function admDefinirManterVolumeDesde(semana){
   const u = admGetAluno(editEmail); if(!u) return;
   u.manterVolumeDesde = semana || null;
@@ -19971,11 +20115,12 @@ async function admAplicarProgressaoSemanas(w){
   const ok = await fqConfirm(
     `Progredir pra ${proximasSemanas.length} semana(s)?`,
     semanasTravadas.length
-      ? `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente até ${u.manterVolumeDesde} — a partir dali (${semanasTravadas.join(', ')}), o volume fica 🔒 CONSTANTE (como configurado pra esse aluno). A carga (peso) não muda sozinha. Não dá pra desfazer.`
-      : `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente (com deload a cada 4ª semana). A carga (peso) não muda sozinha. Não dá pra desfazer.`,
+      ? `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente até ${u.manterVolumeDesde} — a partir dali (${semanasTravadas.join(', ')}), o volume fica 🔒 CONSTANTE (como configurado pra esse aluno). A carga (peso) não muda sozinha. Se precisar, dá pra desfazer com ↩️ Cancelar progressão.`
+      : `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente (com deload a cada 4ª semana). A carga (peso) não muda sozinha. Se precisar, dá pra desfazer com ↩️ Cancelar progressão.`,
     'Aplicar progressão', '📈'
   );
   if(!ok) return;
+  progSalvarCopia(u, 'gym', w, proximasSemanas); // pra poder cancelar depois
 
   const users = DB.get('fq_users')||{};
   users[editEmail] = u;
@@ -20109,10 +20254,11 @@ async function admAplicarProgressaoCorrida(w){
 
   const ok = await fqConfirm(
     `Progredir corrida pra ${proximasSemanas.length} semana(s)?`,
-    `Isso vai SUBSTITUIR as sessões de ${proximasSemanas.join(', ')} pelas mesmas sessões de ${w}, com distância aumentando bem devagar (só quando o campo for um número limpo tipo "5 km") e recuperação a cada 4ª semana. Pace nunca muda sozinho. Não dá pra desfazer.`,
+    `Isso vai SUBSTITUIR as sessões de ${proximasSemanas.join(', ')} pelas mesmas sessões de ${w}, com distância aumentando bem devagar (só quando o campo for um número limpo tipo "5 km") e recuperação a cada 4ª semana. Pace nunca muda sozinho. Se precisar, dá pra desfazer com ↩️ Cancelar progressão.`,
     'Aplicar progressão', '📈'
   );
   if(!ok) return;
+  progSalvarCopia(u, 'run', w, proximasSemanas); // pra poder cancelar depois
 
   const users = DB.get('fq_users')||{};
   users[editEmail] = u;
@@ -20313,6 +20459,7 @@ function renderRunEdW(w){
 
   h+=`<button class="btn-addex" onclick="runEdAddSes('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button>
     <button class="btn-addex" onclick="runEdAplicarProgressao('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button>
+    ${progBotaoCancelar('run', "admCancelarProgressao('run','runed')", u)}
     <button class="btn-savewk" onclick="salvarRunEd('${escJs(w)}')" style="margin-top:8px">💾 Salvar plano de corrida</button>
     <button onclick="runEdRemSemana('${escJs(w)}')" style="width:100%;margin-top:8px;background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:8px;padding:10px;font-size:11px;font-weight:700;cursor:pointer">🗑️ Excluir ${escHtml(w)}</button>`;
 
@@ -20401,7 +20548,7 @@ async function runEdAplicarProgressao(w){
   if(tiposQuePerderia.size){
     mensagem += `\n\n⚠️ Essas semanas JÁ TÊM treinos diferentes (${[...tiposQuePerderia].join(', ')}) — provavelmente gerados pela anamnese, com periodização própria (variedade real, não repetição). Progredir agora vai trocar isso por cópias da ${w} crescendo aos poucos. Só continue se for mesmo o que você quer — por exemplo, se editou a ${w} na mão e quer propagar essa mudança específica pra frente.`;
   }
-  mensagem += '\n\nNão dá pra desfazer.';
+  mensagem += '\n\nSe precisar, dá pra desfazer com ↩️ Cancelar progressão.';
 
   const ok = await fqConfirm(
     `Progredir corrida pra ${proximasSemanas.length} semana(s)?`,
@@ -20409,6 +20556,7 @@ async function runEdAplicarProgressao(w){
     'Aplicar progressão', tiposQuePerderia.size ? '⚠️' : '📈'
   );
   if(!ok) return;
+  progSalvarCopia(u, 'run', w, proximasSemanas); // pra poder cancelar depois
 
   proximasSemanas.forEach(wAlvo=>{
     const numeroAlvo = parseInt(String(wAlvo).replace(/\D/g,''))||0;
