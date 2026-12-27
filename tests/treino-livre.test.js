@@ -143,12 +143,26 @@ async function teste(nome, fn) {
 
   await teste('Salvar pelo celular do aluno não desliga o treino livre que o painel ligou', async () => {
     const gravacoes = [];
-    fq.setSb({ from: () => ({ upsert: async linha => { gravacoes.push(linha); return { error: null }; } }) });
+    // Banco com o treino livre ligado pelo painel; o celular ainda acha que está desligado
+    let noBanco = null;
+    const semLinha = { data: null, error: { code: 'PGRST116', message: 'nenhuma linha' } };
+    fq.setSb({ from: () => ({
+      select: () => ({ eq: () => ({ single: async () => (noBanco ? { data: { ...noBanco }, error: null } : semLinha) }) }),
+      upsert: async linha => { gravacoes.push(linha); noBanco = { ...linha, modo_livre: true }; return { error: null }; },
+      update: linha => ({ eq: async () => { gravacoes.push(linha); Object.assign(noBanco, linha); return { error: null }; } }),
+    }) });
     const u = aluno({ modoLivre: false }); // cópia velha no celular
-    await syncReal(u);
+    await syncReal(u); // conta nova: grava a ficha inteira
     assert.strictEqual(gravacoes.length, 1);
     assert.ok(!('modo_livre' in gravacoes[0]), 'o aluno não deveria enviar modo_livre');
     assert.ok('gym_done' in gravacoes[0], 'o resto continua indo');
+    u.gymDone = { ...(u.gymDone || {}), 'Semana 1_Treino A': true };
+    await syncReal(u); // depois: só o que mudou, e nunca o treino livre
+    assert.strictEqual(gravacoes.length, 2);
+    assert.ok(!('modo_livre' in gravacoes[1]), 'o aluno não deveria enviar modo_livre');
+    assert.ok('gym_done' in gravacoes[1], 'a série marcada vai');
+    assert.strictEqual(noBanco.modo_livre, true, 'o treino livre continua ligado no servidor');
+    assert.strictEqual(u.modoLivre, true, 'o celular passa a saber que o treino livre está ligado');
     fq.setSb(null);
   });
 
