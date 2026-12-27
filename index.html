@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v352</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v353</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2807,7 +2807,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v352</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v353</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -4133,6 +4133,7 @@ async function fqAtualizarAcesso(){
   const users=DB.get('fq_users')||{};
   users[u.email]={...users[u.email],...fresh};
   DB.set('fq_users',users);
+  fqRegistrarBaseAluno(fresh);
   if(temAcesso(users[u.email])){
     fqToast('✅ Acesso atualizado!','ok');
     loadApp(u.email); show('sc-app');
@@ -7186,29 +7187,169 @@ async function fqGravarAluno(modo,u,linhaPronta){
   }
   return res;
 }
-async function syncU(u){
+// ══ SINCRONIZAÇÃO DO ALUNO SEM DESFAZER O QUE O PAINEL SALVOU ══
+// Antes, syncU() mandava a ficha INTEIRA do celular a cada série marcada.
+// Se o personal salvou um plano pelo painel enquanto o app do aluno estava
+// aberto (ou em segundo plano, o que num PWA pode durar dias), a cópia velha
+// do celular voltava por cima e o plano novo sumia sem ninguém ver.
+// Agora o aparelho guarda uma "foto" (só um resumo de cada coluna) da última
+// versão que viu do servidor. Antes de gravar, ele relê a linha e decide
+// coluna por coluna:
+//  - mudou só no celular  -> envia
+//  - mudou só no servidor -> adota a do servidor (o painel mudou)
+//  - mudou nos dois       -> plano e liberação ficam com o servidor (painel);
+//                            o resto fica com o celular, como antes
+//  - igual                -> não envia
+// Se a linha ainda não existe (conta nova), grava a ficha inteira, como antes.
+// As gravações entram numa fila, uma de cada vez.
+const FQ_COLUNAS_DO_PAINEL=new Set(['ai_plan','run_inicio','run_week','run_done','gym_week','gym_done','treino_liberado','modo_livre','run_ajuste_lesao','pacote_config','estrategia_consultoria','consultoria_musc_entregues','personal_status']);
+const FQ_COLUNAS_FORA_DA_MESCLA=new Set(['id','ultimo_acesso','updated_at']);
+// Coluna do banco -> campo(s) do aluno no app (o resto é snake_case -> camelCase)
+const FQ_CAMPOS_ESPECIAIS={nome:['name'],treino_liberado:['trainApproved'],evals:['avaliacoes'],anamnese_geral:['anamneseGeral','anamneseDone'],anamnese_musculacao:['anamneseMusculacao','anamneseMuscDone'],anamnese_corrida:['anamneseCorrida','anamneseCorridaDone'],personal_status:['personalStatus','isPersonal']};
+function fqCamposDaColuna(col){
+  return FQ_CAMPOS_ESPECIAIS[col]||[col.replace(/_([a-z])/g,(m,c)=>c.toUpperCase())];
+}
+// JSON com as chaves em ordem: o banco (jsonb) devolve os objetos com outra
+// ordem de chaves, e isso não pode contar como mudança.
+function fqJSONEstavel(v){
+  if(v===undefined) return 'undefined';
+  return JSON.stringify(v,(k,x)=>(x&&typeof x==='object'&&!Array.isArray(x))
+    ? Object.keys(x).sort().reduce((o,c)=>{o[c]=x[c];return o;},{})
+    : x);
+}
+function fqResumo(v){
+  const str=fqJSONEstavel(v);
+  let h1=0xdeadbeef,h2=0x41c6ce57;
+  for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)+'.'+str.length.toString(36);
+}
+function fqResumoDaLinha(row){
+  const r={};
+  Object.keys(row).forEach(k=>{ if(!FQ_COLUNAS_FORA_DA_MESCLA.has(k)) r[k]=fqResumo(row[k]); });
+  return r;
+}
+function fqBaseSync(id){ const b=DB.get('fq_sync_base')||{}; return b[id]||null; }
+function fqGuardarBaseSync(id,resumos){
+  const b=DB.get('fq_sync_base')||{};
+  b[id]=resumos;
+  try{ DB.set('fq_sync_base',b); }catch(e){ console.warn('sync: não deu para guardar a base',e?.message||e); }
+}
+// Chamado quando o app acabou de trazer a ficha do servidor (abertura, login)
+function fqRegistrarBaseAluno(u){
+  if(u&&u.id) fqGuardarBaseSync(u.id,fqResumoDaLinha(userToRow(u)));
+}
+// Decide, coluna por coluna, o que enviar e o que adotar do servidor.
+// local e servidor são linhas no formato de userToRow; base são os resumos.
+// naoEnviar: colunas que o celular nunca manda (só recebe do servidor).
+function fqMesclarLinhas(local,servidor,base,naoEnviar){
+  const envio={}, adotar=[];
+  const chaves=new Set([...Object.keys(local),...Object.keys(servidor)]);
+  chaves.forEach(k=>{
+    if(FQ_COLUNAS_FORA_DA_MESCLA.has(k)) return;
+    const hL=fqResumo(local[k]), hS=fqResumo(servidor[k]);
+    if(hL===hS) return;
+    if(!(k in local) || (naoEnviar&&naoEnviar.has(k))){ adotar.push(k); return; } // o celular não manda esta coluna
+    if(!base || !(k in base)){
+      // Sem foto do servidor: o plano fica com o servidor; o resto vai do celular, como antes
+      if(FQ_COLUNAS_DO_PAINEL.has(k)) adotar.push(k); else envio[k]=local[k];
+      return;
+    }
+    const mudouAqui=hL!==base[k], mudouLa=hS!==base[k];
+    if(mudouAqui&&!mudouLa) envio[k]=local[k];
+    else if(!mudouAqui&&mudouLa) adotar.push(k);
+    else if(FQ_COLUNAS_DO_PAINEL.has(k)) adotar.push(k);
+    else envio[k]=local[k];
+  });
+  return {envio,adotar};
+}
+function fqAdotarDoServidor(u,servidorU,colunas){
+  const aplicar=alvo=>colunas.forEach(c=>fqCamposDaColuna(c).forEach(f=>{ alvo[f]=servidorU[f]; }));
+  aplicar(u);
+  // A cópia guardada no aparelho também (pode ser outro objeto que o recebido)
+  const users=DB.get('fq_users')||{};
+  if(users[u.email]){ aplicar(users[u.email]); DB.set('fq_users',users); }
+}
+let _fqFilaSync=Promise.resolve();
+function syncU(u){
+  const p=_fqFilaSync.then(()=>fqSyncExecutar(u));
+  _fqFilaSync=p.catch(()=>{});
+  return p;
+}
+async function fqSyncExecutar(u){
   if(!sb||!u){console.warn('sync: sem sb ou sem usuário');return;}
   if(!u.id){console.warn('sync: usuário sem id, não sincroniza');return;}
   try{
     // Treino livre (modo_livre) é decidido só pelo painel (admToggleModoLivre
-    // grava direto no banco). A cópia do aluno no celular pode estar velha:
-    // se o app estava aberto quando o admin ligou, ela ainda diz "desligado".
-    // Mandar esse valor velho junto com cada série marcada desligava o treino
-    // livre de novo no servidor, sem ninguém ver. Por isso o aluno não envia
-    // esse campo; numa conta nova o banco usa o padrão (desligado).
-    const linha=userToRow(u); delete linha.modo_livre;
-    const{error}=await fqGravarAluno('upsert',u,linha);
-    if(error){
-      console.error('sync falhou:',error.message,error);
-      // Não deixa o erro passar em silêncio — se a anamnese/plano não salvou no
-      // servidor, o aluno some com tudo assim que limpar o cache ou trocar de
-      // aparelho. Melhor avisar na hora do que descobrir dias depois.
-      fqToast('⚠️ Não foi possível salvar no servidor: '+error.message,'warn',6000);
+    // grava direto no banco): o aluno nunca envia esse campo.
+    const linha=userToRow(u);
+    const naoEnviar=new Set(['modo_livre']);
+    const linhaNova={...linha}; delete linhaNova.modo_livre;
+    const{data:atual,error:erroLeitura}=await sb.from('alunos').select('*').eq('id',u.id).single();
+    if(erroLeitura && erroLeitura.code!=='PGRST116'){
+      // Sem ler o servidor não dá para saber se o painel mudou algo: não grava
+      // por cima. O que está no celular vai na próxima sincronização.
+      console.error('sync falhou (leitura):',erroLeitura.message,erroLeitura);
+      fqToast('⚠️ Não foi possível salvar no servidor: '+erroLeitura.message,'warn',6000);
+      return;
     }
+    if(!atual){
+      // Conta nova: a linha ainda não existe, grava a ficha inteira
+      const{error}=await fqGravarAluno('upsert',u,linhaNova);
+      if(error){
+        console.error('sync falhou:',error.message,error);
+        fqToast('⚠️ Não foi possível salvar no servidor: '+error.message,'warn',6000);
+        return;
+      }
+      fqGuardarBaseSync(u.id,fqResumoDaLinha(linhaNova));
+      return;
+    }
+    const servidorU=rowToUser(atual);
+    const servidor=userToRow(servidorU);
+    const{envio,adotar}=fqMesclarLinhas(linha,servidor,fqBaseSync(u.id),naoEnviar);
+    if(adotar.length) fqAdotarDoServidor(u,servidorU,adotar);
+    const novaBase=fqResumoDaLinha(servidor);
+    if(Object.keys(envio).length){
+      envio.ultimo_acesso=linha.ultimo_acesso; envio.updated_at=linha.updated_at;
+      const{error}=await fqGravarAluno('update',u,envio);
+      if(error){
+        console.error('sync falhou:',error.message,error);
+        // Não deixa o erro passar em silêncio — se a anamnese/plano não salvou no
+        // servidor, o aluno some com tudo assim que limpar o cache ou trocar de
+        // aparelho. Melhor avisar na hora do que descobrir dias depois.
+        fqToast('⚠️ Não foi possível salvar no servidor: '+error.message,'warn',6000);
+        // A base passa a ser o que o servidor tem: o que mudou no celular
+        // continua diferente dela e vai na próxima vez.
+        fqGuardarBaseSync(u.id,novaBase);
+      }else{
+        Object.assign(novaBase,fqResumoDaLinha(envio));
+        fqGuardarBaseSync(u.id,novaBase);
+      }
+    }else{
+      fqGuardarBaseSync(u.id,novaBase);
+    }
+    if(adotar.some(c=>FQ_COLUNAS_DO_PAINEL.has(c))) fqAvisarPlanoAtualizado(u);
   }catch(e){
     console.error('sync falhou (exceção):',e.message,e);
     fqToast('⚠️ Não foi possível salvar no servidor: '+e.message,'warn',6000);
   }
+}
+function fqAvisarPlanoAtualizado(u){
+  fqToast('📋 Seu treino foi atualizado pelo seu personal.','info',6000);
+  try{
+    if(typeof loadApp==='function' && typeof document!=='undefined' && document.getElementById('sc-app')?.classList?.contains('active')===true) loadApp(u.email);
+  }catch(e){ console.warn('sync: não deu para redesenhar o app',e?.message||e); }
+}
+// Ao voltar para o app (PWA que ficou em segundo plano), confere se o painel
+// mudou o plano, no máximo uma vez por minuto. Sem mudança no celular, só lê.
+let _fqUltimaConferencia=0;
+function fqConferirServidor(){
+  const u=getU();
+  if(!u||!u.id||!sb) return Promise.resolve();
+  if(Date.now()-_fqUltimaConferencia<60000) return Promise.resolve();
+  _fqUltimaConferencia=Date.now();
+  return syncU(u);
 }
 // ── Versão pro ADMIN salvar o plano de OUTRO aluno ──
 // syncU() faz upsert (insere-ou-atualiza), e o Supabase avalia upsert contra
@@ -7312,6 +7453,7 @@ async function entrarComPerfil(u){
   if(u.email===ADMIN_EMAIL)u.isAdmin=true; // admin SEMPRE reconhecido pelo e-mail
   const users=DB.get('fq_users')||{};
   users[u.email]=u;DB.set('fq_users',users);DB.set('fq_cur',u.email);
+  fqRegistrarBaseAluno(u); // a ficha acabou de vir do servidor
   if(u.isAdmin){await loadAdmin();show('sc-adm');return;}
   // Solicitação de personal trainer: nunca cai na tela de trial/paywall nem
   // vira aluno comum — fica "em espera" até você decidir, ou vai direto pro
@@ -10178,7 +10320,7 @@ Sessões de corrida: incluir campo "estrutura" com divisão do treino (aquecimen
 async function checkPay(){
   const u=getU();if(!u)return;
   const fresh=await loadUDB(u.id);const users=DB.get('fq_users')||{};
-  if(fresh&&fresh.trainApproved){users[u.email]={...users[u.email],...fresh};DB.set('fq_users',users);loadApp(u.email);show('sc-app');}
+  if(fresh&&fresh.trainApproved){users[u.email]={...users[u.email],...fresh};DB.set('fq_users',users);fqRegistrarBaseAluno(fresh);loadApp(u.email);show('sc-app');}
   else{fqToast(t('msg.b940ef6da4'),'warn');}
 }
 
@@ -12591,7 +12733,11 @@ function loadApp(email){
     };
     setInterval(_checarSeNaoExpirado, 60000);
     document.addEventListener('visibilitychange', ()=>{
-      if(document.visibilityState==='visible') _checarSeNaoExpirado();
+      if(document.visibilityState==='visible'){
+        _checarSeNaoExpirado();
+        // Traz o plano que o personal salvou enquanto o app estava parado
+        if(document.getElementById('sc-app')?.classList.contains('active')) fqConferirServidor().catch(()=>{});
+      }
     });
   }
   // BUGFIX: numa abertura "fria" do app (ícone na tela, não retomando de
@@ -23590,6 +23736,9 @@ function dismissBanner(){
           }
           users[fresh.email]=merged;
           DB.set('fq_users',users);DB.set('fq_cur',fresh.email);
+          // A foto do servidor é a ficha que veio agora (não a mesclada): o que
+          // só existe no celular continua diferente dela e é enviado depois.
+          fqRegistrarBaseAluno(fresh);
           if(merged.isAdmin){await loadAdmin();show('sc-adm');return;}
           if(!merged.anamneseDone){initAnam('geral');show('sc-anam-geral');return;}
           // NÃO gera plano automaticamente: na arquitetura atual o aluno escolhe
