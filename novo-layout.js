@@ -26,6 +26,7 @@
 
   // Ícones do protótipo (mesmos traços do app novo, mobile/src/components/Icon.tsx).
   const ICONES = {
+    link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
     home: '<path d="M4 11l8-7 8 7v9H4z"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM12 13v4M8 20h8"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
@@ -141,12 +142,35 @@
 
   // Índice do exercício atual: o primeiro com série pendente.
   function indiceAtual(u, dd){
-    return dd.exs.findIndex((ed, ei) => {
+    const i = dd.exs.findIndex((ed, ei) => {
       if(dd.existe && !dd.existe[ei]) return false;
       for(let si = 0; si < (Number(ed.sets) || 1); si++){ if(!serieFeita(u, dd.w, dd.d, ei, si)) return true; }
       return false;
     });
+    return i >= 0 ? vezNoCombo(u, dd, i) : i;
   }
+  // Bi-set/tri-set: o aluno alterna os exercícios do grupo, série a série
+  // (A1, B1, descanso, A2, B2...). A vez é de quem fez menos séries; no
+  // empate, do primeiro do grupo.
+  function gruposDoDia(dd){ return (typeof fqGruposCombo === 'function') ? fqGruposCombo(dd.exs, dd.existe) : dd.exs.map(() => null); }
+  function feitasEx(u, dd, ei){
+    let n = 0; const t = Number(dd.exs[ei].sets) || 1;
+    for(let si = 0; si < t; si++){ if(serieFeita(u, dd.w, dd.d, ei, si)) n++; }
+    return n;
+  }
+  function vezNoCombo(u, dd, ei){
+    const g = gruposDoDia(dd)[ei];
+    if(!g) return ei;
+    let melhor = -1, menos = Infinity;
+    g.membros.forEach(ix => {
+      const t = Number(dd.exs[ix].sets) || 1, f = feitasEx(u, dd, ix);
+      if(f < t && f < menos){ menos = f; melhor = ix; }
+    });
+    return melhor >= 0 ? melhor : ei;
+  }
+  NL._gruposDoDia = gruposDoDia;
+  NL._vezNoCombo = vezNoCombo;
+  NL._feitasEx = feitasEx;
 
   // Treino em andamento guardado no aparelho (só a hora de início; as séries já
   // ficam salvas no aluno e no servidor a cada marcação). Assim o cronômetro e o
@@ -420,6 +444,7 @@
   'use strict';
   const NL = window.NL;
   const esc = NL._esc, icone = NL._icone, anel = NL._anel, plural = NL._plural;
+  const gruposDoDia = dd => NL._gruposDoDia(dd);
   const jsStr = s => (typeof escJs === 'function') ? escJs(String(s)) : String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   NL._jsStr = jsStr;
 
@@ -461,11 +486,37 @@
   }
   NL._metaExercicio = metaExercicio;
 
-  function linhaExercicio(u, dd, ed, ei){
+  // Exercícios combinados ficam juntos num bloco com o contorno azul do painel.
+  // itemFn(ed, ei, g) desenha cada exercício; g é o grupo (ou null).
+  function nomeCombo(tam){ return (typeof fqNomeCombo === 'function') ? fqNomeCombo(tam) : 'Bi-set'; }
+  function listaComCombos(dd, itemFn){
+    const grupos = gruposDoDia(dd);
+    let h = '';
+    dd.exs.forEach((ed, ei) => {
+      if(!dd.existe[ei]) return;
+      const g = grupos[ei];
+      if(g && g.pos === 0){
+        const titulo = `${nomeCombo(g.tam)} · ${g.tam === 2 ? 'faça os dois em sequência' : `faça os ${g.tam} em sequência`}, sem descanso entre eles`;
+        h += `<div class="nl-combo-bloco" role="group" aria-label="${esc(titulo)}">
+          <div class="nl-combo-cabeca">${icone('link', 15, '#5DADE2', 2.2)}<span><strong>${esc(nomeCombo(g.tam))}</strong> · sem descanso entre ${g.tam === 2 ? 'os dois' : 'eles'}. Descanse ao fim da rodada.</span></div>`;
+      }
+      h += itemFn(ed, ei, g);
+      if(g && g.pos === g.tam - 1) h += '</div>';
+    });
+    return h;
+  }
+  NL._listaComCombos = listaComCombos;
+  function letraCombo(g){
+    return g ? `<span class="nl-combo-letra" aria-label="${esc(`${nomeCombo(g.tam)}, exercício ${g.pos + 1} de ${g.tam}`)}">${g.pos + 1}/${g.tam}</span>` : '';
+  }
+  NL._letraCombo = letraCombo;
+  NL._nomeCombo = nomeCombo;
+
+  function linhaExercicio(u, dd, ed, ei, g){
     const ex = NL._exPorId(ed.id, u);
     const nome = ex ? NL._nomeEx(u, ex) : ed.id;
     const meta = metaExercicio(u, dd.w, dd.d, ed);
-    const biset = ed.comboId ? '<span class="nl-etiqueta">Bi-set</span>' : '';
+    const biset = letraCombo(g);
     const turbo = ed.tecnica ? '<span class="nl-etiqueta">Turbo</span>' : '';
     return `<button type="button" class="nl-linha" onclick="NL.abrirTecnica(${ei})" aria-label="${esc(`${nome}, ${meta}. Ver técnica`)}">
       <span class="nl-miniatura" aria-hidden="true">${esc((ex && ex.emoji) || '🏋️')}</span>
@@ -544,7 +595,7 @@
         <h2 class="nl-secao">Exercícios</h2>
         <span class="nl-legenda">${plural(dd.visiveis.length, 'exercício', 'exercícios')} · ${plural(dd.totalSeries, 'série', 'séries')}</span>
       </div>
-      <div class="nl-lista">${dd.exs.map((ed, ei) => dd.existe[ei] ? linhaExercicio(u, dd, ed, ei) : '').join('')}</div>
+      <div class="nl-lista">${listaComCombos(dd, (ed, ei, g) => linhaExercicio(u, dd, ed, ei, g))}</div>
       <div class="nl-lista" style="margin-top:4px">
         <button type="button" class="nl-alternar" role="switch" aria-checked="${turboOn}" onclick="NL.alternar('turbo')">
           <span class="nl-alternar-txt"><span class="nl-corpo">Modo Turbo</span>
@@ -686,6 +737,8 @@
   'use strict';
   const NL = window.NL;
   const esc = NL._esc, icone = NL._icone, anel = NL._anel, plural = NL._plural, num = NL._num, jsStr = NL._jsStr;
+  const gruposDoDia = dd => NL._gruposDoDia(dd), feitasEx = (u, dd, ei) => NL._feitasEx(u, dd, ei);
+  const listaComCombos = (dd, fn) => NL._listaComCombos(dd, fn), letraCombo = g => NL._letraCombo(g), nomeCombo = t => NL._nomeCombo(t);
   const SEIS_HORAS = 6 * 60 * 60 * 1000;
 
   // Estado da camada: tela aberta e o treino a que ela se refere.
@@ -789,7 +842,7 @@
     return `<span class="nl-sem-midia" role="img" aria-label="${esc(`Demonstração de ${nome} ainda não disponível`)}"></span>`;
   }
 
-  function linhaFechada(u, dd, ed, ei, feita){
+  function linhaFechada(u, dd, ed, ei, feita, g){
     const ex = NL._exPorId(ed.id, u);
     const nome = ex ? NL._nomeEx(u, ex) : ed.id;
     const meta = NL._metaExercicio(u, dd.w, dd.d, ed);
@@ -797,11 +850,11 @@
       ? `<span class="nl-check" aria-hidden="true">${icone('check', 14, '#FFFFFF', 3.2)}</span>`
       : `<span class="nl-miniatura" aria-hidden="true">${esc((ex && ex.emoji) || '🏋️')}</span>`;
     return `<button type="button" class="nl-linha ${feita ? 'feita' : 'pendente'}" onclick="NL.expandir(${ei})" aria-label="${esc(`${nome}, ${meta}, ${feita ? 'feito' : 'pendente'}. Abrir exercício`)}">
-      ${inicio}<span class="nl-linha-txt"><span class="nl-linha-nome">${esc(nome)}</span><span class="nl-linha-meta">${esc(meta)}</span></span>
+      ${inicio}<span class="nl-linha-txt"><span class="nl-linha-nome">${esc(nome)}${letraCombo(g)}</span><span class="nl-linha-meta">${esc(meta)}</span></span>
     </button>`;
   }
 
-  function cartaoAtual(u, dd, ed, ei){
+  function cartaoAtual(u, dd, ed, ei, g){
     const ex = NL._exPorId(ed.id, u);
     const nome = ex ? NL._nomeEx(u, ex) : ed.id;
     const meta = NL._metaExercicio(u, dd.w, dd.d, ed);
@@ -827,11 +880,26 @@
       return `<button type="button" class="nl-chip ${classe}" role="checkbox" aria-checked="${f}" ${f ? 'aria-disabled="true"' : `onclick="NL.marcarSerie(${ei},${i})"`} aria-label="Série ${i + 1}${f ? ', feita' : ''}">
         ${f ? icone('check', 11, '#FFFFFF', 3.2) : ''}${i + 1}</button>`;
     }).join('');
-    const seguinte = dd.exs[ei + 1];
+    // Bi-set/tri-set: diz para onde ir depois desta série. Se outro exercício
+    // do grupo ainda deve esta rodada, vai direto para ele, sem descanso; se a
+    // rodada fecha aqui, descansa e volta para o primeiro que ainda tem série.
     let combo = '';
-    if(ed.comboId && seguinte && seguinte.comboId === ed.comboId){
-      const exS = NL._exPorId(seguinte.id, u);
-      combo = `<div class="nl-combo">Bi-set: siga direto para ${esc(exS ? NL._nomeEx(u, exS) : seguinte.id)}, sem descanso.</div>`;
+    if(g && !todas){
+      const nomeDe = ix => { const e = NL._exPorId(dd.exs[ix].id, u); return e ? NL._nomeEx(u, e) : dd.exs[ix].id; };
+      const rodada = si + 1;
+      const devendo = g.membros.filter(ix => ix !== ei && (Number(dd.exs[ix].sets) || 1) >= rodada && feitasEx(u, dd, ix) < rodada);
+      const depoisDeMim = devendo.find(ix => ix > ei);
+      const destino = depoisDeMim != null ? depoisDeMim : devendo[0];
+      let txt;
+      if(destino != null){
+        txt = `Depois desta série, vá direto para <strong>${esc(nomeDe(destino))}</strong>, sem descanso.`;
+      } else {
+        const resta = g.membros.filter(ix => (ix === ei ? feitasEx(u, dd, ix) + 1 : feitasEx(u, dd, ix)) < (Number(dd.exs[ix].sets) || 1));
+        txt = resta.length
+          ? `Fim da rodada: descanse ${Number(ed.rest) || 60}s e volte para <strong>${esc(nomeDe(resta[0]))}</strong>.`
+          : `Última série do ${esc(nomeCombo(g.tam).toLowerCase())}.`;
+      }
+      combo = `<div class="nl-combo nl-combo-aviso">${icone('link', 14, '#5DADE2', 2.2)}<span><strong style="color:#5DADE2">${esc(nomeCombo(g.tam))} ${g.pos + 1}/${g.tam}</strong> · ${txt}</span></div>`;
     }
     const turbo = ed.tecnica ? `<div class="nl-combo"><strong style="color:#FF4D5A">Turbo:</strong> ${esc(ed.tecnica)}${ed.tecnicaObs ? ' · ' + esc(ed.tecnicaObs) : ''}</div>` : '';
     const temDemo = ex && typeof temGifDemo === 'function' && temGifDemo(ex.id);
@@ -859,11 +927,10 @@
     const s = NL._lerSessao(u);
     const atual = exercicioAtual(u, dd);
     const pct = dd.totalSeries ? Math.round(dd.seriesFeitas / dd.totalSeries * 100) : 0;
-    const itens = dd.exs.map((ed, ei) => {
-      if(!dd.existe[ei]) return '';
-      if(ei === atual) return cartaoAtual(u, dd, ed, ei);
-      return linhaFechada(u, dd, ed, ei, seriesDoEx(u, dd, ei).every(Boolean));
-    }).join('');
+    const itens = listaComCombos(dd, (ed, ei, g) => {
+      if(ei === atual) return cartaoAtual(u, dd, ed, ei, g);
+      return linhaFechada(u, dd, ed, ei, seriesDoEx(u, dd, ei).every(Boolean), g);
+    });
     return `
       <div class="nl-fixo">
         <div class="nl-andamento-topo">
@@ -914,8 +981,9 @@
     if(typeof chkSet === 'function') chkSet(est.w, est.d, ei, si, Number(ed.sets) || 0, Number(ed.rest) || 60, lk, carga);
     const s = NL._lerSessao(NL._usuario());
     if(s) NL._gravarSessao(s);
-    // Terminou o exercício: o próximo pendente abre sozinho.
-    if(seriesDoEx(NL._usuario(), dd, ei).every(Boolean)) est.expandido = null;
+    // Terminou o exercício: o próximo pendente abre sozinho. Num bi-set, a
+    // vez passa para o outro exercício do grupo a cada série.
+    if(seriesDoEx(NL._usuario(), dd, ei).every(Boolean) || gruposDoDia(dd)[ei]) est.expandido = null;
     desenhar();
     const u2 = NL._usuario(); if(u2){ if(NL._telas.home) NL._telas.home(u2); if(NL._telas.gym) NL._telas.gym(u2); }
   };
