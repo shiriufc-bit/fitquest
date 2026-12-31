@@ -1483,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v354</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v355</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -2807,7 +2807,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v354</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v355</span></div>
       </div>
     </div>
   </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
@@ -14639,6 +14639,61 @@ function fqAplicarTurbo(u, w, exs){
 function fqExerciciosExibidos(exs, expressOn){
   return expressOn ? exs.slice(0, Math.max(1, Math.ceil(exs.length*0.6))) : exs;
 }
+// ── Exercícios combinados (bi-set, tri-set...) na tela do aluno ──
+// O painel marca os exercícios da combinação com o mesmo comboId e deixa os
+// dois sempre um embaixo do outro (ver admDefinirCombo). Aqui um grupo é uma
+// sequência de exercícios VIZINHOS com o mesmo comboId (2 ou mais). Se o
+// Express cortar um deles, ou um exercício sumir do banco, o que sobrou sozinho
+// volta a ser um exercício comum. `existe` (opcional) diz quais índices
+// aparecem na tela; os que não aparecem são pulados sem quebrar o grupo.
+// Devolve, para cada índice, null ou {id, pos, tam, membros}.
+function fqGruposCombo(lista, existe){
+  const info = (lista||[]).map(()=>null);
+  let i = 0;
+  while(i < info.length){
+    const ed = lista[i];
+    if(!ed || !ed.comboId || (existe && !existe[i])){ i++; continue; }
+    const membros = [i];
+    let j = i + 1;
+    while(j < info.length){
+      if(existe && !existe[j]){ j++; continue; }
+      if(lista[j] && lista[j].comboId === ed.comboId){ membros.push(j); j++; }
+      else break;
+    }
+    if(membros.length >= 2) membros.forEach((ix, pos)=>{ info[ix] = { id: ed.comboId, pos, tam: membros.length, membros }; });
+    i = j;
+  }
+  return info;
+}
+function fqNomeCombo(tam){ return tam === 2 ? 'Bi-set' : tam === 3 ? 'Tri-set' : 'Circuito'; }
+// Séries já marcadas de um exercício do dia (mesmas chaves do chkSet).
+function fqSeriesFeitasEx(u, w, d, ei, sets){
+  let n = 0;
+  for(let s = 0; s < (Number(sets)||1); s++){ if(u && u.gymDone && u.gymDone[`${w}_${d}_${ei}_s${s}`]) n++; }
+  return n;
+}
+// Descanso depois de marcar a série `si` de um exercício combinado:
+// false = sem descanso (ainda falta outro exercício do grupo nesta rodada),
+// true = descansar (a rodada fechou e ainda tem série no grupo),
+// null = exercício comum, segue a regra de sempre.
+function fqDescansoCombo(u, w, d, lista, ei, si, existe){
+  const g = fqGruposCombo(lista, existe)[ei];
+  if(!g) return null;
+  const rodada = si + 1;
+  const sets = ix => Number(lista[ix].sets) || 1;
+  const devendoRodada = g.membros.some(ix => ix !== ei && sets(ix) >= rodada && fqSeriesFeitasEx(u, w, d, ix, sets(ix)) < rodada);
+  if(devendoRodada) return false;
+  return g.membros.some(ix => fqSeriesFeitasEx(u, w, d, ix, sets(ix)) < sets(ix));
+}
+// Lista do dia exatamente como a tela mostra (com o Express aplicado), e
+// quais exercícios existem no banco. Os índices são os mesmos do chkSet.
+function fqListaDoDiaExibida(u, w, d){
+  const P = getGP(u);
+  const todos = (P && P[w] && P[w].days && P[w].days[d]) || null;
+  if(!todos) return null;
+  const lista = fqExerciciosExibidos(todos, fqExpressOn());
+  return { lista, existe: lista.map(ed => !!(ed && getExById(ed.id, u))) };
+}
 function renderGymDay(w,d,u){
   // Rede de segurança: sem aprovação e sem plano real, não desenha exercício
   // nenhum aqui — evita mostrar o molde padrão (DG) como se fosse o treino
@@ -14701,6 +14756,7 @@ function renderGymDay(w,d,u){
       </div>
     </div>`;
 
+  const gruposCombo=fqGruposCombo(exsExibidos, exsExibidos.map(e=>!!getExById(e.id)));
   const idxAtivo=exsExibidos.findIndex((e,ii)=>{ for(let s=0;s<(e.sets||1);s++){ if(!(u.gymDone&&u.gymDone[`${w}_${d}_${ii}_s${s}`])) return true; } return false; });
   document.getElementById('gym-exercises').innerHTML=cabecalhoProgresso+exsExibidos.map((ed,i)=>{
     const ex=getExById(ed.id);if(!ex)return '';
@@ -14708,21 +14764,27 @@ function renderGymDay(w,d,u){
     // Bi-set combinado (ver admDefinirCombo, no editor do admin): os dois
     // exercícios da dupla já ficam sempre adjacentes, então basta olhar o
     // vizinho imediato pra saber se este card é o topo ou a base do par.
-    const combTopo = ed.comboId && exsExibidos[i+1] && exsExibidos[i+1].comboId===ed.comboId;
-    const combBase = ed.comboId && exsExibidos[i-1] && exsExibidos[i-1].comboId===ed.comboId;
+    // Grupo de 2 ou mais (fqGruposCombo): topo, meio ou base do grupo.
+    const gCombo = gruposCombo[i];
+    const combTopo = !!(gCombo && gCombo.pos < gCombo.tam-1);
+    const combBase = !!(gCombo && gCombo.pos > 0);
+    const parceiroIdx = combTopo ? gCombo.membros[gCombo.pos+1] : -1;
+    const primeiroIdx = gCombo ? gCombo.membros[0] : -1;
     const proximo = (!combTopo && exsExibidos[i+1]) ? getExById(exsExibidos[i+1].id) : null;
     // Apelido pessoal (ver admAbrirRenomearEx) tem prioridade sobre o nome
     // normal do banco — só muda a exibição pra ESTE aluno, nunca o resto.
     const nomeEx = u.nomesPersonalizados?.[ex.id] || exNome(ex);
-    const estiloCombo = combTopo ? 'border-bottom:none;border-radius:14px 14px 0 0;margin-bottom:0;border-color:rgba(52,152,219,.45)!important'
-                       : combBase ? 'border-top:none;border-radius:0 0 14px 14px;margin-top:-1px;border-color:rgba(52,152,219,.45)!important' : '';
+    const azulCombo = 'border-color:rgba(52,152,219,.6)!important;border-left:3px solid #3498db!important';
+    const estiloCombo = (combTopo && combBase) ? `border-top:none;border-bottom:none;border-radius:0;margin:-1px 0 0;${azulCombo}`
+                       : combTopo ? `border-bottom:none;border-radius:14px 14px 0 0;margin-bottom:0;${azulCombo}`
+                       : combBase ? `border-top:none;border-radius:0 0 14px 14px;margin-top:-1px;${azulCombo}` : '';
     let exConcl=true; for(let s=0;s<(ed.sets||1);s++){ if(!(u.gymDone&&u.gymDone[`${w}_${d}_${i}_s${s}`])) { exConcl=false; break; } }
     return `<div class="ep-card ${ed.turbo?'ep-turbo':''} ${i===idxAtivo?'ep-ativo open':''}" id="ep-${i}" data-idx="${i}" style="${estiloCombo}">
       <div class="ep-header" onclick="togEp(${i})">
         <div class="ep-drag-handle" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:18px;color:var(--mu);font-size:14px;letter-spacing:-1px;margin-right:2px" title="Segure e arraste pra reordenar">⠿</div>
         <div class="ep-num ${(dayDone||exConcl)?'done':''}">${(dayDone||exConcl)?'✓':i+1}</div>
         <div class="ep-info"><div class="ep-title">${nomeEx} <button onclick="event.stopPropagation();abrirFichaExercicio('${escJs(ex.id)}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button></div><div class="ep-sub">${ex.muscle} · ${ex.equipment}</div></div>
-        <div class="ep-chips">${ed.comboId?`<span class="ep-chip" style="background:rgba(52,152,219,.18);color:#5dade2;border:1px solid rgba(52,152,219,.4)">🔗 Bi-set</span>`:''}<span class="ep-chip">${ed.sets}×${ed.reps}</span><span class="ep-chip">⏱${ed.rest||60}s</span>${ed.tecnica?`<span class="ep-chip" style="background:${ed.turbo?'rgba(46,204,113,.18)':'rgba(225,6,0,.18)'};color:${ed.turbo?'#2ecc71':'#ff5a63'};border:1px solid ${ed.turbo?'rgba(46,204,113,.4)':'rgba(225,6,0,.35)'}">${ed.turbo?'⚡':'🔥'} ${ed.tecnica}</span>`:''}</div>
+        <div class="ep-chips">${gCombo?`<span class="ep-chip" style="background:rgba(52,152,219,.18);color:#5dade2;border:1px solid rgba(52,152,219,.4)">🔗 ${fqNomeCombo(gCombo.tam)} ${gCombo.pos+1}/${gCombo.tam}</span>`:''}<span class="ep-chip">${ed.sets}×${ed.reps}</span><span class="ep-chip">⏱${ed.rest||60}s</span>${ed.tecnica?`<span class="ep-chip" style="background:${ed.turbo?'rgba(46,204,113,.18)':'rgba(225,6,0,.18)'};color:${ed.turbo?'#2ecc71':'#ff5a63'};border:1px solid ${ed.turbo?'rgba(46,204,113,.4)':'rgba(225,6,0,.35)'}">${ed.turbo?'⚡':'🔥'} ${ed.tecnica}</span>`:''}</div>
         <span class="ep-chv">▾</span>
       </div>
       <div class="ep-body">
@@ -14750,10 +14812,10 @@ function renderGymDay(w,d,u){
             </div>`;
           }).join('')}
         </div>
-        ${combTopo?`<div class="proximo-ex-preview" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3)"><span style="opacity:.8;color:#5dade2;font-weight:700">🔗 Sem descanso — continue direto com:</span><span style="font-weight:700;color:var(--text-primary)">${u.nomesPersonalizados?.[exsExibidos[i+1].id]||exNome(getExById(exsExibidos[i+1].id))}</span><span style="opacity:.7">${exsExibidos[i+1].sets}×${exsExibidos[i+1].reps}</span></div>`
-        :proximo?`<div class="proximo-ex-preview"><span style="opacity:.6">${t('ui.f9dbeb6d7d')}</span><span style="font-weight:700;color:var(--text-primary)">${u.nomesPersonalizados?.[exsExibidos[i+1].id]||exNome(proximo)}</span><span style="opacity:.7">${exsExibidos[i+1].sets}×${exsExibidos[i+1].reps}</span></div>`:''}
+        ${combTopo?`<div class="proximo-ex-preview" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3)"><span style="opacity:.8;color:#5dade2;font-weight:700">🔗 Sem descanso — continue direto com:</span><span style="font-weight:700;color:var(--text-primary)">${escHtml(u.nomesPersonalizados?.[exsExibidos[parceiroIdx].id]||exNome(getExById(exsExibidos[parceiroIdx].id)))}</span><span style="opacity:.7">${exsExibidos[parceiroIdx].sets}×${exsExibidos[parceiroIdx].reps}</span></div>`
+        :(combBase?`<div class="proximo-ex-preview" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3)"><span style="opacity:.8;color:#5dade2;font-weight:700">🔁 Fim da rodada: descanse ${Number(ed.rest)||60}s e volte para</span><span style="font-weight:700;color:var(--text-primary)">${escHtml(u.nomesPersonalizados?.[exsExibidos[primeiroIdx].id]||exNome(getExById(exsExibidos[primeiroIdx].id)))}</span><span style="opacity:.7">até fechar as séries</span></div>`:'')+(proximo?`<div class="proximo-ex-preview"><span style="opacity:.6">${t('ui.f9dbeb6d7d')}</span><span style="font-weight:700;color:var(--text-primary)">${u.nomesPersonalizados?.[exsExibidos[i+1].id]||exNome(proximo)}</span><span style="opacity:.7">${exsExibidos[i+1].sets}×${exsExibidos[i+1].reps}</span></div>`:'')}
       </div>
-    </div>${combTopo?`<div style="text-align:center;font-size:9.5px;font-weight:800;color:#5dade2;background:rgba(52,152,219,.1);border-left:1px solid rgba(52,152,219,.4);border-right:1px solid rgba(52,152,219,.4);padding:3px 0;letter-spacing:.3px;margin:-1px 0 0">🔗 BI-SET — sem descanso entre os dois</div>`:''}`;
+    </div>${combTopo?`<div style="text-align:center;font-size:9.5px;font-weight:800;color:#5dade2;background:rgba(52,152,219,.1);border-left:3px solid #3498db;border-right:1px solid rgba(52,152,219,.6);padding:3px 0;letter-spacing:.3px;margin:-1px 0 0">${gCombo.pos===0?`🔗 ${fqNomeCombo(gCombo.tam).toUpperCase()} — sem descanso entre ${gCombo.tam===2?'os dois':'eles'}`:'↓ sem descanso'}</div>`:''}`;
   }).join('');
   initGifCanvases(document.getElementById('gym-exercises'));
   // liga o arrastar-pra-reordenar nos cards recém-desenhados
@@ -14942,7 +15004,13 @@ function chkSet(w,d,ei,si,total,rest,lk,carga){
   if(!u.loadHistory)u.loadHistory={};if(v)u.loadHistory[`${lk}_s${si}`]=v;DB.set('fq_users',users);
   const chk=document.getElementById(`sc-${ei}-${si}`);if(chk){chk.classList.add('ck');chk.textContent='✓';}
   const row=document.getElementById(`sr-${ei}-${si}`);if(row)row.classList.add('done');
-  if(si<total-1)startTimer(rest);
+  // Bi-set/tri-set: entre os exercícios do grupo não tem descanso. O
+  // cronômetro só abre quando a rodada do grupo fecha (último exercício da
+  // rodada), com o descanso desse último.
+  let descCombo = null;
+  try{ const ld = fqListaDoDiaExibida(u, w, d); if(ld) descCombo = fqDescansoCombo(u, w, d, ld.lista, ei, si, ld.existe); }catch(e){}
+  if(descCombo === true) startTimer(rest);
+  else if(descCombo === null && si<total-1) startTimer(rest);
   // BUGFIX: cada série marcada também nunca sincronizava — se o aluno
   // fechasse o app no meio do treino (comum — treino leva 30-60+ min), tudo
   // que não tivesse chegado no "Concluir treino" ficava só no celular,

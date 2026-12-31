@@ -351,6 +351,14 @@ body.nl-treinando{overflow:hidden;}
 }
 #sc-app .nl-marcar[disabled]{background:var(--nl-raised);color:var(--nl-muted);cursor:default;}
 #sc-app .nl-combo{font-size:12px;line-height:16px;color:var(--nl-muted);padding:0 2px;}
+/* Bi-set / tri-set: os exercícios combinados ficam juntos, com o mesmo
+   contorno azul do painel do personal. */
+#sc-app .nl-combo-bloco{display:flex;flex-direction:column;gap:6px;padding:8px;border:1.5px solid rgba(52,152,219,.65);border-radius:calc(var(--nl-r-row) + 6px);background:rgba(52,152,219,.07);}
+#sc-app .nl-combo-cabeca{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:16px;color:#A9CCE3;padding:2px 4px 0;}
+#sc-app .nl-combo-cabeca strong{color:#5DADE2;}
+#sc-app .nl-combo-cabeca .nl-ico,#sc-app .nl-combo-aviso .nl-ico{flex-shrink:0;margin-top:1px;}
+#sc-app .nl-combo-letra{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:middle;background:rgba(52,152,219,.15);color:#5DADE2;border:1px solid rgba(52,152,219,.45);}
+#sc-app .nl-combo-aviso{display:flex;align-items:flex-start;gap:6px;color:#D6EAF8;background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.35);border-radius:12px;padding:8px 10px;}
 
 /* Técnica */
 #sc-app .nl-tecnica-titulo{font-family:var(--nl-titulo);font-weight:700;font-size:30px;line-height:33px;letter-spacing:-.6px;margin:0;overflow-wrap:break-word;}
