@@ -1,0 +1,91 @@
+/* ══════════════════════════════════════════════════════════════════════
+   FITQUEST — ÁREA DE NUTRIÇÃO (nutricao.js)
+   Usa as mesmas cores, fontes e componentes do novo layout (novo-layout.css),
+   com o verde como cor da área.
+   ══════════════════════════════════════════════════════════════════════ */
+
+body.nl-sem-topo #sc-app #tp-nutri{padding-top:0;}
+#sc-app #tp-nutri .nl-tela{padding-bottom:24px;}
+#sc-app .nu-verde{background:#10B981;box-shadow:0 0 12px rgba(16,185,129,.35);color:#04140D;}
+
+/* Cabeçalho com voltar */
+#sc-app .nu-topo{display:flex;align-items:center;gap:12px;}
+#sc-app .nu-topo-txt{flex:1;min-width:0;}
+#sc-app .nu-topo-txt .nl-titulo-m{overflow-wrap:break-word;}
+
+/* Aviso de prévia */
+#sc-app .nu-aviso{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;font-size:13px;line-height:17px;
+  background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:#FDE68A;
+}
+
+/* Cartão do questionário no topo */
+#sc-app .nu-destaque{
+  display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:var(--nl-r-block);
+  background:linear-gradient(160deg,rgba(52,211,153,.14),rgba(52,211,153,.03));border:1px solid rgba(52,211,153,.3);
+}
+#sc-app .nu-tile{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.3);}
+#sc-app .nu-privado{text-align:center;}
+
+/* Linhas de navegação */
+#sc-app .nu-item{
+  min-height:66px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border-radius:20px;
+  background:var(--nl-surface);border:1px solid var(--nl-border);width:100%;text-align:left;cursor:pointer;color:var(--nl-text);
+}
+#sc-app .nu-item:active{opacity:.88;}
+#sc-app .nu-item-ico{width:40px;height:40px;min-width:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.28);}
+#sc-app .nu-item-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+
+/* Cartões de texto */
+#sc-app .nu-cartao{padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:none;}
+#sc-app .nu-cartao p{margin:0;}
+#sc-app .nu-cartao h3{margin:0;}
+#sc-app .nu-dica{flex-direction:row;align-items:flex-start;gap:12px;}
+#sc-app .nu-dica > div{display:flex;flex-direction:column;gap:6px;min-width:0;}
+#sc-app .nu-num{
+  width:28px;height:28px;min-width:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:13px;background:rgba(52,211,153,.14);color:#34D399;
+}
+#sc-app .nu-lista{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--nl-text);font-size:14px;line-height:19px;}
+#sc-app .nu-lista-ok{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:19px;}
+#sc-app .nu-lista-ok li{display:flex;gap:8px;align-items:flex-start;}
+#sc-app .nu-rodape{margin:4px 2px 0;font-size:12px;line-height:16px;color:var(--nl-muted);}
+
+/* Alertas */
+#sc-app .nu-alerta{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;font-size:14px;line-height:19px;}
+#sc-app .nu-alerta .nl-ico{margin-top:1px;}
+#sc-app .nu-alerta.importante{background:rgba(255,77,90,.1);border:1px solid rgba(255,77,90,.4);}
+#sc-app .nu-alerta.atencao{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);}
+
+/* Questionário */
+#sc-app .nu-perg{border:1px solid var(--nl-border);border-radius:var(--nl-r-card);padding:14px;margin:0;background:var(--nl-surface);display:flex;flex-direction:column;gap:10px;min-width:0;}
+#sc-app .nu-perg legend{padding:0;float:left;width:100%;margin-bottom:10px;}
+#sc-app .nu-perg legend + *{clear:both;}
+#sc-app .nu-perg.erro{border-color:rgba(255,77,90,.6);}
+#sc-app .nu-erro{font-size:13px;color:#FF4D5A;}
+#sc-app .nu-opcoes{display:flex;flex-wrap:wrap;gap:8px;}
+#sc-app .nu-opcao{
+  min-height:44px;padding:8px 14px;border-radius:14px;cursor:pointer;text-align:left;
+  background:var(--nl-raised);border:1.5px solid transparent;color:var(--nl-text);font-size:14px;font-weight:500;line-height:18px;
+}
+#sc-app .nu-opcao.sel{background:rgba(52,211,153,.16);border-color:#34D399;color:#ECFDF5;font-weight:600;}
+
+/* Receitas */
+#sc-app .nu-filtros{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;}
+#sc-app .nu-filtro{
+  flex:0 0 auto;min-height:36px;padding:0 14px;border-radius:999px;cursor:pointer;white-space:nowrap;
+  background:var(--nl-surface);border:1px solid var(--nl-border);color:var(--nl-muted);font-size:13px;font-weight:600;
+}
+#sc-app .nu-filtro.sel{background:rgba(52,211,153,.16);border-color:#34D399;color:#ECFDF5;}
+#sc-app .nu-tags{display:flex;flex-wrap:wrap;gap:6px;}
+#sc-app .nu-tag{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(52,211,153,.12);color:#6EE7B7;}
+
+/* Canetas: sanfona */
+#sc-app .nu-sanfona summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:28px;}
+#sc-app .nu-sanfona summary::-webkit-details-marker{display:none;}
+#sc-app .nu-sanfona summary::after{content:"+";font-size:20px;color:#34D399;font-weight:400;}
+#sc-app .nu-sanfona[open] summary::after{content:"–";}
+
+/* Consulta */
+#sc-app .nu-check{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:var(--nl-r-card);background:var(--nl-surface);border:1px solid var(--nl-border);cursor:pointer;}
+#sc-app .nu-check input{width:22px;height:22px;min-width:22px;margin:0;accent-color:#10B981;}

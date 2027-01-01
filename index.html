@@ -153,6 +153,10 @@ function liberarPacoteEbooks(u) {
    de editar uma a uma, neutralizamos por regra aqui. O tema escuro
    continua sendo o padrão e não é afetado por nada disto.
    ════════════════════════════════════════════════════════════════════ */
+/* Campos nativos (listas de opção, calendário, barras de rolagem) seguem o
+   tema do app em vez de aparecerem brancos no meio da tela escura. */
+:root{color-scheme:dark;}
+html[data-tema="claro"]{color-scheme:light;}
 html[data-tema="claro"]{
   --bg:#f5f6f8;
   --bg2:#ffffff;
@@ -580,7 +584,9 @@ input,button,select,textarea{font-family:"Inter",system-ui,sans-serif;}
 .auth-box{width:100%;max-width:400px;background:rgba(0,0,0,.75);border:1px solid var(--b);border-radius:8px;padding:28px 24px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);}
 .auth-title{font-size:22px;font-weight:800;margin-bottom:22px;}
 .auth-tabs{display:flex;gap:0;background:rgba(255,255,255,.06);border-radius:6px;padding:3px;margin-bottom:22px;border:1px solid var(--b);}
-.auth-tab{flex:1;padding:10px;border:none;background:transparent;color:var(--mu);font-size:13px;font-weight:700;border-radius:4px;cursor:pointer;transition:all .2s;}
+/* Menos folga lateral e letra um pouco menor em celular estreito: em 360px
+   "Criar conta" quebrava em duas linhas entre as três abas. */
+.auth-tab{flex:1;min-width:0;padding:10px 4px;border:none;background:transparent;color:var(--mu);font-size:clamp(12px,3.4vw,13px);font-weight:700;border-radius:4px;cursor:pointer;transition:all .2s;}
 .auth-tab.active{background:var(--r);color:#fff;box-shadow:0 2px 10px var(--rg);}
 .fg{margin-bottom:14px;}
 .fg.anam-err{animation:anamShake .35s;}
@@ -1052,8 +1058,8 @@ body.fq-app-play .fq-so-site{display:none!important;}
 /* MOVIE CARD */
 .movie-card{flex-shrink:0;width:140px;border-radius:10px;overflow:hidden;cursor:pointer;position:relative;transition:transform .2s;background:#111}
 .movie-card:hover{transform:scale(1.04)}
-.movie-card-poster{width:150px;height:215px;object-fit:cover;display:block;filter:brightness(.8) saturate(1.1)}
-.movie-card-poster-bg{width:150px;height:215px;display:flex;align-items:center;justify-content:center;font-size:64px;position:relative}
+.movie-card-poster{width:100%;height:215px;object-fit:cover;display:block;filter:brightness(.8) saturate(1.1)}
+.movie-card-poster-bg{width:100%;height:215px;display:flex;align-items:center;justify-content:center;font-size:64px;position:relative}
 /* nome do produto sobreposto ao pôster — classe própria (em vez de estilo
    embutido) pra não ser capturado pelas regras de conversão do tema claro */
 .movie-poster-nome{font-size:11.5px;font-weight:900;color:#fff;padding:0 10px;text-align:center;line-height:1.25;text-shadow:0 1px 6px rgba(0,0,0,.9);}
@@ -1446,6 +1452,13 @@ html[data-tema="claro"] .rs-ic{background:#EEF0F3;color:#111;}
 html[data-tema="claro"] .btn-run-ok{background:#EEF0F3;color:#111;}
 html[data-tema="claro"] .hero-banner{background:#fff;}
 </style>
+<!-- Novo layout (Início e Musculação). Fonte dos títulos do protótipo. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="novo-layout.css">
+<!-- Área de nutrição (nutricao.js) -->
+<link rel="stylesheet" href="nutricao.css">
+<!-- Planejador de periodização (periodizacao.js) -->
+<link rel="stylesheet" href="periodizacao.css">
 </head>
 <body>
 
@@ -1470,7 +1483,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <option value="es">🇪🇸 ES</option>
     </select>
   </div>
-  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v322</div>
+  <div id="fq-version-badge" style="position:absolute;bottom:8px;right:12px;font-size:9px;color:#333;font-weight:700;z-index:5">v356</div>
   <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80" alt="Fitness" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.35);z-index:0"/>
   <div class="splash-glow"></div>
   <div class="splash-noise"></div>
@@ -1886,14 +1899,6 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="fg"><label class="fl" data-i18n="anam.176129adf1">Qual seu ritmo confortável atual de corrida? <span style="font-weight:400;color:var(--mu)" data-i18n="ui.1f329f6dd2">(opcional — deixe em branco se não sabe)</span></label>
         <input class="fi" type="text" id="a-ritmoatual" placeholder="Ex: 6:30 (min por km)"/>
       </div>
-      <div class="fg" data-required="1"><label class="fl">Quantos dias por semana você consegue correr?</label>
-        <div class="rg" id="rg-diascorrida">
-          <label class="ro"><input type="radio" name="diascorrida" value="2x">2x</label>
-          <label class="ro"><input type="radio" name="diascorrida" value="3x">3x</label>
-          <label class="ro"><input type="radio" name="diascorrida" value="4x">4x</label>
-          <label class="ro"><input type="radio" name="diascorrida" value="5x">5x</label>
-        </div>
-      </div>
       <div class="fg"><label class="fl">Data da prova <span style="font-weight:400;color:var(--mu)">(opcional — se você já tem uma prova marcada)</span></label>
         <input class="fi" type="date" id="a-dataprova"/>
       </div>
@@ -1967,7 +1972,7 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="nav-logo"><span class="r">FIT</span>QUEST</div>
     </div>
     <div class="nav-right">
-      <div class="nav-streak">🔥 <span id="streak-val">1</span>d</div>
+      <div class="nav-streak">🔥 <span id="streak-val">1d</span></div>
       <div class="nav-av" id="nav-av" onclick="toggleMenu()">?</div>
     </div>
     <div class="nav-menu" id="nav-menu">
@@ -1975,97 +1980,27 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       <div class="nav-menu-item" onclick="switchTab('home',document.querySelectorAll('.nbtn')[0]);toggleMenu()" data-i18n="ui.c1274611fa">🏠 Início</div>
       <div class="nav-menu-item" onclick="switchTab('treinos',document.querySelectorAll('.nbtn')[1]);toggleMenu()">🏋️ Treinos</div>
       <div class="nav-menu-item" onclick="switchTab('prs',document.querySelectorAll('.nbtn')[3]);toggleMenu()">⭐ Meus PRs</div>
+      <div class="nav-menu-item" id="nav-menu-nutri" style="display:none" onclick="if(window.NUTRI)NUTRI.entrar();document.getElementById('nav-menu').classList.remove('open')">🥗 Nutrição</div>
       <div class="nav-menu-item" onclick="doLogout()" data-i18n="ui.9187a83587">Sair da conta</div>
     </div>
   </nav>
   <div class="app-body">
-    <!-- HOME -->
+    <!-- HOME (novo layout: o conteúdo é montado por novo-layout.js, NL.render) -->
     <div class="tp active" id="tp-home">
-      <!-- HEADER: saudação, nome, nível, perfil, notificações -->
-      <div class="profile-card" style="margin:8px 0 0;" id="profile-card-home">
-        <div class="profile-av" onclick="openAvatarModal()" id="home-profile-av">
-          <span id="home-profile-emoji">💪</span>
-          <div class="profile-av-badge">✏️</div>
-        </div>
-        <div style="flex:1;min-width:0">
-          <div class="fq-saud" id="home-saudacao">Boa tarde,</div>
-          <div style="display:flex;align-items:center;gap:8px;min-width:0">
-            <div class="fq-nome" id="home-name">Atleta</div>
-            <span class="fq-pill"><span data-i18n="fx.nivel">Nível</span> <span id="app-lv">1</span></span>
-          </div>
-        </div>
-        <button class="fq-bell" id="home-bell" onclick="fqAlternarPush()" aria-label="Notificações"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg><span class="dot" id="home-bell-dot"></span></button>
-        <span id="app-co" style="display:none">0</span>
+      <div class="nl nl-tela" id="nl-inicio-tela">
+        <div id="nl-inicio" class="nl-pilha"></div>
+        <!-- Card pra gerar treino que ainda não existe (aluno novo) -->
+        <div id="home-plano-cards"></div>
+        <!-- BANNER DE TRIAL / assinatura -->
+        <div id="trial-banner"></div>
       </div>
+    </div>
 
-      <!-- DESTAQUE: próximo treino -->
-      <div class="hero-banner">
-        <div class="hero-banner-glow"></div>
-        <div class="hero-banner-content">
-          <div class="hero-tag" id="hero-tag" data-i18n="ui.b7c48521eb">TREINO DE HOJE</div>
-          <div id="hero-semana-tag" class="fq2-secundario" style="margin-bottom:3px">Semana 1</div>
-          <div class="hero-title" id="hero-title">Treino</div>
-          <div class="hero-sub" id="hero-sub">—</div>
-          <div id="hero-progresso-wrap" style="margin-bottom:16px">
-            <div style="margin-bottom:6px"><span id="hero-progresso-label" class="fq2-secundario" data-i18n="ui.6dbae8fb1b">Ainda não começou</span></div>
-            <div class="fq-bar" style="margin-top:0;height:6px">
-              <i id="hero-progresso-bar" style="width:0%"></i>
-            </div>
-          </div>
-          <div class="hero-btns">
-            <button class="btn-hero-play" id="hero-cta-btn" onclick="irParaTreinoDeHoje()" data-i18n="ui.5ddcc9d495">▶ Iniciar treino</button>
-          </div>
-        </div>
+    <!-- NUTRIÇÃO (nutricao.js): questionário, dicas, receitas, canetas e consulta online -->
+    <div class="tp" id="tp-nutri">
+      <div class="nl nl-tela">
+        <div id="nutri-tela" class="nl-pilha"></div>
       </div>
-
-      <!-- Card pra gerar treino que ainda não existe -->
-      <div id="home-plano-cards" style="margin:14px 20px 0"></div>
-
-      <!-- PROGRESSO: XP · nível · sequência · treinos -->
-      <div class="fq-sec"><h3 data-i18n="fx.progresso">Progresso</h3></div>
-      <div class="fq-stats" id="home-stats"></div>
-
-      <!-- FREQUÊNCIA da semana (dado real do workoutHistory) -->
-      <div class="fq-sec"><h3 data-i18n="ui.6f33416710">Frequência de Treinos</h3></div>
-      <div class="fq2-card" style="margin:0 20px">
-        <div style="display:flex;justify-content:space-between" id="home-freq-semana"></div>
-      </div>
-
-      <!-- PRÓXIMO TREINO -->
-      <div class="fq2-card" style="margin:12px 20px 0" id="home-proximo-card"></div>
-
-      <!-- EVOLUÇÃO (resumo) -->
-      <div class="fq-sec"><h3 data-i18n="fx.evolucao">Evolução</h3><a onclick="switchTab('prs',document.querySelectorAll('.nbtn')[4])" data-i18n="fx.ver_tudo">Ver tudo</a></div>
-      <div class="fq2-card fq2-card-hover" style="margin:0 20px;cursor:pointer" id="home-evo-card" onclick="switchTab('prs',document.querySelectorAll('.nbtn')[4])"></div>
-
-      <!-- RANKING / GAMIFICAÇÃO -->
-      <!-- ATALHOS -->
-      <div class="fq-sec"><h3 data-i18n="fx.atalhos">Atalhos</h3></div>
-      <div style="margin:0 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('treinos',document.querySelectorAll('.nbtn')[1])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.c403c524f8">Treinos</div>
-        </div>
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('run',document.querySelectorAll('.nbtn')[1])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2 1 4M11 15l-1-5 4-2 3 4 3 1M10 10l-3 2"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.dd0b530d3b">Corrida</div>
-        </div>
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('evo',document.querySelectorAll('.nbtn')[4])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.f91aa391b2">Avaliações</div>
-        </div>
-        <div class="fq2-card fq2-card-hover fq-tile" onclick="switchTab('prs',document.querySelectorAll('.nbtn')[4])" role="button" tabindex="0">
-          <div class="fq-tile-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg></div><div class="fq-tile-lbl" data-i18n="ui.5590649ad2">Meu Progresso</div>
-        </div>
-      </div>
-
-      <!-- HISTÓRICO RECENTE -->
-      <div class="fq-sec"><h3 data-i18n="ui.d41526faea">Histórico recente</h3></div>
-      <div style="margin:0 20px" id="home-historico-lista"></div>
-
-      <!-- BANNER DE TRIAL -->
-      <div id="trial-banner" style="margin-top:16px"></div>
-
-      <!-- CARD DE DESTAQUE: MISSÕES -->
-      <div id="home-missoes-card" style="margin:16px 20px 24px"></div>
-
     </div>
 
     <!-- TREINOS — seleção de tipo (Musculação / Corrida) -->
@@ -2182,6 +2117,15 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 
     <!-- GYM -->
     <div class="tp" id="tp-gym">
+      <!-- Novo layout: Ficha do dia (novo-layout.js). A tela antiga continua
+           abaixo para "Meu treino", treino ainda não liberado e para quem
+           escolher a tela clássica em Meu plano. -->
+      <div id="nl-ficha" class="nl nl-tela" hidden></div>
+      <div id="gym-classico">
+      <div id="nl-aviso-classica" hidden style="margin:12px 16px 0;padding:12px 14px;border-radius:12px;background:var(--s);border:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--t2)">
+        <span>Você está na tela clássica.</span>
+        <button onclick="NL.usarNovoLayout()" style="background:#E11D2E;color:#fff;border:none;border-radius:10px;min-height:44px;padding:0 14px;font-weight:700;font-size:13px;cursor:pointer">Voltar ao novo layout</button>
+      </div>
       <div class="wk-page">
         <div class="wk-hero" id="gym-hero">
           <img src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&q=80" alt="Treino" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.4);z-index:0"/>
@@ -2208,6 +2152,12 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
           <div id="gym-complete-btn"></div>
         </div>
       </div>
+      </div>
+    </div>
+
+    <!-- MEU PLANO (novo layout, novo-layout.js) -->
+    <div class="tp" id="tp-gymplano">
+      <div id="nl-plano" class="nl nl-tela"></div>
     </div>
 
     <!-- RUN -->
@@ -2287,11 +2237,10 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
       </div>
       </div>
     </div>
-  </div>
 
     <!-- STORE -->
     <div class="tp" id="tp-missoes">
-  <div id="missoes-content"></div>
+  <div id="missoes-content" style="padding-top:56px"></div>
 </div>
 
 <div class="tp" id="tp-store">
@@ -2858,9 +2807,13 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
             <span style="color:var(--mu);font-size:18px">›</span>
           </div>
         </div>
-        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v322</span></div>
+        <div style="text-align:center;padding:20px 0 4px;font-size:11px;color:var(--mu)">FitQuest <span id="fq-version-badge-perfil">v356</span></div>
       </div>
     </div>
+  </div><!-- fim do .app-body: as abas Missões, Loja, Consultoria, Evolução e Perfil ficam dentro dele, como as outras -->
+
+  <!-- Novo layout: Ficha em andamento, Técnica e Treino concluído abrem por cima de tudo (novo-layout.js) -->
+  <div id="nl-camada" class="nl" hidden></div>
 
   <!-- BOTTOM NAV -->
   <div class="bnav">
@@ -3073,6 +3026,9 @@ html[data-tema="claro"] .hero-banner{background:#fff;}
 <div class="modal-ov" id="modal-student"><div class="modal-bx"><div class="modal-t"><span id="modal-st-name">Aluno</span><button class="modal-cl" onclick="closeModal('modal-student')">✕</button></div><div id="modal-st-content"></div></div></div>
 <!-- Detalhe completo de um cliente — aberto ao tocar no nome na lista (admin ou personal) -->
 <div class="modal-ov" id="modal-cliente-detalhe"><div class="modal-bx" style="padding:0"><div id="cliente-detalhe-content"></div></div></div>
+<!-- Periodização do aluno (periodizacao.js): por enquanto só o admin abre. Fica depois do
+     detalhe do cliente para abrir por cima dele. -->
+<div class="modal-ov" id="modal-periodizacao" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="per-titulo">📅 Periodização</span><button class="modal-cl" onclick="closeModal('modal-periodizacao')">✕</button></div><div id="per-conteudo"></div></div></div>
 <div class="modal-ov" id="modal-run-fb" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runfb-title">Como foi o treino?</span><button class="modal-cl" onclick="closeModal('modal-run-fb')">✕</button></div><div id="runfb-body"></div></div></div>
 <div class="modal-ov" id="modal-run-edit" style="align-items:flex-start"><div class="modal-bx"><div class="modal-t"><span id="runed-title">🏃 Editar corrida</span><button class="modal-cl" onclick="closeModal('modal-run-edit')">✕</button></div><div id="runed-body"></div></div></div>
 <div class="modal-ov" id="modal-anam"><div class="modal-bx"><div class="modal-t"><span>📋 Anamnese</span><button class="modal-cl" onclick="closeModal('modal-anam')">✕</button></div><div id="modal-anam-content"></div></div></div>
@@ -4177,6 +4133,7 @@ async function fqAtualizarAcesso(){
   const users=DB.get('fq_users')||{};
   users[u.email]={...users[u.email],...fresh};
   DB.set('fq_users',users);
+  fqRegistrarBaseAluno(fresh);
   if(temAcesso(users[u.email])){
     fqToast('✅ Acesso atualizado!','ok');
     loadApp(u.email); show('sc-app');
@@ -7129,6 +7086,14 @@ function fqGarantirStats(u){
 function getU(){const e=DB.get('fq_cur');if(!e||e==='__admin__')return null;return fqGarantirStats((DB.get('fq_users')||{})[e]||null);}
 function saveU(u){const users=DB.get('fq_users')||{};users[u.email]=u;DB.set('fq_users',users);syncU(u);}
 function getGP(u){const g=u.aiPlan?.gym;return (g&&Object.keys(g).length)?g:DG;}
+// ── TREINO LIVRE libera o treino ──
+// Com o "Treino livre: ON" do painel, o aluno treina sem esperar a liberação
+// do personal: conta como treino liberado e, se ainda não tem plano próprio,
+// usa o plano padrão do app (Treino A, B e C, via getGP → DG) para marcar
+// séries e concluir com XP. Antes, o botão só destravava as semanas, e quem
+// não estava liberado ou não tinha plano continuava vendo "Treino em preparação".
+function fqTreinoLiberado(u){ return !!(u && (u.trainApproved || u.modoLivre)); }
+function fqTemPlanoGymParaTreinar(u){ return !!(u && ((u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length) || u.modoLivre)); }
 function getRP(u){const r=u.aiPlan?.run;return (r&&Object.keys(r).length)?r:DR;}
 function toggleMenu(){document.getElementById('nav-menu').classList.toggle('open');}
 document.addEventListener('click',e=>{if(!e.target.closest('.nav-av')&&!e.target.closest('.nav-menu'))document.getElementById('nav-menu').classList.remove('open');});
@@ -7222,22 +7187,169 @@ async function fqGravarAluno(modo,u,linhaPronta){
   }
   return res;
 }
-async function syncU(u){
+// ══ SINCRONIZAÇÃO DO ALUNO SEM DESFAZER O QUE O PAINEL SALVOU ══
+// Antes, syncU() mandava a ficha INTEIRA do celular a cada série marcada.
+// Se o personal salvou um plano pelo painel enquanto o app do aluno estava
+// aberto (ou em segundo plano, o que num PWA pode durar dias), a cópia velha
+// do celular voltava por cima e o plano novo sumia sem ninguém ver.
+// Agora o aparelho guarda uma "foto" (só um resumo de cada coluna) da última
+// versão que viu do servidor. Antes de gravar, ele relê a linha e decide
+// coluna por coluna:
+//  - mudou só no celular  -> envia
+//  - mudou só no servidor -> adota a do servidor (o painel mudou)
+//  - mudou nos dois       -> plano e liberação ficam com o servidor (painel);
+//                            o resto fica com o celular, como antes
+//  - igual                -> não envia
+// Se a linha ainda não existe (conta nova), grava a ficha inteira, como antes.
+// As gravações entram numa fila, uma de cada vez.
+const FQ_COLUNAS_DO_PAINEL=new Set(['ai_plan','run_inicio','run_week','run_done','gym_week','gym_done','treino_liberado','modo_livre','run_ajuste_lesao','pacote_config','estrategia_consultoria','consultoria_musc_entregues','personal_status']);
+const FQ_COLUNAS_FORA_DA_MESCLA=new Set(['id','ultimo_acesso','updated_at']);
+// Coluna do banco -> campo(s) do aluno no app (o resto é snake_case -> camelCase)
+const FQ_CAMPOS_ESPECIAIS={nome:['name'],treino_liberado:['trainApproved'],evals:['avaliacoes'],anamnese_geral:['anamneseGeral','anamneseDone'],anamnese_musculacao:['anamneseMusculacao','anamneseMuscDone'],anamnese_corrida:['anamneseCorrida','anamneseCorridaDone'],personal_status:['personalStatus','isPersonal']};
+function fqCamposDaColuna(col){
+  return FQ_CAMPOS_ESPECIAIS[col]||[col.replace(/_([a-z])/g,(m,c)=>c.toUpperCase())];
+}
+// JSON com as chaves em ordem: o banco (jsonb) devolve os objetos com outra
+// ordem de chaves, e isso não pode contar como mudança.
+function fqJSONEstavel(v){
+  if(v===undefined) return 'undefined';
+  return JSON.stringify(v,(k,x)=>(x&&typeof x==='object'&&!Array.isArray(x))
+    ? Object.keys(x).sort().reduce((o,c)=>{o[c]=x[c];return o;},{})
+    : x);
+}
+function fqResumo(v){
+  const str=fqJSONEstavel(v);
+  let h1=0xdeadbeef,h2=0x41c6ce57;
+  for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)+'.'+str.length.toString(36);
+}
+function fqResumoDaLinha(row){
+  const r={};
+  Object.keys(row).forEach(k=>{ if(!FQ_COLUNAS_FORA_DA_MESCLA.has(k)) r[k]=fqResumo(row[k]); });
+  return r;
+}
+function fqBaseSync(id){ const b=DB.get('fq_sync_base')||{}; return b[id]||null; }
+function fqGuardarBaseSync(id,resumos){
+  const b=DB.get('fq_sync_base')||{};
+  b[id]=resumos;
+  try{ DB.set('fq_sync_base',b); }catch(e){ console.warn('sync: não deu para guardar a base',e?.message||e); }
+}
+// Chamado quando o app acabou de trazer a ficha do servidor (abertura, login)
+function fqRegistrarBaseAluno(u){
+  if(u&&u.id) fqGuardarBaseSync(u.id,fqResumoDaLinha(userToRow(u)));
+}
+// Decide, coluna por coluna, o que enviar e o que adotar do servidor.
+// local e servidor são linhas no formato de userToRow; base são os resumos.
+// naoEnviar: colunas que o celular nunca manda (só recebe do servidor).
+function fqMesclarLinhas(local,servidor,base,naoEnviar){
+  const envio={}, adotar=[];
+  const chaves=new Set([...Object.keys(local),...Object.keys(servidor)]);
+  chaves.forEach(k=>{
+    if(FQ_COLUNAS_FORA_DA_MESCLA.has(k)) return;
+    const hL=fqResumo(local[k]), hS=fqResumo(servidor[k]);
+    if(hL===hS) return;
+    if(!(k in local) || (naoEnviar&&naoEnviar.has(k))){ adotar.push(k); return; } // o celular não manda esta coluna
+    if(!base || !(k in base)){
+      // Sem foto do servidor: o plano fica com o servidor; o resto vai do celular, como antes
+      if(FQ_COLUNAS_DO_PAINEL.has(k)) adotar.push(k); else envio[k]=local[k];
+      return;
+    }
+    const mudouAqui=hL!==base[k], mudouLa=hS!==base[k];
+    if(mudouAqui&&!mudouLa) envio[k]=local[k];
+    else if(!mudouAqui&&mudouLa) adotar.push(k);
+    else if(FQ_COLUNAS_DO_PAINEL.has(k)) adotar.push(k);
+    else envio[k]=local[k];
+  });
+  return {envio,adotar};
+}
+function fqAdotarDoServidor(u,servidorU,colunas){
+  const aplicar=alvo=>colunas.forEach(c=>fqCamposDaColuna(c).forEach(f=>{ alvo[f]=servidorU[f]; }));
+  aplicar(u);
+  // A cópia guardada no aparelho também (pode ser outro objeto que o recebido)
+  const users=DB.get('fq_users')||{};
+  if(users[u.email]){ aplicar(users[u.email]); DB.set('fq_users',users); }
+}
+let _fqFilaSync=Promise.resolve();
+function syncU(u){
+  const p=_fqFilaSync.then(()=>fqSyncExecutar(u));
+  _fqFilaSync=p.catch(()=>{});
+  return p;
+}
+async function fqSyncExecutar(u){
   if(!sb||!u){console.warn('sync: sem sb ou sem usuário');return;}
   if(!u.id){console.warn('sync: usuário sem id, não sincroniza');return;}
   try{
-    const{error}=await fqGravarAluno('upsert',u);
-    if(error){
-      console.error('sync falhou:',error.message,error);
-      // Não deixa o erro passar em silêncio — se a anamnese/plano não salvou no
-      // servidor, o aluno some com tudo assim que limpar o cache ou trocar de
-      // aparelho. Melhor avisar na hora do que descobrir dias depois.
-      fqToast('⚠️ Não foi possível salvar no servidor: '+error.message,'warn',6000);
+    // Treino livre (modo_livre) é decidido só pelo painel (admToggleModoLivre
+    // grava direto no banco): o aluno nunca envia esse campo.
+    const linha=userToRow(u);
+    const naoEnviar=new Set(['modo_livre']);
+    const linhaNova={...linha}; delete linhaNova.modo_livre;
+    const{data:atual,error:erroLeitura}=await sb.from('alunos').select('*').eq('id',u.id).single();
+    if(erroLeitura && erroLeitura.code!=='PGRST116'){
+      // Sem ler o servidor não dá para saber se o painel mudou algo: não grava
+      // por cima. O que está no celular vai na próxima sincronização.
+      console.error('sync falhou (leitura):',erroLeitura.message,erroLeitura);
+      fqToast('⚠️ Não foi possível salvar no servidor: '+erroLeitura.message,'warn',6000);
+      return;
     }
+    if(!atual){
+      // Conta nova: a linha ainda não existe, grava a ficha inteira
+      const{error}=await fqGravarAluno('upsert',u,linhaNova);
+      if(error){
+        console.error('sync falhou:',error.message,error);
+        fqToast('⚠️ Não foi possível salvar no servidor: '+error.message,'warn',6000);
+        return;
+      }
+      fqGuardarBaseSync(u.id,fqResumoDaLinha(linhaNova));
+      return;
+    }
+    const servidorU=rowToUser(atual);
+    const servidor=userToRow(servidorU);
+    const{envio,adotar}=fqMesclarLinhas(linha,servidor,fqBaseSync(u.id),naoEnviar);
+    if(adotar.length) fqAdotarDoServidor(u,servidorU,adotar);
+    const novaBase=fqResumoDaLinha(servidor);
+    if(Object.keys(envio).length){
+      envio.ultimo_acesso=linha.ultimo_acesso; envio.updated_at=linha.updated_at;
+      const{error}=await fqGravarAluno('update',u,envio);
+      if(error){
+        console.error('sync falhou:',error.message,error);
+        // Não deixa o erro passar em silêncio — se a anamnese/plano não salvou no
+        // servidor, o aluno some com tudo assim que limpar o cache ou trocar de
+        // aparelho. Melhor avisar na hora do que descobrir dias depois.
+        fqToast('⚠️ Não foi possível salvar no servidor: '+error.message,'warn',6000);
+        // A base passa a ser o que o servidor tem: o que mudou no celular
+        // continua diferente dela e vai na próxima vez.
+        fqGuardarBaseSync(u.id,novaBase);
+      }else{
+        Object.assign(novaBase,fqResumoDaLinha(envio));
+        fqGuardarBaseSync(u.id,novaBase);
+      }
+    }else{
+      fqGuardarBaseSync(u.id,novaBase);
+    }
+    if(adotar.some(c=>FQ_COLUNAS_DO_PAINEL.has(c))) fqAvisarPlanoAtualizado(u);
   }catch(e){
     console.error('sync falhou (exceção):',e.message,e);
     fqToast('⚠️ Não foi possível salvar no servidor: '+e.message,'warn',6000);
   }
+}
+function fqAvisarPlanoAtualizado(u){
+  fqToast('📋 Seu treino foi atualizado pelo seu personal.','info',6000);
+  try{
+    if(typeof loadApp==='function' && typeof document!=='undefined' && document.getElementById('sc-app')?.classList?.contains('active')===true) loadApp(u.email);
+  }catch(e){ console.warn('sync: não deu para redesenhar o app',e?.message||e); }
+}
+// Ao voltar para o app (PWA que ficou em segundo plano), confere se o painel
+// mudou o plano, no máximo uma vez por minuto. Sem mudança no celular, só lê.
+let _fqUltimaConferencia=0;
+function fqConferirServidor(){
+  const u=getU();
+  if(!u||!u.id||!sb) return Promise.resolve();
+  if(Date.now()-_fqUltimaConferencia<60000) return Promise.resolve();
+  _fqUltimaConferencia=Date.now();
+  return syncU(u);
 }
 // ── Versão pro ADMIN salvar o plano de OUTRO aluno ──
 // syncU() faz upsert (insere-ou-atualiza), e o Supabase avalia upsert contra
@@ -7341,6 +7453,7 @@ async function entrarComPerfil(u){
   if(u.email===ADMIN_EMAIL)u.isAdmin=true; // admin SEMPRE reconhecido pelo e-mail
   const users=DB.get('fq_users')||{};
   users[u.email]=u;DB.set('fq_users',users);DB.set('fq_cur',u.email);
+  fqRegistrarBaseAluno(u); // a ficha acabou de vir do servidor
   if(u.isAdmin){await loadAdmin();show('sc-adm');return;}
   // Solicitação de personal trainer: nunca cai na tela de trial/paywall nem
   // vira aluno comum — fica "em espera" até você decidir, ou vai direto pro
@@ -7726,6 +7839,8 @@ function checkAdminBtn() {
 async function doLogout(){
   if(!await fqConfirm('Sair da conta','Deseja realmente sair?','Sair','👋'))return;
   try{if(sb)await sb.auth.signOut();}catch(e){}
+  // Respostas do questionário de nutrição ficam só no aparelho: saem junto com a conta
+  try{ if(window.NUTRI) NUTRI.limparLocal(); }catch(e){}
   DB.del('fq_cur');show('sc-splash');
 }
 
@@ -7767,6 +7882,7 @@ async function doExcluirConta(){
     const users=DB.get('fq_users')||{};
     delete users[u.email];
     DB.set('fq_users',users);
+    try{ if(window.NUTRI) NUTRI.limparLocal(); }catch(e){}
     DB.del('fq_cur');
     await fqAlert(t('msg.97b8d32da9'),t('msg.0ad9b23446'),'✅');
     show('sc-splash');
@@ -7823,7 +7939,7 @@ function anamMontarQuiz(tipo){
   // mesmo texto a cada pergunta — então a caixa com o cabeçalho repetido
   // dentro fica só no caminho: tira o visual de "cartão" e esconde o texto
   // duplicado, sobrando só a pergunta em si.
-  root.querySelectorAll('.an-sec').forEach(sec=>{ sec.style.background='transparent'; sec.style.border='none'; sec.style.padding='0'; sec.style.margin='0'; });
+  root.querySelectorAll('.an-sec').forEach(sec=>{ sec.style.background='transparent'; sec.style.border='none'; sec.style.padding='0'; sec.style.margin='0 14px'; });
   root.querySelectorAll('.an-stt').forEach(stt=>{ stt.style.display='none'; });
   anamQuiz[tipo]={fgs,kickers,idx:0};
 }
@@ -8068,7 +8184,8 @@ async function submitAnamCorrida(){
   if(!ehPagoAgora) mcBruto = mcBruto.filter(v=>!PREMIUM_MC.includes(v));
   const especifica={
     mc:mcBruto,nivelCorrida:gr('nivelcorrida'),ritmoAtual:gv('a-ritmoatual'),
-    diasCorrida:gr('diascorrida'),dataProva:gv('a-dataprova'),
+    // Sem a pergunta de dias de corrida: as corridas por semana são as da planilha.
+    dataProva:gv('a-dataprova'),
     lesoes:gc('cg-lesoes-corrida'),dorInt:gr('dorint-corrida'),dorTempo:gr('dortempo-corrida'),
     temJoelho:gc('cg-lesoes-corrida').some(l=>l.includes('Joelho')),
     temLombar:gc('cg-lesoes-corrida').some(l=>l.includes('Lombar')||l.includes('Hérnia')),
@@ -8311,7 +8428,9 @@ function RD_perfil(an,semente){
     if(!(ritmoAtual>=3&&ritmoAtual<=15))ritmoAtual=null;
   }
 
-  // Dias por semana disponíveis pra correr (2 a 5 — nunca 1) e data da prova, se informada
+  // Dias por semana pra correr: a anamnese não pergunta mais (o plano segue os
+  // dias da planilha). Fica só para anamneses antigas e para os planos fixos,
+  // usados quando o periodizacao.js não carrega (padrão 3). Data da prova, se informada.
   const diasCorrida=parseInt((an.diasCorrida||'3x').replace(/\D/g,''))||3;
   const dataProva=an.dataProva||null;
 
@@ -9764,7 +9883,13 @@ function RD_gerarRun(p){
   const MIN_SEMANAS={'5':6,'10':8,'21':12,'42':16};
   const NOME_DIST={'5':'5km','10':'10km','21':'meia maratona','42':'maratona'};
   let aviso=null;
-  let semanasDesejadas=12; // padrão quando não há data de prova informada
+  // Motor da planilha do Rennan (periodizacao.js): mesmos 12 planos, ajustados
+  // ao prazo de cada aluno. Sem ele carregado, usa os planos fixos de antes.
+  const PL=(typeof window!=='undefined'&&window.PERIOD&&typeof window.PERIOD.planilhaDaAnamnese==='function')?window.PERIOD:null;
+  const FAIXA_PL={'5':'5k','10':'10k','21':'21k','42':'42k'};
+  const NIVEL_PL={ini:'iniciante',int:'intermediario',ava:'avancado'};
+  // padrão quando não há data de prova informada: 12 semanas, ou as semanas da planilha
+  let semanasDesejadas=PL?PL.semanasDaPlanilha(FAIXA_PL[distKey],NIVEL_PL[nivelKey]||'intermediario'):12;
   if(p.dataProva){
     const hoje=new Date(); hoje.setHours(0,0,0,0);
     const prova=new Date(p.dataProva+'T00:00:00');
@@ -9784,12 +9909,6 @@ function RD_gerarRun(p){
       }
     }
   }
-  const semanasKey=DURACOES_DISPONIVEIS.reduce((a,b)=>Math.abs(b-semanasDesejadas)<Math.abs(a-semanasDesejadas)?b:a);
-
-  const chavePlano=`${nivelKey}${distKey}d${freqKey}w${semanasKey}`;
-  const planoReal=RD_PLANOS_CORRIDA[chavePlano];
-  if(!planoReal)return {semanas:{},aviso};
-
   // Pace de referência (equivalente ao "pace de teste 3.200m")
   // Se o aluno informou o ritmo confortável real, usa ele (muito mais preciso).
   // Senão, estima pelo nível de corrida.
@@ -9809,10 +9928,6 @@ function RD_gerarRun(p){
   // Com betabloqueador a FC não sobe como o esperado: mostra esforço percebido no lugar.
   const zHR=(lo,hi)=>(p.lesoes&&p.lesoes.betabloqueador)?'pelo esforço percebido':`${Math.round(fcRep+res*lo)}-${Math.round(fcRep+res*hi)}bpm`;
   const ZONA_HR={Z1:zHR(.50,.60),Z2:zHR(.60,.70),Z3:zHR(.70,.80),Z4:zHR(.80,.90),Z5:zHR(.90,1.0)};
-
-  const semanasOrdenadas=Object.keys(planoReal).map(Number).sort((a,b)=>a-b);
-  const totalSemanas=semanasOrdenadas.length;
-  const run={};
 
   // ── VARIAÇÃO ENTRE ALUNOS: em qual dia da semana cada sessão cai ──
   // O CONTEÚDO de cada semana (volume, intensidade, taper) é trabalho de
@@ -9836,43 +9951,74 @@ function RD_gerarRun(p){
   }
   const seedDias=(p&&p.seed?p.seed:0);
 
-  semanasOrdenadas.forEach((wn)=>{
-    const sessoesReaisOrig=planoReal[String(wn)];
-    const diasRotacionados=RD_rotacionaDiasSemana(sessoesReaisOrig.map(sr=>sr.dia),seedDias);
-    const sessoesReais=sessoesReaisOrig.map((sr,i)=>({...sr,dia:diasRotacionados[i]}));
-    const sessions=sessoesReais.map(sr=>{
-      const m=RD_montarSessao(sr.codigo,RD_DIA_ABREV[sr.dia]||sr.dia,testPace);
-      if(!m)return null;
-      // segmento "principal" = o de maior duração entre os que não são aquecimento/desaceleração
-      const principais=m.segmentos.filter(s=>!['Aquecimento','Desaceleração'].includes(s.label));
-      const dominante=principais.reduce((a,s)=>(!a||s.min>a.min)?s:a,null)||m.segmentos[0];
-      const zonaDom=dominante?.zona||'Z2';
-      return {
-        day:m.dia,
-        type:RD_TIPO_TITULO[m.tipo]||m.tipo,
-        texto:m.texto,
-        dist:m.distKm>0?m.distKm+' km':(m.durMin+' min'),
-        distKm:m.distKm,
-        pace:dominante?RD_fmtPace(testPace/RD_ZONA_PCT[zonaDom]):'—',
-        fc:zonaDom+' '+ZONA_HR[zonaDom],
-        dur:'~'+m.durMin+' min',
-        blocos:m.blocos,
-        segmentos:m.segmentos,
-        tip:RD_TIPO_DICA[m.tipo]||'Respeite o ritmo indicado — a evolução vem da constância.'
-      };
-    }).filter(Boolean);
-
+  // Uma sessão no formato da tela de corrida, a partir do código do catálogo.
+  function montarSessao(codigo,diaAbrev){
+    const m=RD_montarSessao(codigo,diaAbrev,testPace);
+    if(!m)return null;
+    // segmento "principal" = o de maior duração entre os que não são aquecimento/desaceleração
+    const principais=m.segmentos.filter(s=>!['Aquecimento','Desaceleração'].includes(s.label));
+    const dominante=principais.reduce((a,s)=>(!a||s.min>a.min)?s:a,null)||m.segmentos[0];
+    const zonaDom=dominante?.zona||'Z2';
+    return {
+      day:m.dia,
+      type:RD_TIPO_TITULO[m.tipo]||m.tipo,
+      texto:m.texto,
+      dist:m.distKm>0?m.distKm+' km':(m.durMin+' min'),
+      distKm:m.distKm,
+      pace:dominante?RD_fmtPace(testPace/RD_ZONA_PCT[zonaDom]):'—',
+      fc:zonaDom+' '+ZONA_HR[zonaDom],
+      dur:'~'+m.durMin+' min',
+      blocos:m.blocos,
+      segmentos:m.segmentos,
+      tip:RD_TIPO_DICA[m.tipo]||'Respeite o ritmo indicado — a evolução vem da constância.',
+      codigo
+    };
+  }
+  function fecharSemana(wn,sessions,ehUltima){
     // Volume total da semana (soma real de todas as sessões, em km)
     const volumeSemana=Math.round(sessions.reduce((a,s)=>a+s.distKm,0)*10)/10;
     const tiposDaSemana=[...new Set(sessions.map(s=>s.type))];
-
-    const ehUltima=wn===semanasOrdenadas[semanasOrdenadas.length-1];
     const sessaoDestaque=sessions.reduce((a,s)=>(!a||s.distKm>a.distKm)?s:a,null);
     const metaTxt=ehUltima
       ?`🏁 Semana da PROVA — ${sessaoDestaque?sessaoDestaque.dist:distKey+'km'}! O grande dia chegou`
       :`${volumeSemana}km na semana · ${tiposDaSemana.join(' + ')}`;
-
     run['Semana '+wn]={meta:metaTxt,sessions,volumeSemana};
+  }
+  const run={};
+
+  if(PL){
+    // Planilha: as corridas por semana são as da planilha (a metodologia manda,
+    // não os dias que o aluno disse ter). Com mais semanas que a planilha, o
+    // plano dela fica no fim e o plano da distância menor vem antes (a prova
+    // dele vira teste); com menos, o começo é cortado.
+    const DIA_CHEIO={};
+    Object.keys(RD_DIA_ABREV).forEach(k=>{DIA_CHEIO[RD_DIA_ABREV[k]]=k;});
+    const semanasPl=PL.planilhaDaAnamnese({faixa:FAIXA_PL[distKey],nivel:NIVEL_PL[nivelKey]||'intermediario',semanas:semanasDesejadas,posicao:'fim'});
+    if(!semanasPl.length)return {semanas:{},aviso};
+    semanasPl.forEach((sem,i)=>{
+      const rot=RD_rotacionaDiasSemana(sem.treinos.map(t=>DIA_CHEIO[t[0]]||t[0]),seedDias);
+      const sessions=sem.treinos.map(([,codigo,marca],k)=>{
+        const s=montarSessao(codigo,RD_DIA_ABREV[rot[k]]||rot[k]);
+        return s&&marca==='teste'?PL.testeDaPlanilha(s):s;
+      }).filter(Boolean);
+      fecharSemana(i+1,sessions,i===semanasPl.length-1);
+    });
+    return {semanas:run,aviso,ajusteSaude:ajusteSaudeRun,planilha:true};
+  }
+
+  // Sem o motor da planilha: planos fixos por frequência e duração (como antes).
+  const semanasKey=DURACOES_DISPONIVEIS.reduce((a,b)=>Math.abs(b-semanasDesejadas)<Math.abs(a-semanasDesejadas)?b:a);
+
+  const chavePlano=`${nivelKey}${distKey}d${freqKey}w${semanasKey}`;
+  const planoReal=RD_PLANOS_CORRIDA[chavePlano];
+  if(!planoReal)return {semanas:{},aviso};
+
+  const semanasOrdenadas=Object.keys(planoReal).map(Number).sort((a,b)=>a-b);
+  semanasOrdenadas.forEach((wn)=>{
+    const sessoesReaisOrig=planoReal[String(wn)];
+    const diasRotacionados=RD_rotacionaDiasSemana(sessoesReaisOrig.map(sr=>sr.dia),seedDias);
+    const sessions=sessoesReaisOrig.map((sr,i)=>montarSessao(sr.codigo,RD_DIA_ABREV[diasRotacionados[i]]||diasRotacionados[i])).filter(Boolean);
+    fecharSemana(wn,sessions,wn===semanasOrdenadas[semanasOrdenadas.length-1]);
   });
 
   return {semanas:run,aviso,ajusteSaude:ajusteSaudeRun};
@@ -10174,7 +10320,7 @@ Sessões de corrida: incluir campo "estrutura" com divisão do treino (aquecimen
 async function checkPay(){
   const u=getU();if(!u)return;
   const fresh=await loadUDB(u.id);const users=DB.get('fq_users')||{};
-  if(fresh&&fresh.trainApproved){users[u.email]={...users[u.email],...fresh};DB.set('fq_users',users);loadApp(u.email);show('sc-app');}
+  if(fresh&&fresh.trainApproved){users[u.email]={...users[u.email],...fresh};DB.set('fq_users',users);fqRegistrarBaseAluno(fresh);loadApp(u.email);show('sc-app');}
   else{fqToast(t('msg.b940ef6da4'),'warn');}
 }
 
@@ -12587,7 +12733,11 @@ function loadApp(email){
     };
     setInterval(_checarSeNaoExpirado, 60000);
     document.addEventListener('visibilitychange', ()=>{
-      if(document.visibilityState==='visible') _checarSeNaoExpirado();
+      if(document.visibilityState==='visible'){
+        _checarSeNaoExpirado();
+        // Traz o plano que o personal salvou enquanto o app estava parado
+        if(document.getElementById('sc-app')?.classList.contains('active')) fqConferirServidor().catch(()=>{});
+      }
     });
   }
   // BUGFIX: numa abertura "fria" do app (ícone na tela, não retomando de
@@ -12608,7 +12758,7 @@ function loadApp(email){
   BADGES.forEach(b=>{if(b.c(u)&&!u.badges.includes(b.id))u.badges.push(b.id);});
   DB.set('fq_users',users);
   // Nav
-  document.getElementById('streak-val').textContent=(u.streak||1)+streakFlame(u.streak||1);
+  document.getElementById('streak-val').textContent=(u.streak||1)+'d'+streakFlame(u.streak||1);
   // Home profile card
   const homeName=document.getElementById('home-name');if(homeName)homeName.textContent=u.name||'Atleta';
   _safe(()=>updateAvatarDisplays(u),'avatar');
@@ -12663,6 +12813,8 @@ function loadApp(email){
   _safe(()=>renderHomePrograms(u),'programas');
   _safe(()=>renderHomeResumo(u),'homeResumo');
   _safe(()=>renderTreinosTab(u),'treinosTab');
+  // Novo layout (Início e Musculação), em novo-layout.js
+  if(typeof NL!=='undefined' && NL.render) _safe(()=>NL.render(u),'novoLayout');
 }
 
 // ══ HISTORY ══
@@ -14305,12 +14457,24 @@ function concluirTreinoProprio(){
   const exs=(u.meuTreino?.dias?.[MT_DIA_ATUAL])||[];
   if(!exs.length){ fqToast(t('msg.5f8256ebf6'),'warn'); return; }
 
+  // Mesma regra do treino do plano: cada treino conta XP uma vez. Aqui não
+  // há semanas, então vale uma vez por dia do Meu Treino em cada data. Antes,
+  // tocar de novo no botão dava +40 XP a cada toque.
+  const hojeMT=new Date().toLocaleDateString('pt-BR');
+  if(!u.meuTreinoFeito) u.meuTreinoFeito={};
+  const chaveMT=`${hojeMT}_${MT_DIA_ATUAL}`;
+  if(u.meuTreinoFeito[chaveMT]){ fqToast('Esse treino já foi concluído hoje. O XP conta uma vez por dia.','warn',4000); return; }
+  u.meuTreinoFeito={[chaveMT]:true, ...Object.fromEntries(Object.entries(u.meuTreinoFeito).filter(([k])=>k.startsWith(hojeMT+'_')))};
+
   u.xp=(u.xp||0)+40;
   u.coins=(u.coins||0)+8;
   u.stats=u.stats||{}; u.stats.treinos=(u.stats.treinos||0)+1;
-  u.level=Math.max(1,Math.floor((u.xp||0)/500)+1);
+  // Mesmo cálculo de nível do resto do app (completeWk): sobe ao chegar em
+  // nível×1000 e o XP recomeça. A conta antiga (XP÷500) fazia o aluno CAIR de
+  // nível ao concluir o Meu Treino (ex.: nível 3 com 420 XP virava nível 1).
+  if((u.xp||0)>=(u.level||1)*1000){ u.level=(u.level||1)+1; u.xp=0; setTimeout(()=>fqToast(t('msg.e4f2eae161')+(u.level||1)+'!','ok',5000),200); }
   u.workoutHistory=u.workoutHistory||[];
-  u.workoutHistory.push({date:new Date().toISOString(), day:MT_DIA_ATUAL+' (meu treino)', exercises:exs.map(e=>e.nome)});
+  u.workoutHistory.push({date:hojeMT, day:MT_DIA_ATUAL+' (meu treino)', exercises:exs.map(e=>e.nome)});
   atualizarStreak(u);
   saveU(u);
   fqToast(t('msg.5aedc0e17a'),'ok');
@@ -14332,7 +14496,7 @@ function renderGym(u){
   // Anamnese de musculação já respondida, mas o treino ainda não foi gerado
   // (o aluno precisa tocar em "Gerar meu treino" — não é mais automático).
   const jaTemPlanoGym = u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length;
-  if(u.anamneseMuscDone && !jaTemPlanoGym){
+  if(u.anamneseMuscDone && !jaTemPlanoGym && !u.modoLivre){
     document.getElementById('gym-hero-tag').textContent='PRONTO PARA COMEÇAR';
     document.getElementById('gym-hero-title').textContent='Sua anamnese está pronta';
     document.getElementById('gym-hero-sub').textContent='Toque no botão para montar seu treino';
@@ -14350,7 +14514,7 @@ function renderGym(u){
   }
   const _twGym=document.getElementById('gym-troca-wrap'); if(_twGym)_twGym.innerHTML='';
   const P=getGP(u);const wks=Object.keys(P);curGymWeek=`Semana ${u.gymWeek||1}`;const prog=P[curGymWeek]||P[wks[0]]||{fase:'',days:{}};if(!P[curGymWeek]&&wks[0])curGymWeek=wks[0];
-  if(!u.trainApproved){
+  if(!fqTreinoLiberado(u)){
     document.getElementById('gym-hero-tag').textContent='EM BREVE';
     document.getElementById('gym-hero-title').textContent='Treino Personalizado';
     document.getElementById('gym-hero-sub').textContent='Aguardando liberação do seu treino...';
@@ -14417,18 +14581,12 @@ async function alunoRenomearDia(w, day){
   fqToast(`Dia renomeado pra "${nomeFinal}".`,'ok',3000);
 }
 function selGD(w,d,el){const u=getU();if(!u)return;curGymDay=d;document.querySelectorAll('#gym-day-btns .wk-day-btn').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderGymDay(w,d,u);}
-function renderGymDay(w,d,u){
-  // Rede de segurança: sem aprovação e sem plano real, não desenha exercício
-  // nenhum aqui — evita mostrar o molde padrão (DG) como se fosse o treino
-  // de verdade do aluno, não importa por qual caminho a função foi chamada.
-  const temPlanoReal=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
-  if(!u.trainApproved || !temPlanoReal){ const el=document.getElementById('gym-exercises'); if(el) el.innerHTML=''; return; }
-  const P=getGP(u);const exs=P[w].days[d];const dk=`${w}_${d}`;const dayDone=u.gymDone&&u.gymDone[dk];
-  // ── MODO TURBO ──
-  // Aplicado na exibição (não no plano salvo), então ligar/desligar é instantâneo
-  // e não regera nem altera o treino que o Rennan montou.
-  // Segurança: reaproveita as mesmas travas do motor — nada de técnica de falha em
-  // composto pesado, pliometria, cardio ou isometria, e nada para quem tem risco cardíaco.
+// ── MODO TURBO e TREINO EXPRESS, separados de renderGymDay para que a tela
+// antiga e o novo layout (novo-layout.js) mostrem exatamente o mesmo treino.
+// Mesma lógica de antes, só mudou de lugar.
+// Turbo: aplicado na exibição (não no plano salvo). Devolve quantas técnicas
+// foram aplicadas nos objetos de `exs`.
+function fqAplicarTurbo(u, w, exs){
   const turbo = fqTurboOn();
   let turboAplicados = 0;
   if(turbo){
@@ -14474,6 +14632,82 @@ function renderGymDay(w,d,u){
       });
     }
   }
+  return turboAplicados;
+}
+// Express: só os exercícios principais (os primeiros da lista). Nunca mexe no
+// plano salvo, e os índices dos exibidos são os mesmos do plano completo.
+function fqExerciciosExibidos(exs, expressOn){
+  return expressOn ? exs.slice(0, Math.max(1, Math.ceil(exs.length*0.6))) : exs;
+}
+// ── Exercícios combinados (bi-set, tri-set...) na tela do aluno ──
+// O painel marca os exercícios da combinação com o mesmo comboId e deixa os
+// dois sempre um embaixo do outro (ver admDefinirCombo). Aqui um grupo é uma
+// sequência de exercícios VIZINHOS com o mesmo comboId (2 ou mais). Se o
+// Express cortar um deles, ou um exercício sumir do banco, o que sobrou sozinho
+// volta a ser um exercício comum. `existe` (opcional) diz quais índices
+// aparecem na tela; os que não aparecem são pulados sem quebrar o grupo.
+// Devolve, para cada índice, null ou {id, pos, tam, membros}.
+function fqGruposCombo(lista, existe){
+  const info = (lista||[]).map(()=>null);
+  let i = 0;
+  while(i < info.length){
+    const ed = lista[i];
+    if(!ed || !ed.comboId || (existe && !existe[i])){ i++; continue; }
+    const membros = [i];
+    let j = i + 1;
+    while(j < info.length){
+      if(existe && !existe[j]){ j++; continue; }
+      if(lista[j] && lista[j].comboId === ed.comboId){ membros.push(j); j++; }
+      else break;
+    }
+    if(membros.length >= 2) membros.forEach((ix, pos)=>{ info[ix] = { id: ed.comboId, pos, tam: membros.length, membros }; });
+    i = j;
+  }
+  return info;
+}
+function fqNomeCombo(tam){ return tam === 2 ? 'Bi-set' : tam === 3 ? 'Tri-set' : 'Circuito'; }
+// Séries já marcadas de um exercício do dia (mesmas chaves do chkSet).
+function fqSeriesFeitasEx(u, w, d, ei, sets){
+  let n = 0;
+  for(let s = 0; s < (Number(sets)||1); s++){ if(u && u.gymDone && u.gymDone[`${w}_${d}_${ei}_s${s}`]) n++; }
+  return n;
+}
+// Descanso depois de marcar a série `si` de um exercício combinado:
+// false = sem descanso (ainda falta outro exercício do grupo nesta rodada),
+// true = descansar (a rodada fechou e ainda tem série no grupo),
+// null = exercício comum, segue a regra de sempre.
+function fqDescansoCombo(u, w, d, lista, ei, si, existe){
+  const g = fqGruposCombo(lista, existe)[ei];
+  if(!g) return null;
+  const rodada = si + 1;
+  const sets = ix => Number(lista[ix].sets) || 1;
+  const devendoRodada = g.membros.some(ix => ix !== ei && sets(ix) >= rodada && fqSeriesFeitasEx(u, w, d, ix, sets(ix)) < rodada);
+  if(devendoRodada) return false;
+  return g.membros.some(ix => fqSeriesFeitasEx(u, w, d, ix, sets(ix)) < sets(ix));
+}
+// Lista do dia exatamente como a tela mostra (com o Express aplicado), e
+// quais exercícios existem no banco. Os índices são os mesmos do chkSet.
+function fqListaDoDiaExibida(u, w, d){
+  const P = getGP(u);
+  const todos = (P && P[w] && P[w].days && P[w].days[d]) || null;
+  if(!todos) return null;
+  const lista = fqExerciciosExibidos(todos, fqExpressOn());
+  return { lista, existe: lista.map(ed => !!(ed && getExById(ed.id, u))) };
+}
+function renderGymDay(w,d,u){
+  // Rede de segurança: sem aprovação e sem plano real, não desenha exercício
+  // nenhum aqui — evita mostrar o molde padrão (DG) como se fosse o treino
+  // de verdade do aluno, não importa por qual caminho a função foi chamada.
+  if(!fqTreinoLiberado(u) || !fqTemPlanoGymParaTreinar(u)){ const el=document.getElementById('gym-exercises'); if(el) el.innerHTML=''; return; }
+  const P=getGP(u);const exs=P[w].days[d];const dk=`${w}_${d}`;const dayDone=u.gymDone&&u.gymDone[dk];
+  // ── MODO TURBO ──
+  // Aplicado na exibição (não no plano salvo), então ligar/desligar é instantâneo
+  // e não regera nem altera o treino que o Rennan montou.
+  // Segurança: reaproveita as mesmas travas do motor — nada de técnica de falha em
+  // composto pesado, pliometria, cardio ou isometria, e nada para quem tem risco cardíaco.
+  const turbo = fqTurboOn();
+  const turboAplicados = fqAplicarTurbo(u, w, exs);
+
   const btnTurbo = document.getElementById('gym-turbo-btn');
   if(btnTurbo){
     btnTurbo.innerHTML = `<button onclick="toggleTurbo()" style="width:100%;background:${turbo?'linear-gradient(135deg,#E10600,#B80500)':'var(--s)'};color:${turbo?'#fff':'var(--t2)'};border:1px solid ${turbo?'transparent':'var(--b)'};border-radius:12px;padding:13px;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
@@ -14493,7 +14727,7 @@ function renderGymDay(w,d,u){
   // intactos, pra próxima vez que o modo Express estiver desligado.
   const expressOn = fqExpressOn();
   const exsTodos = exs;
-  const exsExibidos = expressOn ? exsTodos.slice(0, Math.max(1, Math.ceil(exsTodos.length*0.6))) : exsTodos;
+  const exsExibidos = fqExerciciosExibidos(exsTodos, expressOn);
   const cortados = exsTodos.length - exsExibidos.length;
   const btnExpress = document.getElementById('gym-express-btn');
   if(btnExpress){
@@ -14522,6 +14756,7 @@ function renderGymDay(w,d,u){
       </div>
     </div>`;
 
+  const gruposCombo=fqGruposCombo(exsExibidos, exsExibidos.map(e=>!!getExById(e.id)));
   const idxAtivo=exsExibidos.findIndex((e,ii)=>{ for(let s=0;s<(e.sets||1);s++){ if(!(u.gymDone&&u.gymDone[`${w}_${d}_${ii}_s${s}`])) return true; } return false; });
   document.getElementById('gym-exercises').innerHTML=cabecalhoProgresso+exsExibidos.map((ed,i)=>{
     const ex=getExById(ed.id);if(!ex)return '';
@@ -14529,21 +14764,27 @@ function renderGymDay(w,d,u){
     // Bi-set combinado (ver admDefinirCombo, no editor do admin): os dois
     // exercícios da dupla já ficam sempre adjacentes, então basta olhar o
     // vizinho imediato pra saber se este card é o topo ou a base do par.
-    const combTopo = ed.comboId && exsExibidos[i+1] && exsExibidos[i+1].comboId===ed.comboId;
-    const combBase = ed.comboId && exsExibidos[i-1] && exsExibidos[i-1].comboId===ed.comboId;
+    // Grupo de 2 ou mais (fqGruposCombo): topo, meio ou base do grupo.
+    const gCombo = gruposCombo[i];
+    const combTopo = !!(gCombo && gCombo.pos < gCombo.tam-1);
+    const combBase = !!(gCombo && gCombo.pos > 0);
+    const parceiroIdx = combTopo ? gCombo.membros[gCombo.pos+1] : -1;
+    const primeiroIdx = gCombo ? gCombo.membros[0] : -1;
     const proximo = (!combTopo && exsExibidos[i+1]) ? getExById(exsExibidos[i+1].id) : null;
     // Apelido pessoal (ver admAbrirRenomearEx) tem prioridade sobre o nome
     // normal do banco — só muda a exibição pra ESTE aluno, nunca o resto.
     const nomeEx = u.nomesPersonalizados?.[ex.id] || exNome(ex);
-    const estiloCombo = combTopo ? 'border-bottom:none;border-radius:14px 14px 0 0;margin-bottom:0;border-color:rgba(52,152,219,.45)!important'
-                       : combBase ? 'border-top:none;border-radius:0 0 14px 14px;margin-top:-1px;border-color:rgba(52,152,219,.45)!important' : '';
+    const azulCombo = 'border-color:rgba(52,152,219,.6)!important;border-left:3px solid #3498db!important';
+    const estiloCombo = (combTopo && combBase) ? `border-top:none;border-bottom:none;border-radius:0;margin:-1px 0 0;${azulCombo}`
+                       : combTopo ? `border-bottom:none;border-radius:14px 14px 0 0;margin-bottom:0;${azulCombo}`
+                       : combBase ? `border-top:none;border-radius:0 0 14px 14px;margin-top:-1px;${azulCombo}` : '';
     let exConcl=true; for(let s=0;s<(ed.sets||1);s++){ if(!(u.gymDone&&u.gymDone[`${w}_${d}_${i}_s${s}`])) { exConcl=false; break; } }
     return `<div class="ep-card ${ed.turbo?'ep-turbo':''} ${i===idxAtivo?'ep-ativo open':''}" id="ep-${i}" data-idx="${i}" style="${estiloCombo}">
       <div class="ep-header" onclick="togEp(${i})">
         <div class="ep-drag-handle" style="display:flex;align-items:center;justify-content:center;flex-shrink:0;width:18px;color:var(--mu);font-size:14px;letter-spacing:-1px;margin-right:2px" title="Segure e arraste pra reordenar">⠿</div>
         <div class="ep-num ${(dayDone||exConcl)?'done':''}">${(dayDone||exConcl)?'✓':i+1}</div>
         <div class="ep-info"><div class="ep-title">${nomeEx} <button onclick="event.stopPropagation();abrirFichaExercicio('${escJs(ex.id)}')" style="background:rgba(255,255,255,.08);border:1px solid var(--b);color:var(--t2);border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;padding:0;line-height:1" title="Ver ficha completa">ℹ️</button></div><div class="ep-sub">${ex.muscle} · ${ex.equipment}</div></div>
-        <div class="ep-chips">${ed.comboId?`<span class="ep-chip" style="background:rgba(52,152,219,.18);color:#5dade2;border:1px solid rgba(52,152,219,.4)">🔗 Bi-set</span>`:''}<span class="ep-chip">${ed.sets}×${ed.reps}</span><span class="ep-chip">⏱${ed.rest||60}s</span>${ed.tecnica?`<span class="ep-chip" style="background:${ed.turbo?'rgba(46,204,113,.18)':'rgba(225,6,0,.18)'};color:${ed.turbo?'#2ecc71':'#ff5a63'};border:1px solid ${ed.turbo?'rgba(46,204,113,.4)':'rgba(225,6,0,.35)'}">${ed.turbo?'⚡':'🔥'} ${ed.tecnica}</span>`:''}</div>
+        <div class="ep-chips">${gCombo?`<span class="ep-chip" style="background:rgba(52,152,219,.18);color:#5dade2;border:1px solid rgba(52,152,219,.4)">🔗 ${fqNomeCombo(gCombo.tam)} ${gCombo.pos+1}/${gCombo.tam}</span>`:''}<span class="ep-chip">${ed.sets}×${ed.reps}</span><span class="ep-chip">⏱${ed.rest||60}s</span>${ed.tecnica?`<span class="ep-chip" style="background:${ed.turbo?'rgba(46,204,113,.18)':'rgba(225,6,0,.18)'};color:${ed.turbo?'#2ecc71':'#ff5a63'};border:1px solid ${ed.turbo?'rgba(46,204,113,.4)':'rgba(225,6,0,.35)'}">${ed.turbo?'⚡':'🔥'} ${ed.tecnica}</span>`:''}</div>
         <span class="ep-chv">▾</span>
       </div>
       <div class="ep-body">
@@ -14571,10 +14812,10 @@ function renderGymDay(w,d,u){
             </div>`;
           }).join('')}
         </div>
-        ${combTopo?`<div class="proximo-ex-preview" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3)"><span style="opacity:.8;color:#5dade2;font-weight:700">🔗 Sem descanso — continue direto com:</span><span style="font-weight:700;color:var(--text-primary)">${u.nomesPersonalizados?.[exsExibidos[i+1].id]||exNome(getExById(exsExibidos[i+1].id))}</span><span style="opacity:.7">${exsExibidos[i+1].sets}×${exsExibidos[i+1].reps}</span></div>`
-        :proximo?`<div class="proximo-ex-preview"><span style="opacity:.6">${t('ui.f9dbeb6d7d')}</span><span style="font-weight:700;color:var(--text-primary)">${u.nomesPersonalizados?.[exsExibidos[i+1].id]||exNome(proximo)}</span><span style="opacity:.7">${exsExibidos[i+1].sets}×${exsExibidos[i+1].reps}</span></div>`:''}
+        ${combTopo?`<div class="proximo-ex-preview" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3)"><span style="opacity:.8;color:#5dade2;font-weight:700">🔗 Sem descanso — continue direto com:</span><span style="font-weight:700;color:var(--text-primary)">${escHtml(u.nomesPersonalizados?.[exsExibidos[parceiroIdx].id]||exNome(getExById(exsExibidos[parceiroIdx].id)))}</span><span style="opacity:.7">${exsExibidos[parceiroIdx].sets}×${exsExibidos[parceiroIdx].reps}</span></div>`
+        :(combBase?`<div class="proximo-ex-preview" style="background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3)"><span style="opacity:.8;color:#5dade2;font-weight:700">🔁 Fim da rodada: descanse ${Number(ed.rest)||60}s e volte para</span><span style="font-weight:700;color:var(--text-primary)">${escHtml(u.nomesPersonalizados?.[exsExibidos[primeiroIdx].id]||exNome(getExById(exsExibidos[primeiroIdx].id)))}</span><span style="opacity:.7">até fechar as séries</span></div>`:'')+(proximo?`<div class="proximo-ex-preview"><span style="opacity:.6">${t('ui.f9dbeb6d7d')}</span><span style="font-weight:700;color:var(--text-primary)">${u.nomesPersonalizados?.[exsExibidos[i+1].id]||exNome(proximo)}</span><span style="opacity:.7">${exsExibidos[i+1].sets}×${exsExibidos[i+1].reps}</span></div>`:'')}
       </div>
-    </div>${combTopo?`<div style="text-align:center;font-size:9.5px;font-weight:800;color:#5dade2;background:rgba(52,152,219,.1);border-left:1px solid rgba(52,152,219,.4);border-right:1px solid rgba(52,152,219,.4);padding:3px 0;letter-spacing:.3px;margin:-1px 0 0">🔗 BI-SET — sem descanso entre os dois</div>`:''}`;
+    </div>${combTopo?`<div style="text-align:center;font-size:9.5px;font-weight:800;color:#5dade2;background:rgba(52,152,219,.1);border-left:3px solid #3498db;border-right:1px solid rgba(52,152,219,.6);padding:3px 0;letter-spacing:.3px;margin:-1px 0 0">${gCombo.pos===0?`🔗 ${fqNomeCombo(gCombo.tam).toUpperCase()} — sem descanso entre ${gCombo.tam===2?'os dois':'eles'}`:'↓ sem descanso'}</div>`:''}`;
   }).join('');
   initGifCanvases(document.getElementById('gym-exercises'));
   // liga o arrastar-pra-reordenar nos cards recém-desenhados
@@ -14754,14 +14995,22 @@ function saveRepsRealizados(lk,ei,si){
   DB.set('fq_users',users);
   if(typeof syncU==='function') syncU(u).catch(()=>{});
 }
-function chkSet(w,d,ei,si,total,rest,lk){
+// `carga` é opcional: o novo layout (novo-layout.js) passa a carga direto,
+// porque a Ficha em andamento não tem os campos ci-ei-si da tela antiga.
+function chkSet(w,d,ei,si,total,rest,lk,carga){
   const email=DB.get('fq_cur');const users=DB.get('fq_users')||{};const u=users[email];if(!u)return;
   const sk=`${w}_${d}_${ei}_s${si}`;if(!u.gymDone)u.gymDone={};if(u.gymDone[sk])return;
-  u.gymDone[sk]=true;const v=document.getElementById(`ci-${ei}-${si}`)?.value||'';
+  u.gymDone[sk]=true;const v=(carga!==undefined&&carga!==null)?String(carga):(document.getElementById(`ci-${ei}-${si}`)?.value||'');
   if(!u.loadHistory)u.loadHistory={};if(v)u.loadHistory[`${lk}_s${si}`]=v;DB.set('fq_users',users);
   const chk=document.getElementById(`sc-${ei}-${si}`);if(chk){chk.classList.add('ck');chk.textContent='✓';}
   const row=document.getElementById(`sr-${ei}-${si}`);if(row)row.classList.add('done');
-  if(si<total-1)startTimer(rest);
+  // Bi-set/tri-set: entre os exercícios do grupo não tem descanso. O
+  // cronômetro só abre quando a rodada do grupo fecha (último exercício da
+  // rodada), com o descanso desse último.
+  let descCombo = null;
+  try{ const ld = fqListaDoDiaExibida(u, w, d); if(ld) descCombo = fqDescansoCombo(u, w, d, ld.lista, ei, si, ld.existe); }catch(e){}
+  if(descCombo === true) startTimer(rest);
+  else if(descCombo === null && si<total-1) startTimer(rest);
   // BUGFIX: cada série marcada também nunca sincronizava — se o aluno
   // fechasse o app no meio do treino (comum — treino leva 30-60+ min), tudo
   // que não tivesse chegado no "Concluir treino" ficava só no celular,
@@ -15138,8 +15387,30 @@ function fqRunSegCor(seg){
 // que é o que dá aquele visual "LONGÃO DE 11KM EM RITMO CONFORTÁVEL (Z2)".
 // Com mais de um (ex: progressivo em blocos), cada bloco vira "Parte
 // principal N" com seu próprio tempo e referência de pace/zona.
+// Blocos escritos pelo personal no editor de corrida (sx.blocosEditados), ou
+// uma sessão sem segmentos: cada linha vira um bloco. "Rótulo: texto (N min)"
+// usa o rótulo e o tempo; qualquer outra linha vira "Bloco N".
+function fqRunBlocosEscritos(s){
+  const linhas=(s.blocos||[]).map(x=>String(x||'').trim()).filter(Boolean);
+  if(!linhas.length) return '';
+  const ROT=/^(aquecimento|parte principal(?: \d+)?|desacelera[çc][ãa]o|volta [àa] calma|principal)\s*:\s*/i;
+  const itens=linhas.map((l,i)=>{
+    const m=ROT.exec(l);
+    let titulo=m?m[1].charAt(0).toUpperCase()+m[1].slice(1):'Bloco '+(i+1);
+    let texto=m?l.slice(m[0].length):l;
+    let valor='';
+    const t=/\((\d{1,3})\s*min\)\s*$/i.exec(texto);
+    if(t){ valor=t[1]+' min'; texto=texto.slice(0,t.index).trim(); }
+    const label=/^aquecimento/i.test(titulo)?'Aquecimento':(/^(desacelera|volta)/i.test(titulo)?'Desaceleração':'Parte principal');
+    return {titulo,texto,valor,label,min:t?parseInt(t[1],10):0};
+  });
+  const comTempo=itens.every(x=>x.min>0);
+  const bar=comTempo?`<div class="run-bar">${itens.map(x=>`<div style="flex:${x.min};background:${fqRunSegCor(x)}"></div>`).join('')}</div>`:'';
+  return bar+`<div class="run-blocos">${itens.map(x=>`<div class="run-bloco" style="border-left-color:${fqRunSegCor(x)}"><div class="run-bloco-hd"><span>${escHtml(x.titulo)}</span><span>${escHtml(x.valor)}</span></div><div class="run-bloco-detalhe">${escHtml(x.texto)}</div></div>`).join('')}</div>`;
+}
 function fqRunBarEBlocos(s){
   const segmentos=s.segmentos||[];
+  if(s.blocosEditados || (!segmentos.length && (s.blocos||[]).length)) return fqRunBlocosEscritos(s);
   if(!segmentos.length) return '';
   const principaisCount=segmentos.filter(sg=>sg.label!=='Aquecimento'&&sg.label!=='Desaceleração').length;
   const bar=segmentos.map(sg=>`<div style="flex:${Math.max(sg.min,1)};background:${fqRunSegCor(sg)}"></div>`).join('');
@@ -15153,8 +15424,10 @@ function fqRunBarEBlocos(s){
     else{
       principalIdx++;
       titulo=principaisCount>1?`Parte principal ${principalIdx}`:'Parte principal';
-      valor=(principaisCount===1&&s.distKm>0)?(s.distKm+' km'):(sg.min+' min');
-      detalhe=(principaisCount===1&&s.texto)?s.texto:sg.ref;
+      // sg.proprio: a parte principal tem descrição própria (ex.: "2 x 2,1 km
+      // em ritmo de limiar"), sem o aquecimento e a volta à calma do texto.
+      valor=(principaisCount===1&&s.distKm>0&&!sg.proprio)?(s.distKm+' km'):(sg.min+' min');
+      detalhe=(principaisCount===1&&s.texto&&!sg.proprio)?s.texto:sg.ref;
     }
     return `<div class="run-bloco" style="border-left-color:${fqRunSegCor(sg)}"><div class="run-bloco-hd"><span>${titulo}</span><span>${valor}</span></div><div class="run-bloco-detalhe">${detalhe}</div></div>`;
   }).join('');
@@ -15959,6 +16232,8 @@ window.addEventListener('popstate', function(){
     _fqNavegandoViaVoltar = false;
     return;
   }
+  // Prioridade 1b: telas do novo layout (Técnica volta pra ficha; durante o treino o Voltar não sai)
+  if(typeof NL!=='undefined' && NL.tratarVoltar && NL.tratarVoltar()){ _fqNavegandoViaVoltar = false; return; }
   // Prioridade 2: na tela de login/cadastro, o Voltar leva de volta pro site institucional
   const scAuth = document.getElementById('sc-auth');
   if(scAuth && scAuth.classList.contains('active')){
@@ -16058,6 +16333,8 @@ function switchTab(name,btn){
     if(badgeKids){badgeKids.style.display=pago?'none':'inline';}
     if(typeof renderTreinosTab==='function') renderTreinosTab(getU());
   }
+  // Novo layout (novo-layout.js): redesenha a tela aberta e esconde a barra de cima onde ela tem cabeçalho próprio
+  if(typeof NL!=='undefined' && NL.aoTrocarAba){ try{ NL.aoTrocarAba(name); }catch(e){ console.error('novo layout:',e); } }
 }
 
 // ══ ADMIN (dados vêm do Supabase — todos os alunos, de qualquer aparelho) ══
@@ -16308,8 +16585,8 @@ function renderSolicitacoesPersonal(all){
     const dataF=u.createdAt?new Date(u.createdAt).toLocaleDateString('pt-BR'):'';
     const temCref = u.crefFotoFrente || u.crefFotoVerso;
     return `<div style="background:#0f0f0f;border:1px solid rgba(243,156,18,.3);border-radius:12px;padding:14px;margin-bottom:8px">
-      <div style="font-size:13px;font-weight:800;margin-bottom:2px">👔 ${escHtml(u.name||'Sem nome')}</div>
-      <div style="font-size:11px;color:var(--t2);margin-bottom:2px">${escHtml(u.email)}</div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:2px;overflow-wrap:anywhere">👔 ${escHtml(u.name||'Sem nome')}</div>
+      <div style="font-size:11px;color:var(--t2);margin-bottom:2px;overflow-wrap:anywhere">${escHtml(u.email)}</div>
       ${u.telefone?`<div style="font-size:11px;color:var(--t2);margin-bottom:2px">📱 ${escHtml(u.telefone)}</div>`:''}
       <div style="font-size:10px;color:var(--mu);margin-bottom:10px">Solicitado em ${dataF}</div>
       ${temCref?`<div style="display:flex;gap:8px;margin-bottom:10px">
@@ -18592,6 +18869,7 @@ function admStudentCard(u, compact=false, contexto='admin'){
     <div class="st-actions" data-cat-group="treino">
       <button class="st-btn edit" onclick="openEditSt('${escJs(u.email)}')">✏️ Editar</button>
       <button class="st-btn" onclick="admAtalhoProgressao('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">📈 Progredir treino</button>
+      ${progResumoCancelar(u)?`<button class="st-btn" onclick="admCancelarProgressao(null,'card','${escJs(u.email)}')" style="background:rgba(243,156,18,.12);color:#f39c12;border:1px solid rgba(243,156,18,.3)">↩️ Cancelar progressão</button>`:''}
       <button class="st-btn" onclick="admToggleModoLivre('${escJs(u.email)}')" style="background:${u.modoLivre?'rgba(52,152,219,.18)':'rgba(255,255,255,.05)'};color:${u.modoLivre?'#3498db':'var(--t2)'};border:1px solid ${u.modoLivre?'rgba(52,152,219,.4)':'var(--b)'}" title="Com o treino livre, o aluno navega entre qualquer semana sem precisar completar as anteriores">${u.modoLivre?'🔓 Treino livre: ON':'🔒 Treino livre: OFF'}</button>
       <button class="st-btn" onclick="ctAbrir('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📋 Copiar treino</button>
       ${contexto!=='personal'?`<button class="st-btn" onclick="openEditRun('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">🏃 Editar corrida</button>
@@ -18599,6 +18877,7 @@ function admStudentCard(u, compact=false, contexto='admin'){
       <button class="st-btn" onclick="openRunPacks('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">🦵 Força pra corrida</button>`:''}
       <button class="st-btn" onclick="abrirAvaliacoesAdmin('${escJs(u.email)}')" style="background:rgba(52,152,219,.12);color:#3498db;border:1px solid rgba(52,152,219,.3)">📊 Avaliações</button>
       <button class="st-btn" onclick="admAbrirPacoteCliente('${escJs(u.email)}')" style="background:rgba(229,9,20,.12);color:var(--r);border:1px solid rgba(229,9,20,.3)">📦 Pacote do Cliente</button>
+      ${(window.PERIOD&&PERIOD.botaoCliente)?PERIOD.botaoCliente(u,contexto):''}
     </div>
     <div class="st-actions" data-cat-group="financeiro" style="display:none">
       <button class="st-btn" onclick="abrirMarcarPago('${escJs(u.email)}')" style="background:rgba(46,204,113,.12);color:#2ecc71;border:1px solid rgba(46,204,113,.3)">💳 Marcar como pago</button>
@@ -18733,7 +19012,10 @@ async function admRevoke(e){
 // séries/dias como feitos continua funcionando normal (XP, streak, etc.)
 // — só não é mais exigido pra avançar. ──
 async function admToggleModoLivre(email){
-  const users=DB.get('fq_users')||{}; const u=users[email];
+  // O aluno vem da lista do painel (carregada do Supabase). O fq_users do
+  // aparelho só tem quem fez login nele, então procurar só ali dava "Aluno
+  // não encontrado" e o botão não gravava nada para os outros alunos.
+  const users=DB.get('fq_users')||{}; const u=admGetAluno(email);
   if(!u){ fqToast('Aluno não encontrado.','warn'); return; }
   const novoValor = !u.modoLivre;
   if(sb){
@@ -18741,7 +19023,7 @@ async function admToggleModoLivre(email){
     if(error){ console.warn('Não deu pra salvar treino livre (coluna modo_livre existe?):', error.message); fqToast('⚠️ Não consegui salvar no servidor — confira se a coluna modo_livre existe (rode a migração).','warn',7000); return; }
   }
   u.modoLivre = novoValor;
-  DB.set('fq_users',users);
+  if(users[email]){ users[email].modoLivre = novoValor; DB.set('fq_users',users); }
   await loadAdmin();
   fqToast(novoValor?'🔓 Treino livre ativado — todas as semanas destravadas pra esse aluno.':'🔒 Treino livre desativado — volta a travar semana por semana.','ok',4000);
 }
@@ -18873,7 +19155,7 @@ function openEditSt(email, semanaInicial){
       ${admSeletorSemanaLiberada('gym',u,GP)}
       <div style="font-size:10.5px;color:var(--mu);margin-bottom:6px">📦 Adicionar pacote pronto como <b>dia novo</b> (pra substituir um dia já existente, use o seletor "Usar pronto..." dentro de cada dia, mais abaixo):</div>
       <div style="display:flex;gap:6px;margin-bottom:10px">
-        <select id="pack-novo-dia-sel" style="flex:1;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:9px 10px;color:#fff;font-size:12px">
+        <select id="pack-novo-dia-sel" style="flex:1;min-width:0;background:var(--s2);border:1px solid var(--b);border-radius:8px;padding:9px 10px;color:#fff;font-size:12px">
           <option value="">Escolher um pacote pronto...</option>
           ${renderPackOptions()}
         </select>
@@ -19170,6 +19452,7 @@ function renderEGW(w,u){
     </select>
   </div>`;
   h+=`<button class="btn-addex" onclick="admAplicarProgressaoSemanas('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir estes exercícios pras próximas semanas</button>`;
+  h+=progBotaoCancelar('gym', "admCancelarProgressao('gym','egw')", u);
   h+=`<button class="btn-savewk" onclick="saveEGW('${escJs(w)}')">💾 Salvar semana</button>`;
   document.getElementById('egw-content').innerHTML=h;
   // (re)liga o arrastar-pra-reordenar em cada dia — cada um tem seu próprio
@@ -19785,7 +20068,7 @@ function renderERW(w,u){
     <div class="exer-g"><div><div class="ml2">Dia</div><input class="mi" data-si="${si}" data-field="day" value="${escHtml(s.day)}"/></div><div><div class="ml2">Tipo</div><input class="mi" data-si="${si}" data-field="type" value="${escHtml(s.type)}"/></div><div><div class="ml2">Distância</div><input class="mi" data-si="${si}" data-field="dist" value="${escHtml(s.dist)}"/></div></div>
     <div class="exer-g"><div><div class="ml2">Pace</div><input class="mi" data-si="${si}" data-field="pace" value="${escHtml(s.pace||'')}"/></div><div><div class="ml2">Duração</div><input class="mi" data-si="${si}" data-field="dur" value="${escHtml(s.dur||'')}"/></div><div><div class="ml2">Dica</div><input class="mi" data-si="${si}" data-field="tip" value="${escHtml(s.tip||'')}"/></div></div></div>`;
   });
-  h+=`<button class="btn-addex" onclick="addSRun('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button><button class="btn-addex" onclick="admAplicarProgressaoCorrida('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button><button class="btn-savewk" onclick="saveERW('${escJs(w)}')" style="margin-top:8px">💾 Salvar corrida</button>`;
+  h+=`<button class="btn-addex" onclick="addSRun('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button><button class="btn-addex" onclick="admAplicarProgressaoCorrida('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button>${progBotaoCancelar('run', "admCancelarProgressao('run','erw')", u)}<button class="btn-savewk" onclick="saveERW('${escJs(w)}')" style="margin-top:8px">💾 Salvar corrida</button>`;
   document.getElementById('erw-content').innerHTML=h;
 }
 function saveEGW(w){const users=DB.get('fq_users')||{};const u=admGetAluno(editEmail);if(!u)return;users[editEmail]=u;ensureAP(u);const ef=document.getElementById('ef');if(ef)u.aiPlan.gym[w].fase=ef.value;document.querySelectorAll('#egw-content .mi[data-field],#egw-content select[data-field]').forEach(inp=>{const day=inp.dataset.day;const idx=parseInt(inp.dataset.idx);const field=inp.dataset.field;if(day&&!isNaN(idx)&&field&&u.aiPlan.gym[w].days[day]?.[idx]!==undefined)u.aiPlan.gym[w].days[day][idx][field]=['sets','rest'].includes(field)?parseInt(inp.value)||1:inp.value;});u.trainApproved=true;DB.set('fq_users',users);syncAlunoAdmin(u).catch(()=>{});fqToast(t('msg.c72391b3b3'),'ok');}
@@ -19856,6 +20139,148 @@ function progredirExercicio(base, offset){
   return {...base, sets, reps, rest};
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// ══ CANCELAR PROGRESSÃO (desfazer o "📈 Progredir") ══
+// Antes de aplicar a progressão, o painel guarda uma cópia das semanas que
+// vão ser substituídas em u.aiPlan.desfazerProgressao (vai junto no ai_plan,
+// então funciona em qualquer aparelho). "↩️ Cancelar progressão" devolve
+// essas semanas ao que eram antes. Semanas em que o aluno já marcou alguma
+// série/sessão ficam como estão, pra não bagunçar o que ele já fez (as
+// marcações são guardadas pela posição do exercício). Guarda até 3
+// progressões de musculação e 3 de corrida: cada clique desfaz a mais recente.
+// Progressões aplicadas antes deste botão existir não têm cópia — o botão
+// explica isso e não mexe em nada.
+// ══════════════════════════════════════════════════════════════════════
+const PROG_DESFAZER_MAX = 3;
+function progNumSemana(w){ return parseInt(String(w).replace(/\D/g,''))||0; }
+function progPlano(u, tipo){ return tipo==='run' ? u?.aiPlan?.run : u?.aiPlan?.gym; }
+function progSalvarCopia(u, tipo, base, semanas){
+  if(!u?.aiPlan) return null;
+  const P = progPlano(u, tipo) || {};
+  const copia = { base, em:new Date().toISOString(), semanas:{} };
+  semanas.forEach(w=>{ copia.semanas[w] = P[w] ? JSON.parse(JSON.stringify(P[w])) : null; });
+  const D = u.aiPlan.desfazerProgressao = (u.aiPlan.desfazerProgressao && typeof u.aiPlan.desfazerProgressao==='object') ? u.aiPlan.desfazerProgressao : {};
+  const lista = Array.isArray(D[tipo]) ? D[tipo] : [];
+  lista.push(copia);
+  D[tipo] = lista.slice(-PROG_DESFAZER_MAX);
+  return copia;
+}
+function progUltimaCopia(u, tipo){
+  const lista = u?.aiPlan?.desfazerProgressao?.[tipo];
+  return Array.isArray(lista) && lista.length ? lista[lista.length-1] : null;
+}
+// Semana em que o aluno já marcou alguma coisa (série, dia ou sessão).
+function progSemanaIniciada(u, tipo, w){
+  const marcas = tipo==='run' ? (u.runDone||{}) : (u.gymDone||{});
+  const prefixo = tipo==='run' ? `run_${w}_` : `${w}_`;
+  return Object.keys(marcas).some(k=>marcas[k] && k.startsWith(prefixo));
+}
+// Semanas com a marca "(progressão de Semana X)" mas sem cópia guardada:
+// progressão aplicada antes do botão de cancelar existir.
+function progSemanasLegadas(u, tipo){
+  const P = progPlano(u, tipo) || {};
+  return Object.keys(P).filter(w=>{
+    const txt = tipo==='run' ? P[w]?.meta : P[w]?.fase;
+    return /\(progressão de /.test(String(txt||''));
+  }).sort((a,b)=>progNumSemana(a)-progNumSemana(b));
+}
+// Qual progressão o botão do cartão do aluno desfaz: a mais recente entre
+// musculação e corrida. Sem cópia, mas com semanas marcadas, é "legada".
+function progResumoCancelar(u){
+  const g = progUltimaCopia(u,'gym'), r = progUltimaCopia(u,'run');
+  if(g || r){
+    const tipo = (!r || (g && String(g.em) >= String(r.em))) ? 'gym' : 'run';
+    return { tipo, copia: tipo==='gym'?g:r };
+  }
+  if(progSemanasLegadas(u,'gym').length) return { tipo:'gym', legada:true };
+  if(progSemanasLegadas(u,'run').length) return { tipo:'run', legada:true };
+  return null;
+}
+// Lógica pura: devolve as semanas guardadas e tira a cópia da pilha.
+function progDesfazer(u, tipo){
+  const copia = progUltimaCopia(u, tipo);
+  if(!copia) return null;
+  const P = progPlano(u, tipo);
+  const restauradas = [], mantidas = [];
+  Object.keys(copia.semanas).sort((a,b)=>progNumSemana(a)-progNumSemana(b)).forEach(w=>{
+    if(P && P[w] && progSemanaIniciada(u, tipo, w)){ mantidas.push(w); return; }
+    const antes = copia.semanas[w];
+    if(!P) return;
+    if(antes) P[w] = JSON.parse(JSON.stringify(antes));
+    else delete P[w];
+    restauradas.push(w);
+  });
+  u.aiPlan.desfazerProgressao[tipo].pop();
+  return { base:copia.base, restauradas, mantidas };
+}
+function progBotaoCancelar(tipo, onclick, u){
+  const tem = !!progUltimaCopia(u, tipo) || progSemanasLegadas(u, tipo).length>0;
+  if(!tem) return '';
+  return `<button class="btn-addex" onclick="${onclick}" style="border-color:rgba(243,156,18,.4);color:#f39c12;margin-top:8px">↩️ Cancelar progressão</button>`;
+}
+// Tela: confirma, desfaz, salva e manda pro aluno.
+// origem: 'egw' (editor de musculação), 'erw' e 'runed' (editores de corrida)
+// ou 'card' (botão no cartão do aluno, ao lado de "📈 Progredir treino").
+async function admCancelarProgressao(tipo, origem, email){
+  const alvoEmail = email || (origem==='runed' ? runEdEmail : editEmail);
+  const u = admGetAluno(alvoEmail);
+  if(!u){ fqToast('Aluno não encontrado.','warn'); return; }
+  if(origem==='card'){
+    const r = progResumoCancelar(u);
+    if(!r){ fqToast('Esse aluno não tem progressão aplicada pra cancelar.','info'); return; }
+    tipo = r.tipo;
+  }
+  const nomeTipo = tipo==='run' ? 'corrida' : 'musculação';
+  const copia = progUltimaCopia(u, tipo);
+  if(!copia){
+    const legadas = progSemanasLegadas(u, tipo);
+    await fqDialog({
+      title:'Essa progressão não tem como ser desfeita',
+      msg: legadas.length
+        ? `A progressão de ${nomeTipo} em ${legadas.join(', ')} foi aplicada antes do botão de cancelar existir, então o app não guardou como essas semanas eram antes. Dá pra ajustar essas semanas na mão pelo ✏️ Editar. As próximas progressões que você aplicar já vão poder ser canceladas.`
+        : `Não há progressão de ${nomeTipo} guardada pra cancelar nesse aluno.`,
+      okText:'Entendi', icon:'ℹ️'
+    });
+    return;
+  }
+  const semanas = Object.keys(copia.semanas).sort((a,b)=>progNumSemana(a)-progNumSemana(b));
+  const iniciadas = semanas.filter(w=>progPlano(u,tipo)?.[w] && progSemanaIniciada(u,tipo,w));
+  const voltam = semanas.filter(w=>!iniciadas.includes(w));
+  const quando = (()=>{ try{ return new Date(copia.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } })();
+  let msg = `Isso desfaz a progressão de ${nomeTipo} feita a partir da ${copia.base}${quando?' em '+quando:''}. `;
+  msg += voltam.length
+    ? `${voltam.join(', ')} ${voltam.length>1?'voltam':'volta'} a ser como ${voltam.length>1?'eram':'era'} antes, e o aluno recebe na hora. Mudanças que você fez nessas semanas depois da progressão também se perdem.`
+    : 'Nenhuma semana vai mudar.';
+  if(iniciadas.length) msg += `\n\n${iniciadas.join(', ')} ${iniciadas.length>1?'ficam':'fica'} como ${iniciadas.length>1?'estão':'está'}, porque o aluno já marcou treino ${iniciadas.length>1?'nelas':'nela'}.`;
+  msg += `\n\nA ${copia.base} e o histórico do aluno não mudam.`;
+  const ok = await fqDialog({ title:'Cancelar a progressão?', msg, okText:'Cancelar progressão', cancelText:'Voltar', icon:'↩️' });
+  if(!ok) return;
+
+  const r = progDesfazer(u, tipo);
+  if(!r) return;
+  const users = DB.get('fq_users')||{};
+  users[alvoEmail] = u;
+  DB.set('fq_users', users);
+  if(origem==='egw' && typeof renderEGW==='function'){
+    const tabs=document.getElementById('egw-tabs');
+    if(tabs) tabs.innerHTML=Object.keys(u.aiPlan.gym).map(w=>`<div class="wsb ${w===editGW?'active':''}" onclick="selEGW('${escJs(w)}',this)">${escHtml(w)}</div>`).join('');
+    renderEGW(editGW in u.aiPlan.gym ? editGW : r.base, u);
+  } else if(origem==='erw' && typeof renderERW==='function'){
+    const tabs=document.getElementById('erw-tabs');
+    if(tabs) tabs.innerHTML=Object.keys(u.aiPlan.run).map(w=>`<div class="wsb ${w===editRW?'active':''}" onclick="selERW('${escJs(w)}',this)">${escHtml(w)}</div>`).join('');
+    renderERW(editRW in u.aiPlan.run ? editRW : r.base, u);
+  } else if(origem==='runed' && typeof renderRunEdW==='function'){
+    runEdRenderTabs(u);
+    renderRunEdW(runEdW in u.aiPlan.run ? runEdW : r.base);
+  } else if(origem==='card' && typeof admAtualizarDetalheAberto==='function'){
+    admAtualizarDetalheAberto();
+  }
+  await syncAlunoAdmin(u).catch(()=>{ fqToast('⚠️ Salvo no celular, mas não sincronizou. Confira a internet e tente de novo.','warn',6000); });
+  fqToast(r.restauradas.length
+    ? `↩️ Progressão de ${nomeTipo} cancelada: ${r.restauradas.join(', ')} ${r.restauradas.length>1?'voltaram':'voltou'} ao que ${r.restauradas.length>1?'eram':'era'}.`
+    : `↩️ Nada mudou: o aluno já tinha treinado em todas as semanas dessa progressão.`,'ok',5500);
+}
+
 function admDefinirManterVolumeDesde(semana){
   const u = admGetAluno(editEmail); if(!u) return;
   u.manterVolumeDesde = semana || null;
@@ -19904,11 +20329,12 @@ async function admAplicarProgressaoSemanas(w){
   const ok = await fqConfirm(
     `Progredir pra ${proximasSemanas.length} semana(s)?`,
     semanasTravadas.length
-      ? `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente até ${u.manterVolumeDesde} — a partir dali (${semanasTravadas.join(', ')}), o volume fica 🔒 CONSTANTE (como configurado pra esse aluno). A carga (peso) não muda sozinha. Não dá pra desfazer.`
-      : `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente (com deload a cada 4ª semana). A carga (peso) não muda sozinha. Não dá pra desfazer.`,
+      ? `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente até ${u.manterVolumeDesde} — a partir dali (${semanasTravadas.join(', ')}), o volume fica 🔒 CONSTANTE (como configurado pra esse aluno). A carga (peso) não muda sozinha. Se precisar, dá pra desfazer com ↩️ Cancelar progressão.`
+      : `Isso vai SUBSTITUIR os exercícios de ${proximasSemanas.join(', ')} pelos mesmos exercícios de ${w}, com séries e reps aumentando gradualmente (com deload a cada 4ª semana). A carga (peso) não muda sozinha. Se precisar, dá pra desfazer com ↩️ Cancelar progressão.`,
     'Aplicar progressão', '📈'
   );
   if(!ok) return;
+  progSalvarCopia(u, 'gym', w, proximasSemanas); // pra poder cancelar depois
 
   const users = DB.get('fq_users')||{};
   users[editEmail] = u;
@@ -20042,10 +20468,11 @@ async function admAplicarProgressaoCorrida(w){
 
   const ok = await fqConfirm(
     `Progredir corrida pra ${proximasSemanas.length} semana(s)?`,
-    `Isso vai SUBSTITUIR as sessões de ${proximasSemanas.join(', ')} pelas mesmas sessões de ${w}, com distância aumentando bem devagar (só quando o campo for um número limpo tipo "5 km") e recuperação a cada 4ª semana. Pace nunca muda sozinho. Não dá pra desfazer.`,
+    `Isso vai SUBSTITUIR as sessões de ${proximasSemanas.join(', ')} pelas mesmas sessões de ${w}, com distância aumentando bem devagar (só quando o campo for um número limpo tipo "5 km") e recuperação a cada 4ª semana. Pace nunca muda sozinho. Se precisar, dá pra desfazer com ↩️ Cancelar progressão.`,
     'Aplicar progressão', '📈'
   );
   if(!ok) return;
+  progSalvarCopia(u, 'run', w, proximasSemanas); // pra poder cancelar depois
 
   const users = DB.get('fq_users')||{};
   users[editEmail] = u;
@@ -20140,9 +20567,22 @@ function openEditRun(email){
     <div style="font-size:10.5px;color:var(--mu);line-height:1.5;margin-bottom:10px">
       Aluno está na <strong style="color:#fff">${escHtml('Semana '+(u.runWeek||1))}</strong>${u.anamneseCorrida&&u.anamneseCorrida.mc&&u.anamneseCorrida.mc.length?' · meta: '+escHtml(u.anamneseCorrida.mc.join(', ')):''}
     </div>
+    ${(window.PERIOD&&PERIOD.geradorDisponivel&&PERIOD.geradorDisponivel())?'<div id="runed-gerador" style="margin-bottom:12px"></div>':''}
     <div class="wsel" id="runed-tabs"></div>
     <div id="runed-content"></div>`;
   abrirModal('modal-run-edit');
+  if(window.PERIOD&&PERIOD.geradorDisponivel&&PERIOD.geradorDisponivel()) PERIOD.geradorMontar(email);
+  runEdRenderTabs(u);
+  renderRunEdW(runEdW);
+}
+
+// Recarrega as abas e a semana do editor (usado pelo gerador da periodização
+// depois de trocar o plano de corrida inteiro).
+function runEdRecarregar(w){
+  const u=runEdGetU(); if(!u)return;
+  ensureAP(u);
+  const wks=runEdSemanas(u);
+  runEdW = wks.includes(w) ? w : (wks[0]||'Semana 1');
   runEdRenderTabs(u);
   renderRunEdW(runEdW);
 }
@@ -20171,7 +20611,11 @@ function runEdCapturar(w){
     const si=parseInt(inp.dataset.si), f=inp.dataset.field;
     if(isNaN(si)||!prog.sessions[si])return;
     if(f==='blocos'){
-      prog.sessions[si].blocos=inp.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      const novos=inp.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      const antes=(prog.sessions[si].blocos||[]).map(x=>String(x).trim()).filter(Boolean);
+      // O cliente passa a ler os blocos que o personal escreveu.
+      if(novos.join('\n')!==antes.join('\n')) prog.sessions[si].blocosEditados=true;
+      prog.sessions[si].blocos=novos;
     }else{
       prog.sessions[si][f]=inp.value;
     }
@@ -20229,6 +20673,7 @@ function renderRunEdW(w){
 
   h+=`<button class="btn-addex" onclick="runEdAddSes('${escJs(w)}')" style="border-color:rgba(225,6,0,.2);color:var(--r)">+ Sessão</button>
     <button class="btn-addex" onclick="runEdAplicarProgressao('${escJs(w)}')" style="border-color:rgba(46,204,113,.35);color:#2ecc71;margin-top:8px">📈 Progredir essas sessões pras próximas semanas</button>
+    ${progBotaoCancelar('run', "admCancelarProgressao('run','runed')", u)}
     <button class="btn-savewk" onclick="salvarRunEd('${escJs(w)}')" style="margin-top:8px">💾 Salvar plano de corrida</button>
     <button onclick="runEdRemSemana('${escJs(w)}')" style="width:100%;margin-top:8px;background:rgba(225,6,0,.06);border:1px solid rgba(225,6,0,.2);color:var(--r);border-radius:8px;padding:10px;font-size:11px;font-weight:700;cursor:pointer">🗑️ Excluir ${escHtml(w)}</button>`;
 
@@ -20317,7 +20762,7 @@ async function runEdAplicarProgressao(w){
   if(tiposQuePerderia.size){
     mensagem += `\n\n⚠️ Essas semanas JÁ TÊM treinos diferentes (${[...tiposQuePerderia].join(', ')}) — provavelmente gerados pela anamnese, com periodização própria (variedade real, não repetição). Progredir agora vai trocar isso por cópias da ${w} crescendo aos poucos. Só continue se for mesmo o que você quer — por exemplo, se editou a ${w} na mão e quer propagar essa mudança específica pra frente.`;
   }
-  mensagem += '\n\nNão dá pra desfazer.';
+  mensagem += '\n\nSe precisar, dá pra desfazer com ↩️ Cancelar progressão.';
 
   const ok = await fqConfirm(
     `Progredir corrida pra ${proximasSemanas.length} semana(s)?`,
@@ -20325,6 +20770,7 @@ async function runEdAplicarProgressao(w){
     'Aplicar progressão', tiposQuePerderia.size ? '⚠️' : '📈'
   );
   if(!ok) return;
+  progSalvarCopia(u, 'run', w, proximasSemanas); // pra poder cancelar depois
 
   proximasSemanas.forEach(wAlvo=>{
     const numeroAlvo = parseInt(String(wAlvo).replace(/\D/g,''))||0;
@@ -22035,8 +22481,7 @@ function irParaTreinoDeHoje(){
   // chamando renderGymDay com o dia do molde padrão (DG), mostrando um
   // treino falso como se fosse o treino de verdade do aluno. A tela "EM
   // BREVE" que o switchTab acima já mostrou é a resposta certa aqui.
-  const temPlanoReal = !!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
-  if(!u.trainApproved || !temPlanoReal) return;
+  if(!fqTreinoLiberado(u) || !fqTemPlanoGymParaTreinar(u)) return;
   const cw=`Semana ${u.gymWeek||1}`;
   const d=escolherTreinoDeHoje(u,cw);
   if(d){
@@ -22155,7 +22600,7 @@ function renderTreinosTab(u){
 // ninguém. Isso detecta esse estado pra mostrar uma tela de verdade pro aluno
 // e, no painel do admin, uma lista de quem precisa de plano novo.
 function cicloGymConcluido(u){
-  if(!u?.trainApproved) return false;
+  if(!fqTreinoLiberado(u)) return false;
   const P=getGP(u); const totalSemanas=Object.keys(P).length;
   if(!totalSemanas) return false;
   const cwNum=u.gymWeek||1;
@@ -22213,7 +22658,7 @@ function renderHomeResumo(u){
   // está vazio — ótimo pra funções internas não quebrarem, péssimo aqui, que
   // precisa saber se o plano é DE VERDADE antes de mostrar algo acionável
   // ("Iniciar treino") pro aluno. Por isso checa u.aiPlan.gym cru primeiro.
-  const temPlanoRealHome=!!(u.aiPlan?.gym && Object.keys(u.aiPlan.gym).length);
+  const temPlanoRealHome=fqTemPlanoGymParaTreinar(u);
   // Sempre volta esses 3 elementos pro estado padrão antes de decidir o que
   // mostrar — sem isso, quem via a tela de "ciclo concluído" numa visita e
   // depois o admin libera uma semana nova ficaria com texto/onclick antigos
@@ -22224,7 +22669,7 @@ function renderHomeResumo(u){
   if(heroTagEl) heroTagEl.textContent=t('ui.b7c48521eb');
   if(heroWrapEl) heroWrapEl.style.display='';
   if(heroBtnEl){ heroBtnEl.textContent=t('ui.5ddcc9d495'); heroBtnEl.onclick=irParaTreinoDeHoje; }
-  if(!u.trainApproved || !temPlanoRealHome) return;
+  if(!fqTreinoLiberado(u) || !temPlanoRealHome) return;
   if(cicloGymConcluido(u)){
     // Rede de segurança pra quem já tinha ficado parado ANTES dessa função
     // existir (completeWk só dispara a progressão automática no momento em
@@ -22401,7 +22846,9 @@ function renderStore(u){try{
 
 function movieCard(p, u){
   const owned = (u?.purchases||[]).includes(p.id) || (u?.trainApproved && p.id==='free') || u?.pacoteEbooks;
-  const lock = owned ? '' : `<div class="movie-card-locked">🔒${fqNoAppDaPlay()?'':' '+p.priceLabel}</div>`;
+  // Só o cadeado no canto: o preço já aparece embaixo do pôster, e com ele
+  // aqui o selo ("MAIS VENDIDO") e o preço ficavam um por cima do outro.
+  const lock = owned ? '' : `<div class="movie-card-locked">🔒</div>`;
   const badge = `<div class="movie-card-badge" style="background:${p.tagColor}">${p.tag}</div>`;
   return `<div class="movie-card" onclick="openMovie('${escJs(p.id)}')">
     <div class="movie-card-poster-bg" style="background:linear-gradient(135deg,${p.color}33,#000)">
@@ -23299,7 +23746,7 @@ function fqIco(n,s){
 // (musculação, corrida, recordes...) acendem a aba "mãe".
 function fqNavAtiva(name){
   const mapa={home:'home',treinos:'treinos',gym:'treinos',run:'treinos',mobilidade:'treinos',kids:'treinos',
-              evo:'evo',prs:'evo',badges:'evo',perfil:'perfil',store:'store',consult:'consult',missoes:'home'};
+              evo:'evo',prs:'evo',badges:'evo',perfil:'perfil',store:'store',consult:'consult',missoes:'home',gymplano:'treinos'};
   const alvo=mapa[name]||'home';
   document.querySelectorAll('.bnav .nbtn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===alvo));
 }
@@ -23505,6 +23952,9 @@ function dismissBanner(){
           }
           users[fresh.email]=merged;
           DB.set('fq_users',users);DB.set('fq_cur',fresh.email);
+          // A foto do servidor é a ficha que veio agora (não a mesclada): o que
+          // só existe no celular continua diferente dela e é enviado depois.
+          fqRegistrarBaseAluno(fresh);
           if(merged.isAdmin){await loadAdmin();show('sc-adm');return;}
           if(!merged.anamneseDone){initAnam('geral');show('sc-anam-geral');return;}
           // NÃO gera plano automaticamente: na arquitetura atual o aluno escolhe
@@ -25768,5 +26218,8 @@ function renderHomeMissoesCard(){
 })();
 </script>
 <script src="gifler.min.js"></script>
+<script src="novo-layout.js"></script>
+<script src="nutricao.js"></script>
+<script src="periodizacao.js"></script>
 </body>
 </html>
